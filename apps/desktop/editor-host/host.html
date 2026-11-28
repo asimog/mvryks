@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' data: blob:; worker-src 'self' blob:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'none'"
+  />
+  <title>mvryks Document</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { height: 100%; overflow: hidden; background: #11161d; }
+    #placeholder { position: absolute; inset: 0; }
+    #status {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      color: #e6edf3;
+      font: 13px/1.5 system-ui, 'Segoe UI', sans-serif;
+      background: rgba(17, 22, 29, 0.94);
+    }
+    #status.active { display: flex; }
+  </style>
+</head>
+<body>
+  <div id="placeholder"></div>
+  <div id="status"></div>
+  <script src="/host/shim.js"></script>
+  <script src="/eo/web-apps/apps/api/documents/api.js"></script>
+  <script src="/host/boot.js"></script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+{
+  "source": "https://github.com/Euro-Office/DesktopEditors",
+  "tag": "v9.3.8",
+  "commit": "e681296d8173",
+  "keepRoots": ["editors", "converter", "fonts", "dictionaries"],
+  "keepSdk": ["common", "word", "cell", "pdf", "vendor"],
+  "keepApps": ["api", "common", "documenteditor", "spreadsheeteditor", "pdfeditor"],
+  "keepEmptyTemplates": ["en-GB", "en-US", "default"],
+  "required": [
+    "converter/DoctRenderer.config",
+    "editors/web-apps/apps/api/documents/api.js",
+    "editors/web-apps/apps/documenteditor/main/index.html",
+    "editors/web-apps/apps/spreadsheeteditor/main/index.html",
+    "editors/web-apps/apps/pdfeditor/main/index.html",
+    "editors/sdkjs/word/sdk-all.js",
+    "editors/sdkjs/word/sdk-all-min.js",
+    "editors/sdkjs/cell/sdk-all-min.js",
+    "editors/sdkjs/pdf/src/engine/drawingfile.wasm"
+  ],
+  "assets": {
+    "win-x64": {
+      "name": "Euro-Office-DesktopEditors-9.3.8-0-windows-x64.zip",
+      "size": 771667202,
+      "sha256": "abb6c881cd3ecc8e4bb4bb32e8b633dd11baf95bb285804ac318773959bd7a55"
+    }
+  }
+}

@@ -15,6 +15,7 @@
     "lint": "effect-tsgo oxlint --type-aware --deny-warnings --disable-nested-config",
     "test": "vitest run --passWithNoTests --exclude '**/repos/**' --exclude '**/node_modules/**'",
     "check": "npm run typecheck && npm run lint && npm test",
+    "desktop": "npm run build --workspace=mvryks-desktop && npm run start --workspace=mvryks-desktop",
     "prepare": "effect-tsgo patch --typescript --oxlint"
   },
   "dependencies": {

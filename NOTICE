@@ -1,0 +1,11 @@
+mvryks embeds components from Euro-Office DesktopEditors (v9.3.8, commit e681296d8173).
+
+Upstream repository: https://github.com/Euro-Office/DesktopEditors
+Upstream tag / commit: v9.3.8 / e681296d8173
+Upstream licence: GNU Affero General Public License v3.0 (AGPL-3.0)
+GUI assets licence: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
+
+In accordance with AGPL-3.0, the reduced local runtime staged by
+scripts/vendor-euro-office.ts retains Euro-Office's upstream copyright and
+licence notices and excludes non-required modules (Presentation, Visio,
+non-English locales/help/dictionaries/templates, and the Qt/CEF DesktopEditors shell).

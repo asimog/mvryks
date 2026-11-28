@@ -7,6 +7,7 @@ import { makeDatabaseLayer } from "../db/Sqlite.ts"
 import { ActorService } from "./ActorService.ts"
 import { AuditService } from "./AuditService.ts"
 import { ClientService } from "./ClientService.ts"
+import { ConverterService } from "./ConverterService.ts"
 import { DocumentService } from "./DocumentService.ts"
 import { HearingService } from "./HearingService.ts"
 import { MatterContextService } from "./MatterContextService.ts"
@@ -26,6 +27,7 @@ export type AppServices =
   | HearingService
   | DocumentService
   | MatterContextService
+  | ConverterService
 
 export const makeAppLayer = (
   dbFilename: string
@@ -49,6 +51,15 @@ export const makeAppLayer = (
   const matterContextLayer = MatterContextService.layer.pipe(
     Layer.provide(Layer.mergeAll(foundationLayer, matterLayer))
   )
+  const converterLayer = ConverterService.layer()
 
-  return Layer.mergeAll(baseLayer, auditLayer, foundationLayer, matterLayer, workLayer, matterContextLayer)
+  return Layer.mergeAll(
+    baseLayer,
+    auditLayer,
+    foundationLayer,
+    matterLayer,
+    workLayer,
+    matterContextLayer,
+    converterLayer
+  )
 }

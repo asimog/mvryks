@@ -1,4 +1,5 @@
 import * as fs from "node:fs"
+import * as fsp from "node:fs/promises"
 import * as os from "node:os"
 import * as path from "node:path"
 import * as Effect from "effect/Effect"
@@ -9,6 +10,7 @@ import { ContactKind, TaskStatus } from "../domain/models.ts"
 import { ActorService } from "../services/ActorService.ts"
 import type { AppServices } from "../services/AppLayer.ts"
 import { ClientService } from "../services/ClientService.ts"
+import { ConverterService } from "../services/ConverterService.ts"
 import { DocumentService } from "../services/DocumentService.ts"
 import { HearingService } from "../services/HearingService.ts"
 import { MatterContextService } from "../services/MatterContextService.ts"
@@ -103,12 +105,27 @@ const RegisterDocumentPayload = Schema.Struct({
   title: Schema.String,
   docType: Schema.String,
   sourcePath: Schema.optional(Schema.String),
-  content: Schema.optional(Schema.String)
+  content: Schema.optional(Schema.String),
+  template: Schema.optional(Schema.Literals(["docx", "xlsx"]))
 })
 
 const DocumentIdPayload = Schema.Struct({
   actor: Schema.String,
   documentId: Schema.String
+})
+
+const DocumentExportPdfPayload = Schema.Struct({
+  actor: Schema.String,
+  documentId: Schema.String,
+  targetRelativePath: Schema.optional(Schema.String)
+})
+
+const DocumentSaveBytesPayload = Schema.Struct({
+  actor: Schema.String,
+  documentId: Schema.String,
+  expectedSha256: Schema.String,
+  bytesBase64: Schema.String,
+  source: Schema.optional(Schema.String)
 })
 
 const MaverickStartPayload = Schema.Struct({
@@ -157,6 +174,8 @@ export const desktopChannels = [
   "mvryks:document:history",
   "mvryks:document:sync",
   "mvryks:document:resolvePath",
+  "mvryks:document:saveBytes",
+  "mvryks:document:exportPdf",
   "mvryks:maverick:start",
   "mvryks:maverick:prompt",
   "mvryks:maverick:abort",
@@ -181,6 +200,7 @@ export const invokeDesktopChannel = (
     const tasks = yield* TaskService
     const hearings = yield* HearingService
     const docs = yield* DocumentService
+    const conv = yield* ConverterService
     const maverick = yield* MaverickSupervisor
 
     switch (channel) {
@@ -325,12 +345,17 @@ export const invokeDesktopChannel = (
       case "mvryks:document:register": {
         const p = yield* decodePayload(RegisterDocumentPayload, rawPayload)
         const actor = yield* actors.resolveActor(p.actor, "human")
+        let sourcePath = p.sourcePath
+        if (!sourcePath && p.content === undefined && p.template !== undefined) {
+          const eoRoot = yield* conv.getEuroOfficeRoot
+          sourcePath = path.join(eoRoot, "converter", "empty", "en-US", `new.${p.template}`)
+        }
         return yield* docs.registerDocument(actor, {
           matterId: p.matterId,
           relativePath: p.relativePath,
           title: p.title,
           docType: p.docType,
-          ...(p.sourcePath !== undefined ? { sourcePath: p.sourcePath } : {}),
+          ...(sourcePath !== undefined ? { sourcePath } : {}),
           ...(p.content !== undefined ? { content: p.content } : {})
         })
       }
@@ -357,6 +382,67 @@ export const invokeDesktopChannel = (
         const p = yield* decodePayload(DocumentIdPayload, rawPayload)
         const actor = yield* actors.resolveActor(p.actor, "human")
         return yield* docs.resolveDocumentAbsolutePath(actor, p.documentId)
+      }
+
+      case "mvryks:document:saveBytes": {
+        const p = yield* decodePayload(DocumentSaveBytesPayload, rawPayload)
+        const actor = yield* actors.resolveActor(p.actor, "human")
+        const bytes = Uint8Array.from(Buffer.from(p.bytesBase64, "base64"))
+        return yield* docs.commitNewVersion(actor, {
+          documentId: p.documentId,
+          expectedSha256: p.expectedSha256,
+          newBytes: bytes,
+          ...(p.source !== undefined ? { source: p.source } : {})
+        })
+      }
+
+      case "mvryks:document:exportPdf": {
+        const p = yield* decodePayload(DocumentExportPdfPayload, rawPayload)
+        const actor = yield* actors.resolveActor(p.actor, "human")
+        const history = yield* docs.getDocumentHistory(actor, p.documentId)
+        const absPath = yield* docs.resolveDocumentAbsolutePath(actor, p.documentId)
+        const parsed = path.posix.parse(history.document.relativePath)
+        const pdfRelPath =
+          p.targetRelativePath?.trim() ||
+          path.posix.join(parsed.dir, `${parsed.name}.pdf`)
+
+        const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "mvryks-export-"))
+        const tmpPdf = path.join(tmpDir, `${parsed.name}.pdf`)
+        try {
+          yield* conv.exportToPdf(absPath, tmpPdf)
+          const pdfBytes = yield* Effect.tryPromise({
+            try: () => fsp.readFile(tmpPdf),
+            catch: (err) =>
+              new ValidationFailed({
+                field: "exportPdf",
+                reason: err instanceof Error ? err.message : String(err)
+              })
+          })
+          const existing = yield* docs.listDocuments(actor, history.document.matterId)
+          const match = existing.find((d) => d.relativePath === pdfRelPath)
+          if (match) {
+            const matchHistory = yield* docs.getDocumentHistory(actor, match.id)
+            const latest = matchHistory.versions[0]
+            if (latest) {
+              const ver = yield* docs.commitNewVersion(actor, {
+                documentId: match.id,
+                expectedSha256: latest.sha256,
+                newBytes: pdfBytes,
+                source: "pdf_export"
+              })
+              return { document: match, versions: [ver, ...matchHistory.versions] }
+            }
+          }
+          return yield* docs.registerDocument(actor, {
+            matterId: history.document.matterId,
+            relativePath: pdfRelPath,
+            title: `${history.document.title} (PDF)`,
+            docType: "pdf_export",
+            bytes: pdfBytes
+          })
+        } finally {
+          fs.rmSync(tmpDir, { recursive: true, force: true })
+        }
       }
 
       case "mvryks:maverick:start": {

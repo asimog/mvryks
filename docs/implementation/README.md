@@ -23,7 +23,7 @@ Vertical-slice build order for `mvryks`. Architectural boundaries, domain entiti
 
 | Order | Slice | Outcome | Spec | Status |
 |---|---|---|---|---|
-| 7 | Euro-Office Reduction & Embed | Reduce Euro-Office 9.3.8 (`DesktopEditors` + `x2t.exe`) and embed immediately in Electron to edit Matter files. | `slices/07-euro-office-reduction-and-embed.md` | planned |
+| 7 | Euro-Office Reduction & Embed | Reduce Euro-Office 9.3.8 (`DesktopEditors` + `x2t.exe`) and embed immediately in Electron to edit Matter files. | [07-euro-office-reduction-and-embed.md](slices/07-euro-office-reduction-and-embed.md) | done |
 | 8 | LAN Service & SMB Staff Access | Expose `owner` LAN HTTP/MCP service and SMB file share for `staff` with `ShareUnavailable` and conflict guards. | `slices/08-lan-http-and-smb-staff-access.md` | planned |
 | 9 | Review & Human Approvals | Submit Matter work for review and record `owner` hash-bound `Approval` / return decisions. | `slices/09-review-and-approvals.md` | planned |
 | 10 | External Court-Order Retrieval | Retrieve court orders with full `ExternalSource` provenance and SHA-256 while keeping source vs verified facts distinct. | `slices/10-external-court-order-retrieval.md` | planned |

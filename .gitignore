@@ -6,6 +6,10 @@ dist-renderer/
 out/
 *.tsbuildinfo
 
+# Vendored Euro-Office 9.3.8 binaries (staged locally via scripts/vendor-euro-office.ts)
+resources/euro-office/
+.vendor-cache/
+
 # Python / tooling
 .venv/
 

@@ -20,18 +20,27 @@ export interface RegisterDocumentInput {
   readonly docType: string
   readonly sourcePath?: string
   readonly content?: string
+  readonly bytes?: Uint8Array
 }
 
 export interface CommitDocumentVersionInput {
   readonly documentId: string
   readonly expectedSha256: string
   readonly newContent?: string
+  readonly newBytes?: Uint8Array
   readonly source?: string
 }
 
 export interface DocumentWithVersions {
   readonly document: Document
   readonly versions: ReadonlyArray<DocumentVersion>
+}
+
+export interface DocumentBytesSnapshot {
+  readonly document: Document
+  readonly latestVersion: DocumentVersion
+  readonly absPath: string
+  readonly bytes: Uint8Array
 }
 
 interface DocumentRow {
@@ -111,6 +120,10 @@ export class DocumentService extends Context.Service<
       actor: ActorContext,
       documentId: string
     ) => Effect.Effect<string, NotFound | Unauthorized | StorageError>
+    readonly readDocumentBytes: (
+      actor: ActorContext,
+      documentId: string
+    ) => Effect.Effect<DocumentBytesSnapshot, NotFound | Unauthorized | StorageError>
   }
 >()("mvryks/DocumentService") {
   static readonly layer: Layer.Layer<
@@ -207,7 +220,11 @@ export class DocumentService extends Context.Service<
           .makeDirectory(path.dirname(absPath), { recursive: true })
           .pipe(Effect.mapError(toStorageError("DocumentService.registerDocument.mkdir")))
 
-        if (input.content !== undefined) {
+        if (input.bytes !== undefined) {
+          yield* fs
+            .writeFile(absPath, input.bytes)
+            .pipe(Effect.mapError(toStorageError("DocumentService.registerDocument.writeBytes")))
+        } else if (input.content !== undefined) {
           yield* fs
             .writeFileString(absPath, input.content)
             .pipe(Effect.mapError(toStorageError("DocumentService.registerDocument.writeContent")))
@@ -230,7 +247,11 @@ export class DocumentService extends Context.Service<
         const docId = makeId("doc")
         const verId = makeId("dvr")
         const now = new Date().toISOString()
-        const source = input.sourcePath ? "import" : input.content !== undefined ? "created" : "registered"
+        const source = input.sourcePath
+          ? "import"
+          : input.bytes !== undefined || input.content !== undefined
+            ? "created"
+            : "registered"
 
         yield* sql
           .withTransaction(
@@ -316,13 +337,18 @@ export class DocumentService extends Context.Service<
           })
         }
 
-        if (input.newContent !== undefined) {
+        if (input.newBytes !== undefined) {
+          yield* fs
+            .writeFile(absPath, input.newBytes)
+            .pipe(Effect.mapError(toStorageError("DocumentService.commitNewVersion.writeBytes")))
+        } else if (input.newContent !== undefined) {
           yield* fs
             .writeFileString(absPath, input.newContent)
             .pipe(Effect.mapError(toStorageError("DocumentService.commitNewVersion.write")))
         }
 
-        const diskAfter = input.newContent !== undefined ? yield* statAndHash(absPath) : diskBefore
+        const hasWrite = input.newBytes !== undefined || input.newContent !== undefined
+        const diskAfter = hasWrite ? yield* statAndHash(absPath) : diskBefore
         if (diskAfter.sha256 === latest.sha256) {
           return mapVersion(latest)
         }
@@ -331,6 +357,8 @@ export class DocumentService extends Context.Service<
         const verId = makeId("dvr")
         const now = new Date().toISOString()
         const source = input.source?.trim() || "commit"
+        const reopenedFromApproved = docRow.status === "approved"
+        const nextStatus: DocumentStatus = reopenedFromApproved ? "draft" : docRow.status
 
         yield* sql
           .withTransaction(
@@ -339,15 +367,25 @@ export class DocumentService extends Context.Service<
                 INSERT INTO document_versions (id, document_id, version_no, sha256, byte_size, mtime_ms, source, created_by, created_at)
                 VALUES (${verId}, ${docRow.id}, ${nextNo}, ${diskAfter.sha256}, ${diskAfter.byteSize}, ${diskAfter.mtimeMs}, ${source}, ${actor.userId}, ${now})
               `
-              yield* sql`UPDATE documents SET updated_at = ${now} WHERE id = ${docRow.id}`
+              yield* sql`
+                UPDATE documents
+                SET status = ${nextStatus}, updated_at = ${now}
+                WHERE id = ${docRow.id}
+              `
               yield* audit.append({
                 actorUserId: actor.userId,
                 performerKind: actor.performerKind,
                 matterId: docRow.matter_id,
-                action: "document.version_committed",
+                action: reopenedFromApproved ? "document.reopened_from_approved" : "document.version_committed",
                 subjectKind: "Document",
                 subjectId: docRow.id,
-                detail: { versionNo: nextNo, sha256: diskAfter.sha256, source }
+                detail: {
+                  versionNo: nextNo,
+                  sha256: diskAfter.sha256,
+                  source,
+                  previousStatus: docRow.status,
+                  nextStatus
+                }
               })
             })
           )
@@ -460,13 +498,40 @@ export class DocumentService extends Context.Service<
         return absPath
       })
 
+      const readDocumentBytes = Effect.fn("DocumentService.readDocumentBytes")(function*(
+        actor: ActorContext,
+        documentId: string
+      ) {
+        const { docRow, versionRows, absPath } = yield* findDocAndLatest(
+          actor,
+          documentId,
+          "document.readBytes"
+        )
+        const latest = versionRows[0]
+        if (!latest) {
+          return yield* new NotFound({ entity: "DocumentVersion", id: documentId })
+        }
+        const exists = yield* fs.exists(absPath).pipe(Effect.mapError(toStorageError("DocumentService.readBytes.exists")))
+        if (!exists) {
+          return yield* new NotFound({ entity: "DocumentFile", id: absPath })
+        }
+        const bytes = yield* fs.readFile(absPath).pipe(Effect.mapError(toStorageError("DocumentService.readBytes.read")))
+        return {
+          document: mapDoc(docRow),
+          latestVersion: mapVersion(latest),
+          absPath,
+          bytes
+        }
+      })
+
       return DocumentService.of({
         registerDocument,
         commitNewVersion,
         syncDocumentFromDisk,
         listDocuments,
         getDocumentHistory,
-        resolveDocumentAbsolutePath
+        resolveDocumentAbsolutePath,
+        readDocumentBytes
       })
     })
   )

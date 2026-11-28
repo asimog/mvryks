@@ -1,8 +1,33 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
+
+interface OpenEditorSession {
+  readonly token: string
+  readonly url: string
+  readonly document: DocItem
+  readonly latestVersion: DocVersionItem
+  readonly kind: "word" | "cell" | "pdf"
+  readonly fileType: string
+  readonly readOnly: boolean
+  readonly baseSha256: string
+}
 
 interface MvryksBridge {
   readonly invoke: (channel: string, payload?: unknown) => Promise<unknown>
   readonly openDocumentInOs: (payload: { actor: string; documentId: string }) => Promise<unknown>
+  readonly pickDocumentFile: () => Promise<string | null>
+  readonly openEditor: (payload: {
+    actor: string
+    documentId: string
+    readOnly?: boolean
+  }) => Promise<OpenEditorSession>
+  readonly saveEditor: (payload: {
+    token: string
+    actor: string
+    documentId: string
+    expectedSha256: string
+    bytes: Uint8Array
+  }) => Promise<DocVersionItem>
+  readonly closeEditor: (payload: { token: string }) => Promise<void>
   readonly onMaverickEvent: (listener: (event: unknown) => void) => () => void
 }
 
@@ -65,7 +90,17 @@ interface DocItem {
   readonly id: string
   readonly relativePath: string
   readonly title: string
+  readonly docType: string
   readonly status: string
+}
+
+interface DocVersionItem {
+  readonly id: string
+  readonly versionNo: number
+  readonly sha256: string
+  readonly byteSize: number
+  readonly source: string
+  readonly createdAt: string
 }
 
 export function App() {
@@ -86,12 +121,32 @@ export function App() {
   const [promptText, setPromptText] = useState("")
   const [rpcActive, setRpcActive] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const [needsInit, setNeedsInit] = useState(false)
+  const [initFirm, setInitFirm] = useState("My Law Chambers")
+  const [initRoot, setInitRoot] = useState("C:/mvryks-workspace")
+  const [initOwnerName, setInitOwnerName] = useState("Advocate")
+  const [newMatterTitle, setNewMatterTitle] = useState("")
+  const [newDocTitle, setNewDocTitle] = useState("")
+
+  const [editorSession, setEditorSession] = useState<OpenEditorSession | null>(null)
+  const [editorStatus, setEditorStatus] = useState<string>("idle")
+  const [editorDirty, setEditorDirty] = useState(false)
+  const [editorSaving, setEditorSaving] = useState(false)
+  const [historyModal, setHistoryModal] = useState<{
+    readonly document: DocItem
+    readonly versions: ReadonlyArray<DocVersionItem>
+  } | null>(null)
+
+  const editorFrameRef = useRef<HTMLIFrameElement | null>(null)
+  const editorSessionRef = useRef<OpenEditorSession | null>(null)
+  editorSessionRef.current = editorSession
 
   const refreshWorkspace = async (currentActor: string) => {
     try {
       setErrorMsg(null)
       const ws = (await window.mvryks.invoke("mvryks:workspace:status")) as WorkspaceInfo
       setWorkspace(ws)
+      setNeedsInit(false)
       const userList = (await window.mvryks.invoke("mvryks:actor:list", { actor: currentActor })) as UserInfo[]
       setUsers(userList)
       const matterList = (await window.mvryks.invoke("mvryks:matter:list", { actor: currentActor })) as MatterInfo[]
@@ -103,7 +158,13 @@ export function App() {
       setCalendar(today.calendar)
       setOpenTasks(today.openTasks)
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : String(err))
+      const msg = err instanceof Error ? err.message : String(err)
+      if (msg.includes("NotFound") && msg.includes("Workspace")) {
+        setNeedsInit(true)
+        setWorkspace(null)
+      } else {
+        setErrorMsg(msg)
+      }
     }
   }
 
@@ -140,6 +201,226 @@ export function App() {
     })
     return unsub
   }, [])
+
+  const closeActiveEditor = async () => {
+    const active = editorSessionRef.current
+    if (active) {
+      setEditorSession(null)
+      setEditorDirty(false)
+      setEditorStatus("idle")
+      await window.mvryks.closeEditor({ token: active.token }).catch(() => undefined)
+    }
+  }
+
+  const openInEuroOffice = async (documentId: string, readOnly?: boolean) => {
+    try {
+      setErrorMsg(null)
+      await closeActiveEditor()
+      setEditorStatus("loading")
+      const session = await window.mvryks.openEditor({
+        actor,
+        documentId,
+        ...(readOnly !== undefined ? { readOnly } : {})
+      })
+      setEditorSession(session)
+      setEditorDirty(false)
+      setEditorStatus("starting")
+    } catch (err) {
+      setEditorStatus("error")
+      setErrorMsg(err instanceof Error ? err.message : String(err))
+    }
+  }
+
+  const exportDocumentPdf = async (documentId: string) => {
+    try {
+      setErrorMsg(null)
+      await window.mvryks.invoke("mvryks:document:exportPdf", { actor, documentId })
+      if (selectedMatterId) {
+        await refreshMatterDetails(actor, selectedMatterId)
+      }
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : String(err))
+    }
+  }
+
+  const openHistory = async (documentId: string) => {
+    try {
+      const h = (await window.mvryks.invoke("mvryks:document:history", { actor, documentId })) as {
+        document: DocItem
+        versions: DocVersionItem[]
+      }
+      setHistoryModal(h)
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : String(err))
+    }
+  }
+
+  const triggerEditorSave = () => {
+    const session = editorSessionRef.current
+    const win = editorFrameRef.current?.contentWindow
+    if (!session || !win || session.readOnly) return
+    setEditorSaving(true)
+    win.postMessage(
+      { type: "mvryks-eo/command", doc: session.token, requestId: `cmd-${Date.now()}`, command: "save" },
+      "*"
+    )
+  }
+
+  useEffect(() => {
+    const onMessage = async (event: MessageEvent) => {
+      const data = event.data as Record<string, unknown> | null
+      const session = editorSessionRef.current
+      if (!data || typeof data !== "object" || !session) return
+      if (data.doc !== session.token) return
+
+      if (data.type === "mvryks-eo/state") {
+        const st = typeof data.state === "string" ? data.state : ""
+        setEditorStatus(st)
+        if (st === "failed" || st === "error") {
+          setErrorMsg(typeof data.detail === "string" ? data.detail : "Euro-Office error")
+        }
+      } else if (data.type === "mvryks-eo/dirty") {
+        setEditorDirty(Boolean(data.modified))
+      } else if (data.type === "mvryks-eo/save-request") {
+        const requestId = typeof data.requestId === "string" ? data.requestId : ""
+        const buffer = data.bytes as ArrayBuffer | undefined
+        const frameWin = editorFrameRef.current?.contentWindow
+        if (!buffer || !(buffer instanceof ArrayBuffer)) {
+          setEditorSaving(false)
+          frameWin?.postMessage(
+            { type: "mvryks-eo/save-result", doc: session.token, requestId, ok: false, error: "No bytes received" },
+            "*"
+          )
+          return
+        }
+        try {
+          const savedVersion = await window.mvryks.saveEditor({
+            token: session.token,
+            actor,
+            documentId: session.document.id,
+            expectedSha256: session.baseSha256,
+            bytes: new Uint8Array(buffer)
+          })
+          setEditorSession((prev) =>
+            prev && prev.token === session.token
+              ? {
+                  ...prev,
+                  latestVersion: savedVersion,
+                  baseSha256: savedVersion.sha256,
+                  document: {
+                    ...prev.document,
+                    status: prev.document.status === "approved" ? "draft" : prev.document.status
+                  }
+                }
+              : prev
+          )
+          setEditorDirty(false)
+          setEditorSaving(false)
+          frameWin?.postMessage(
+            { type: "mvryks-eo/save-result", doc: session.token, requestId, ok: true, result: savedVersion },
+            "*"
+          )
+          if (selectedMatterId) {
+            void refreshMatterDetails(actor, selectedMatterId)
+          }
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err)
+          setErrorMsg(msg)
+          setEditorSaving(false)
+          frameWin?.postMessage(
+            { type: "mvryks-eo/save-result", doc: session.token, requestId, ok: false, error: msg },
+            "*"
+          )
+        }
+      } else if (data.type === "mvryks-eo/command-result") {
+        setEditorSaving(false)
+        if (data.ok !== true && typeof data.error === "string") {
+          setErrorMsg(data.error)
+        }
+      }
+    }
+
+    window.addEventListener("message", onMessage)
+    return () => window.removeEventListener("message", onMessage)
+  }, [actor, selectedMatterId])
+
+  const initWorkspaceFromUi = async () => {
+    try {
+      setErrorMsg(null)
+      await window.mvryks.invoke("mvryks:workspace:init", {
+        firmName: initFirm,
+        rootPath: initRoot,
+        ownerHandle: "owner",
+        ownerDisplayName: initOwnerName
+      })
+      setActor("owner")
+      await refreshWorkspace("owner")
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : String(err))
+    }
+  }
+
+  const createMatterFromUi = async () => {
+    const title = newMatterTitle.trim()
+    if (!title) return
+    try {
+      setErrorMsg(null)
+      const m = (await window.mvryks.invoke("mvryks:matter:open", { actor, title })) as MatterInfo
+      setNewMatterTitle("")
+      await refreshWorkspace(actor)
+      setSelectedMatterId(m.id)
+      setView("matter")
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : String(err))
+    }
+  }
+
+  const createBlankDoc = async (template: "docx" | "xlsx") => {
+    if (!selectedMatterId) return
+    const rawTitle = newDocTitle.trim() || (template === "docx" ? "New Draft" : "New Schedule")
+    const slug = rawTitle.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "doc"
+    try {
+      setErrorMsg(null)
+      const res = (await window.mvryks.invoke("mvryks:document:register", {
+        actor,
+        matterId: selectedMatterId,
+        relativePath: `Drafts/${slug}-${Date.now().toString(36)}.${template}`,
+        title: rawTitle,
+        docType: template === "docx" ? "pleading" : "schedule",
+        template
+      })) as { document: DocItem }
+      setNewDocTitle("")
+      await refreshMatterDetails(actor, selectedMatterId)
+      await openInEuroOffice(res.document.id, false)
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : String(err))
+    }
+  }
+
+  const importDocFromDisk = async () => {
+    if (!selectedMatterId) return
+    try {
+      setErrorMsg(null)
+      const picked = await window.mvryks.pickDocumentFile()
+      if (!picked) return
+      const parts = picked.split(/[\\/]/)
+      const fileName = parts[parts.length - 1] || "document.docx"
+      const isPdf = fileName.toLowerCase().endsWith(".pdf")
+      const folder = isPdf ? "Orders" : "Drafts"
+      const res = (await window.mvryks.invoke("mvryks:document:register", {
+        actor,
+        matterId: selectedMatterId,
+        relativePath: `${folder}/${fileName}`,
+        title: fileName,
+        docType: isPdf ? "order" : "pleading",
+        sourcePath: picked
+      })) as { document: DocItem }
+      await refreshMatterDetails(actor, selectedMatterId)
+      await openInEuroOffice(res.document.id, isPdf)
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : String(err))
+    }
+  }
 
   const startMaverick = async () => {
     if (!workspace) return
@@ -180,15 +461,26 @@ export function App() {
             ))}
           </select>
         </label>
-        <button onClick={() => setView("today")} style={{ padding: "8px 10px", textAlign: "left", cursor: "pointer" }}>
+        <button onClick={() => { void closeActiveEditor(); setView("today") }} style={{ padding: "8px 10px", textAlign: "left", cursor: "pointer" }}>
           Today Queue ({calendar.length})
         </button>
         <div style={{ fontSize: 11, textTransform: "uppercase", color: "#8b949e", marginTop: 8 }}>Matters</div>
+        {workspace && (
+          <div style={{ display: "flex", gap: 4 }}>
+            <input
+              value={newMatterTitle}
+              onChange={(e) => setNewMatterTitle(e.target.value)}
+              placeholder="New matter title..."
+              style={{ flex: 1, minWidth: 0, padding: "4px 6px", fontSize: 12, background: "#161b22", color: "#e6edf3", border: "1px solid #2b333f", borderRadius: 4 }}
+            />
+            <button onClick={() => void createMatterFromUi()} style={{ padding: "4px 8px", fontSize: 12, cursor: "pointer" }}>+</button>
+          </div>
+        )}
         <div style={{ overflowY: "auto", flex: 1, display: "flex", flexDirection: "column", gap: 6 }}>
           {matters.map((m) => (
             <button
               key={m.id}
-              onClick={() => { setSelectedMatterId(m.id); setView("matter") }}
+              onClick={() => { void closeActiveEditor(); setSelectedMatterId(m.id); setView("matter") }}
               style={{
                 padding: "8px 10px",
                 textAlign: "left",
@@ -207,14 +499,84 @@ export function App() {
       </aside>
 
       {/* Main Content */}
-      <main style={{ padding: 20, overflowY: "auto" }}>
+      <main style={{ padding: 20, overflowY: "auto", display: "flex", flexDirection: "column", minWidth: 0 }}>
         {errorMsg && (
           <div style={{ padding: 10, marginBottom: 12, background: "#450a0a", border: "1px solid #ef4444", borderRadius: 6 }}>
             {errorMsg}
           </div>
         )}
 
-        {view === "today" ? (
+        {needsInit && !editorSession ? (
+          <div style={{ maxWidth: 460, padding: 20, background: "#161b22", border: "1px solid #2b333f", borderRadius: 8, display: "flex", flexDirection: "column", gap: 10 }}>
+            <h2 style={{ margin: 0 }}>Initialize mvryks Workspace</h2>
+            <div style={{ fontSize: 13, color: "#8b949e" }}>Create the local SQLite database and Matter folder root to get started.</div>
+            <label style={{ fontSize: 12 }}>
+              Firm / Chambers Name
+              <input value={initFirm} onChange={(e) => setInitFirm(e.target.value)} style={{ width: "100%", marginTop: 4, padding: 6, background: "#0d1117", color: "#e6edf3", border: "1px solid #2b333f" }} />
+            </label>
+            <label style={{ fontSize: 12 }}>
+              Workspace Root Folder
+              <input value={initRoot} onChange={(e) => setInitRoot(e.target.value)} style={{ width: "100%", marginTop: 4, padding: 6, background: "#0d1117", color: "#e6edf3", border: "1px solid #2b333f" }} />
+            </label>
+            <label style={{ fontSize: 12 }}>
+              Owner Display Name
+              <input value={initOwnerName} onChange={(e) => setInitOwnerName(e.target.value)} style={{ width: "100%", marginTop: 4, padding: 6, background: "#0d1117", color: "#e6edf3", border: "1px solid #2b333f" }} />
+            </label>
+            <button onClick={() => void initWorkspaceFromUi()} style={{ padding: "8px 14px", cursor: "pointer", alignSelf: "flex-start" }}>
+              Initialize Workspace
+            </button>
+          </div>
+        ) : editorSession ? (
+          <div style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0, gap: 10 }}>
+            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "8px 12px", background: "#161b22", border: "1px solid #2b333f", borderRadius: 6 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+                <strong style={{ fontSize: 14 }}>{editorSession.document.title}</strong>
+                <span style={{ fontSize: 11, padding: "2px 6px", borderRadius: 4, background: editorSession.readOnly ? "#1f2937" : "#14532d", border: "1px solid #2b333f" }}>
+                  {editorSession.readOnly ? "READ-ONLY" : "EDITING"}
+                </span>
+                <span style={{ fontSize: 11, color: "#8b949e", fontFamily: "monospace" }}>
+                  v{editorSession.latestVersion.versionNo} · {editorSession.baseSha256.slice(0, 10)}
+                </span>
+                <span data-eo-status={editorStatus} style={{ fontSize: 11, color: editorDirty ? "#f59e0b" : "#3fb950" }}>
+                  {editorSaving ? "Saving…" : editorDirty ? "Unsaved changes" : editorStatus === "opened" ? "Ready" : editorStatus}
+                </span>
+              </div>
+              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                {!editorSession.readOnly && (
+                  <button
+                    onClick={triggerEditorSave}
+                    disabled={editorSaving || editorStatus !== "opened"}
+                    style={{ padding: "5px 10px", cursor: "pointer" }}
+                  >
+                    Save Version
+                  </button>
+                )}
+                <button
+                  onClick={() => void openInEuroOffice(editorSession.document.id, !editorSession.readOnly)}
+                  style={{ padding: "5px 10px", cursor: "pointer" }}
+                >
+                  {editorSession.readOnly ? "Switch to Edit" : "Switch to Read-Only"}
+                </button>
+                {editorSession.kind !== "pdf" && (
+                  <button onClick={() => void exportDocumentPdf(editorSession.document.id)} style={{ padding: "5px 10px", cursor: "pointer" }}>
+                    Export PDF
+                  </button>
+                )}
+                <button onClick={() => void closeActiveEditor()} style={{ padding: "5px 10px", cursor: "pointer" }}>
+                  Close
+                </button>
+              </div>
+            </div>
+            <iframe
+              key={editorSession.token}
+              ref={editorFrameRef}
+              title={editorSession.document.title}
+              src={editorSession.url}
+              sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups allow-downloads"
+              style={{ flex: 1, width: "100%", minHeight: 540, border: "1px solid #2b333f", borderRadius: 6, background: "#11161d" }}
+            />
+          </div>
+        ) : view === "today" ? (
           <div>
             <h2>Today Queue &amp; Upcoming Schedule</h2>
             <h3>Upcoming Calendar</h3>
@@ -256,15 +618,56 @@ export function App() {
                 <strong>{h.forum}</strong> · {h.scheduledAt} — {h.purpose}
               </div>
             ))}
-            {tab === "docs" && docs.map((d) => (
-              <div key={d.id} style={{ padding: 10, border: "1px solid #2b333f", marginBottom: 8, borderRadius: 6, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <div>
-                  <strong>{d.title}</strong>
-                  <div style={{ fontSize: 12, color: "#8b949e" }}>{d.relativePath} · {d.status}</div>
+            {tab === "docs" && (
+              <div>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12, padding: 10, background: "#161b22", border: "1px solid #2b333f", borderRadius: 6 }}>
+                  <input
+                    value={newDocTitle}
+                    onChange={(e) => setNewDocTitle(e.target.value)}
+                    placeholder="Document title..."
+                    style={{ flex: 1, minWidth: 160, padding: "5px 8px", background: "#0d1117", color: "#e6edf3", border: "1px solid #2b333f", borderRadius: 4 }}
+                  />
+                  <button onClick={() => void createBlankDoc("docx")} style={{ padding: "5px 10px", cursor: "pointer" }}>+ New DOCX</button>
+                  <button onClick={() => void createBlankDoc("xlsx")} style={{ padding: "5px 10px", cursor: "pointer" }}>+ New XLSX</button>
+                  <button onClick={() => void importDocFromDisk()} style={{ padding: "5px 10px", cursor: "pointer" }}>Import DOCX / PDF…</button>
                 </div>
-                <button onClick={() => void window.mvryks.openDocumentInOs({ actor, documentId: d.id })}>Open</button>
+                {docs.map((d) => (
+                  <div key={d.id} style={{ padding: 10, border: "1px solid #2b333f", marginBottom: 8, borderRadius: 6, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+                    <div>
+                      <button
+                        onClick={() => void openInEuroOffice(d.id, true)}
+                        style={{ background: "none", border: "none", padding: 0, color: "#58a6ff", fontWeight: 600, cursor: "pointer", textAlign: "left" }}
+                      >
+                        {d.title}
+                      </button>
+                      <div style={{ fontSize: 12, color: "#8b949e" }}>{d.relativePath} · {d.docType} · {d.status}</div>
+                    </div>
+                    <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
+                      <button onClick={() => void openInEuroOffice(d.id, true)} style={{ padding: "4px 8px", cursor: "pointer" }}>View</button>
+                      <button onClick={() => void openInEuroOffice(d.id, false)} style={{ padding: "4px 8px", cursor: "pointer" }}>Edit</button>
+                      <button onClick={() => void openHistory(d.id)} style={{ padding: "4px 8px", cursor: "pointer" }}>History</button>
+                      {!d.relativePath.toLowerCase().endsWith(".pdf") && (
+                        <button onClick={() => void exportDocumentPdf(d.id)} style={{ padding: "4px 8px", cursor: "pointer" }}>Export PDF</button>
+                      )}
+                      <button onClick={() => void window.mvryks.openDocumentInOs({ actor, documentId: d.id })} style={{ padding: "4px 8px", cursor: "pointer", fontSize: 11 }}>OS</button>
+                    </div>
+                  </div>
+                ))}
+                {historyModal && (
+                  <div style={{ marginTop: 12, padding: 12, background: "#161b22", border: "1px solid #2b333f", borderRadius: 6 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
+                      <strong>Versions: {historyModal.document.title}</strong>
+                      <button onClick={() => setHistoryModal(null)} style={{ cursor: "pointer" }}>Close</button>
+                    </div>
+                    {historyModal.versions.map((v) => (
+                      <div key={v.id} style={{ fontSize: 12, padding: "4px 0", borderTop: "1px solid #2b333f", fontFamily: "monospace" }}>
+                        v{v.versionNo} · {v.sha256.slice(0, 14)}… · {v.byteSize}B · {v.source} · {v.createdAt}
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
-            ))}
+            )}
           </div>
         )}
       </main>

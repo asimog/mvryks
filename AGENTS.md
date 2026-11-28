@@ -16,7 +16,7 @@
 - [Architecture](docs/architecture.md) — stable product, domain, service, Maverick, storage, and interface decisions.
 - [Implementation index](docs/implementation/README.md) — vertical-slice build order and specifications.
 - **Vendored reference source trees (read, never guess):**
-  - `repos/effect/` — Effect v4 (`effect@4.1.7`) full source (`packages/effect/src`, `packages/platform-node`, `packages/sql-sqlite-node`, etc.). Inspect real implementations and patterns here rather than guessing APIs.
+  - `repos/effect/` — Effect v4 (`effect@4.1.7`) full source (`packages/effect/src`, `packages/platform/node`, `packages/sql/sqlite-node`, etc.). Inspect real implementations and patterns here rather than guessing APIs.
   - `repos/pi/` — Pi (`v1.7.0`) full source (`packages/coding-agent`, RPC, MCP, extensions, skills). Read here when wiring or rebranding Maverick; never edit `repos/` directly for product code.
 
 Do not duplicate architectural decisions across documents or create competing roadmaps.

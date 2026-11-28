@@ -1,0 +1,29 @@
+#!/usr/bin/env node
+import * as NodeRuntime from "@effect/platform-node/NodeRuntime"
+import * as NodeStdio from "@effect/platform-node/NodeStdio"
+import * as Layer from "effect/Layer"
+import * as McpServer from "effect/ai/McpServer"
+import * as fs from "node:fs"
+import * as os from "node:os"
+import * as path from "node:path"
+import { makeAppLayer } from "../services/AppLayer.ts"
+import { makeMvryksMcpRegistrations, MVRYKS_MCP_PROTOCOLS } from "./server.ts"
+
+const dbPath = process.env.MVRYKS_DB || path.join(os.homedir(), ".mvryks", "mvryks.db")
+const actorHandle = process.env.MVRYKS_ACTOR || "owner"
+
+fs.mkdirSync(path.dirname(dbPath), { recursive: true })
+
+const appLayer = makeAppLayer(dbPath)
+const registrations = makeMvryksMcpRegistrations(actorHandle).pipe(Layer.provide(appLayer))
+
+const serverLayer = McpServer.layerStdio({
+  name: "mvryks",
+  version: "0.1.0",
+  instructions:
+    "mvryks legal workspace MCP server. All operations execute under the configured human actor's authority and Matter assignments.",
+  protocols: MVRYKS_MCP_PROTOCOLS,
+  registrations
+}).pipe(Layer.provide(NodeStdio.layer))
+
+Layer.launch(serverLayer).pipe(NodeRuntime.runMain)

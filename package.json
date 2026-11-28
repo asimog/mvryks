@@ -3,21 +3,24 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
   "engines": {
     "node": ">=22.19.0"
   },
   "scripts": {
     "typecheck": "effect-tsgo tsc --noEmit -p tsconfig.json",
-    "lint": "oxlint --type-aware --disable-nested-config",
+    "lint": "effect-tsgo oxlint --type-aware --deny-warnings --disable-nested-config",
     "test": "vitest run --passWithNoTests --exclude '**/repos/**' --exclude '**/node_modules/**'",
+    "check": "npm run typecheck && npm run lint && npm test",
     "prepare": "effect-tsgo patch --typescript --oxlint"
   },
   "dependencies": {
     "@effect/platform-node": "^4.1.7",
     "@effect/sql-sqlite-node": "^4.1.7",
-    "@modelcontextprotocol/sdk": "^1.32.2",
-    "effect": "^4.1.7",
-    "sqlite3": "^6.0.1"
+    "effect": "^4.1.7"
   },
   "devDependencies": {
     "@effect/tsgo": "0.74.1",

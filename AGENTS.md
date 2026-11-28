@@ -4,11 +4,11 @@
 
 ## Technology direction
 
-- **Language & runtime:** TypeScript 7 (`@effect/tsgo` LSP + `oxlint`), Node.js (>=22.19).
-- **Application layer:** Effect TS v4 (`effect`, `@effect/platform-node`, `@effect/sql-sqlite-node`).
+- **Language & runtime:** TypeScript 7 (`@effect/tsgo` LSP + strict `oxlint` with custom architectural plugin `tools/oxlint-mvryks-plugin.mjs`), Node.js (>=22.19).
+- **Application layer:** Effect TS v4 (`effect`, `@effect/platform-node`, `@effect/sql-sqlite-node`) for the `mvryks` capability core, CLI, MCP server, and Desktop Main supervisor.
 - **Database:** Local SQLite (`node:sqlite` via Effect SQL); simple migrations (`SqliteMigrator`).
-- **Agent harness:** Maverick (forked Pi 1.7.0 CLI/harness, connected via RPC, MCP, skills, and extensions).
-- **Interfaces:** Electron + React desktop, MCP (`effect/ai` `McpServer` / `@modelcontextprotocol/sdk`), and CLI.
+- **Agent harness:** Maverick (`packages/maverick/`, forked Pi 1.7.0 CLI/harness in plain Pi TypeScript—no Effect TS inside Maverick—connected via RPC, `.maverick/mcp.json`, skills, and extensions).
+- **Interfaces:** CLI-first (`effect/cli`), MCP (`effect/ai` `McpServer`), and Electron + React desktop (`apps/desktop/`).
 - **Documents & files:** Ordinary local folders and SMB network shares; embedded Euro-Office 9.3.8 (reduced local build).
 
 ## Canonical documentation & reference sources
@@ -39,6 +39,6 @@ Do not duplicate architectural decisions across documents or create competing ro
 
 ## Engineering & testing rules
 
-- Verify changes with `npm run typecheck`, `npm run lint`, and `npm test` (`vitest` + `@effect/vitest`).
+- Verify changes with `npm run check` (`npm run typecheck`, `npm run lint`, and `npm test` via `vitest` + `@effect/vitest`).
 - Test behaviour end-to-end at application service, MCP, or RPC seams rather than mocking internal details.
 - Do not add dependencies, abstractions, ORMs, repositories, generic CRUD endpoints, or infrastructure (e.g., PostgreSQL, Docker, distributed sync) before a concrete slice requires them.

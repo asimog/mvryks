@@ -101,10 +101,10 @@ Retrieved external material (such as a downloaded High Court order), agent-extra
 
 ### Rebranding & modes
 
-- Fork **Pi 1.7.0** (`@earendil-works/pi-coding-agent`) and rebrand via `package.json`:
+- Fork **Pi 1.7.0** (`@earendil-works/pi-coding-agent`) into `packages/maverick/` as plain Pi TypeScript (do not rewrite Maverick in Effect TS) and rebrand via `package.json`:
   - `bin`: `{ "maverick": "./dist/cli.js" }`
   - `piConfig`: `{ "name": "maverick", "configDir": ".maverick" }`
-- Preserve all standard Pi 1.7.0 harness capabilities: interactive TUI, `--print` and `--mode json`, `--mode rpc`, sessions, built-in tools, skills, extensions, settings, and model providers.
+- Preserve all standard Pi 1.7.0 harness capabilities: interactive TUI, `--print` and `--mode json`, `--mode rpc`, sessions, built-in tools, built-in MCP client (`.maverick/mcp.json`), skills, extensions, settings, and model providers.
 
 ### Integration with `mvryks`
 
@@ -119,7 +119,7 @@ Electron Main ──(stdin/stdout JSONL: maverick --mode rpc / RpcClient)──�
 
 1. **Desktop ↔ Maverick:** Electron spawns and supervises `maverick --mode rpc` (via Pi's `RpcClient`), consuming `message_update`, tool execution events, and `agent_settled` for streaming UI and voice/text input.
 2. **Maverick ↔ `mvryks`:**
-   - **MCP (`effect/ai` `McpServer` / `@modelcontextprotocol/sdk`):** Exposes typed legal capabilities (`matter_*`, `note_*`, `task_*`, `hearing_*`, `document_*`, `source_*`) with zero business logic inside MCP handlers.
+   - **MCP (`effect/ai` `McpServer`):** Exposes typed legal capabilities (`matter_*`, `note_*`, `task_*`, `hearing_*`, `document_*`, `source_*`) with zero business logic inside MCP handlers.
    - **Pi Extensions & Skills (`.maverick/extensions/`, `.maverick/skills/`):** Supply `mvryks` Matter-context injection, UI/confirmation prompts, and legal workflow skills; disable or gate unrestricted built-in shell/write tools (`--no-builtin-tools` / `--tools` / `tool_call` hooks) when operating on legal workspaces so Maverick cannot bypass `mvryks` permissions.
 3. **CLI retention:** The `maverick` CLI remains directly usable for terminal workflows and administration against the same `mvryks` MCP/service layer.
 
@@ -182,8 +182,8 @@ Document editing uses **Euro-Office 9.3.8** (DesktopEditors + `x2t.exe`) in loca
 |---|---|
 | **Desktop (Electron + React)** | Primary visual workspace (`contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, narrow typed preload). Hosts Today queue, Matter views, embedded Euro-Office, Review/Approvals, and Maverick dock (via Pi `--mode rpc`), supporting typed and voice instructions. |
 | **Maverick (Pi 1.7.0 fork)** | Agent-native conversational and multi-step operating interface (Electron RPC dock + standalone CLI). Calls `mvryks` capabilities via MCP and Pi extensions. |
-| **MCP server** | First-class typed capability surface (`effect/ai` `McpServer` / `@modelcontextprotocol/sdk`) over stdio (local) and Streamable HTTP (LAN). Zero business logic. |
-| **CLI** | Deterministic administration, workspace bootstrap, migrations, and scripting over Effect services (`effect/cli`). Not the conversational UI. |
+| **MCP server** | First-class typed capability surface (`effect/ai` `McpServer`) over stdio (local) and Streamable HTTP (LAN). Zero business logic. |
+| **CLI** | CLI-first deterministic administration, Matter workflows, workspace bootstrap, migrations, and scripting over Effect services (`effect/cli`). |
 
 ---
 

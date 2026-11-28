@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "mvryks": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["src/mcp/bin.ts"],
+      "description": "mvryks local legal capability server (actor-bound)"
+    }
+  }
+}

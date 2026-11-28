@@ -1,0 +1,119 @@
+const normalizePath = (filename) => String(filename || "").replaceAll("\\", "/")
+
+const isUnder = (filename, segment) => {
+  const norm = normalizePath(filename)
+  return norm.includes(`/${segment}/`) || norm.startsWith(`${segment}/`)
+}
+
+const getImportSource = (node) =>
+  node && node.source && typeof node.source.value === "string" ? node.source.value : ""
+
+export default {
+  meta: {
+    name: "mvryks",
+  },
+  rules: {
+    "no-sqlite-outside-db": {
+      meta: {
+        type: "problem",
+        docs: {
+          description: "Forbid direct SQLite imports outside src/db/ (and tests/)",
+        },
+        schema: [],
+      },
+      create(context) {
+        const filename = normalizePath(context.filename)
+        if (isUnder(filename, "src/db") || isUnder(filename, "tests")) return {}
+        return {
+          ImportDeclaration(node) {
+            const source = getImportSource(node)
+            if (source === "node:sqlite" || source.startsWith("@effect/sql-sqlite-node") || source === "sqlite3") {
+              context.report({
+                node,
+                message: `SQLite import "${source}" is restricted to src/db/. Call application services instead.`,
+              })
+            }
+          },
+        }
+      },
+    },
+
+    "no-repos-import": {
+      meta: {
+        type: "problem",
+        docs: {
+          description: "Forbid importing from vendored repos/ reference trees in product code",
+        },
+        schema: [],
+      },
+      create(context) {
+        return {
+          ImportDeclaration(node) {
+            const source = getImportSource(node)
+            if (source.includes("/repos/") || source.startsWith("repos/") || source.startsWith("../repos")) {
+              context.report({
+                node,
+                message: `Cannot import from vendored reference tree "${source}".`,
+              })
+            }
+          },
+        }
+      },
+    },
+
+    "no-throw-in-services": {
+      meta: {
+        type: "problem",
+        docs: {
+          description: "Forbid untyped throw statements inside src/services/ (use Schema.TaggedError)",
+        },
+        schema: [],
+      },
+      create(context) {
+        const filename = normalizePath(context.filename)
+        if (!isUnder(filename, "src/services")) return {}
+        return {
+          ThrowStatement(node) {
+            context.report({
+              node,
+              message: "Untyped `throw` is forbidden in src/services/. Fail with a Schema.TaggedError in Effect.",
+            })
+          },
+        }
+      },
+    },
+
+    "thin-adapters-only": {
+      meta: {
+        type: "problem",
+        docs: {
+          description: "Forbid SQL client imports inside thin adapters (src/mcp, src/cli, desktop renderer)",
+        },
+        schema: [],
+      },
+      create(context) {
+        const filename = normalizePath(context.filename)
+        const isThinAdapter =
+          isUnder(filename, "src/mcp") ||
+          isUnder(filename, "src/cli") ||
+          isUnder(filename, "apps/desktop/src")
+        if (!isThinAdapter) return {}
+        return {
+          ImportDeclaration(node) {
+            const source = getImportSource(node)
+            if (
+              source.startsWith("@effect/sql") ||
+              source.startsWith("effect/sql") ||
+              source === "node:sqlite"
+            ) {
+              context.report({
+                node,
+                message: `Thin adapters must not import SQL module "${source}". Delegate to src/services/ instead.`,
+              })
+            }
+          },
+        }
+      },
+    },
+  },
+}

@@ -1,0 +1,22 @@
+{
+  "name": "mvryks-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist-electron/apps/desktop/electron/main.js",
+  "scripts": {
+    "build": "vite build && tsc -p tsconfig.electron.json && tsc -p tsconfig.preload.json",
+    "dev:renderer": "vite"
+  },
+  "dependencies": {
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.1.2",
+    "@types/react-dom": "^19.1.1",
+    "@vitejs/plugin-react": "^4.4.1",
+    "electron": "^35.2.0",
+    "vite": "^6.2.6"
+  }
+}

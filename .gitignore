@@ -1,10 +1,28 @@
+# Dependencies & build artifacts
 node_modules/
 dist/
+dist-electron/
+dist-renderer/
 out/
+*.tsbuildinfo
+
+# Python / tooling
 .venv/
+
+# Local runtime state & databases
 *.db
 *.db-wal
 *.db-shm
+.mvryks/
+.maverick/sessions/
+.maverick/auth.json
+.maverick/models.json
+
+# Test / coverage / logs
+coverage/
+.vitest/
 *.log
+
+# OS junk
 .DS_Store
 Thumbs.db

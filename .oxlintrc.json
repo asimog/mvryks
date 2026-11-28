@@ -1,5 +1,14 @@
 {
   "$schema": "./node_modules/@effect/tsgo/oxlint-schema.json",
-  "extends": ["./node_modules/@effect/tsgo/oxlint-presets/recommended.json"],
-  "ignorePatterns": ["repos/**", "node_modules/**", "dist/**", "out/**"]
+  "extends": ["./node_modules/@effect/tsgo/oxlint-presets/strict.json"],
+  "jsPlugins": ["./tools/oxlint-mvryks-plugin.mjs"],
+  "rules": {
+    "effecttsgo/unstable-api-usage": "off",
+    "effecttsgo/effect-fn-opportunity": "off",
+    "mvryks/no-sqlite-outside-db": "error",
+    "mvryks/no-repos-import": "error",
+    "mvryks/no-throw-in-services": "error",
+    "mvryks/thin-adapters-only": "error"
+  },
+  "ignorePatterns": ["repos/**", "packages/maverick/**", "apps/desktop/dist-*/**", "node_modules/**", "dist/**", "out/**"]
 }

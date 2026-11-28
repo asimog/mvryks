@@ -1,0 +1,45 @@
+import { randomUUID } from "node:crypto"
+import * as Brand from "effect/Brand"
+import { Schema } from "effect"
+
+export const UserId = Schema.NonEmptyString.pipe(Schema.brand("UserId"))
+export type UserId = typeof UserId.Type
+export const asUserId = Brand.nominal<UserId>()
+
+export const ContactId = Schema.NonEmptyString.pipe(Schema.brand("ContactId"))
+export type ContactId = typeof ContactId.Type
+export const asContactId = Brand.nominal<ContactId>()
+
+export const ClientId = Schema.NonEmptyString.pipe(Schema.brand("ClientId"))
+export type ClientId = typeof ClientId.Type
+export const asClientId = Brand.nominal<ClientId>()
+
+export const MatterId = Schema.NonEmptyString.pipe(Schema.brand("MatterId"))
+export type MatterId = typeof MatterId.Type
+export const asMatterId = Brand.nominal<MatterId>()
+
+export const NoteId = Schema.NonEmptyString.pipe(Schema.brand("NoteId"))
+export type NoteId = typeof NoteId.Type
+export const asNoteId = Brand.nominal<NoteId>()
+
+export const TaskId = Schema.NonEmptyString.pipe(Schema.brand("TaskId"))
+export type TaskId = typeof TaskId.Type
+export const asTaskId = Brand.nominal<TaskId>()
+
+export const HearingId = Schema.NonEmptyString.pipe(Schema.brand("HearingId"))
+export type HearingId = typeof HearingId.Type
+export const asHearingId = Brand.nominal<HearingId>()
+
+export const DocumentId = Schema.NonEmptyString.pipe(Schema.brand("DocumentId"))
+export type DocumentId = typeof DocumentId.Type
+export const asDocumentId = Brand.nominal<DocumentId>()
+
+export const DocumentVersionId = Schema.NonEmptyString.pipe(Schema.brand("DocumentVersionId"))
+export type DocumentVersionId = typeof DocumentVersionId.Type
+export const asDocumentVersionId = Brand.nominal<DocumentVersionId>()
+
+export const AuditEventId = Schema.NonEmptyString.pipe(Schema.brand("AuditEventId"))
+export type AuditEventId = typeof AuditEventId.Type
+export const asAuditEventId = Brand.nominal<AuditEventId>()
+
+export const makeId = (prefix: string): string => `${prefix}_${randomUUID().replaceAll("-", "").slice(0, 16)}`

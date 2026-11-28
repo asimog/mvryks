@@ -1,0 +1,201 @@
+import { Schema } from "effect"
+import {
+  AuditEventId,
+  ClientId,
+  ContactId,
+  DocumentId,
+  DocumentVersionId,
+  HearingId,
+  MatterId,
+  NoteId,
+  TaskId,
+  UserId
+} from "./ids.ts"
+
+export const Role = Schema.Literals(["owner", "staff"])
+export type Role = typeof Role.Type
+
+export const PerformerKind = Schema.Literals(["human", "agent", "system"])
+export type PerformerKind = typeof PerformerKind.Type
+
+export const ActorContext = Schema.Struct({
+  userId: UserId,
+  handle: Schema.NonEmptyString,
+  displayName: Schema.NonEmptyString,
+  role: Role,
+  performerKind: PerformerKind
+})
+export type ActorContext = typeof ActorContext.Type
+
+export const Workspace = Schema.Struct({
+  id: Schema.Finite,
+  firmName: Schema.NonEmptyString,
+  rootPath: Schema.NonEmptyString,
+  schemaVersion: Schema.Finite,
+  createdAt: Schema.String,
+  updatedAt: Schema.String
+})
+export type Workspace = typeof Workspace.Type
+
+export const User = Schema.Struct({
+  id: UserId,
+  handle: Schema.NonEmptyString,
+  displayName: Schema.NonEmptyString,
+  email: Schema.NullOr(Schema.String),
+  role: Role,
+  active: Schema.Boolean,
+  createdAt: Schema.String,
+  updatedAt: Schema.String
+})
+export type User = typeof User.Type
+
+export const AuditEvent = Schema.Struct({
+  id: AuditEventId,
+  occurredAt: Schema.String,
+  actorUserId: UserId,
+  performerKind: PerformerKind,
+  matterId: Schema.NullOr(Schema.String),
+  action: Schema.NonEmptyString,
+  subjectKind: Schema.NonEmptyString,
+  subjectId: Schema.NonEmptyString,
+  detailJson: Schema.String
+})
+export type AuditEvent = typeof AuditEvent.Type
+
+export const ContactKind = Schema.Literals(["person", "organisation"])
+export type ContactKind = typeof ContactKind.Type
+
+export const Contact = Schema.Struct({
+  id: ContactId,
+  kind: ContactKind,
+  name: Schema.NonEmptyString,
+  email: Schema.NullOr(Schema.String),
+  phone: Schema.NullOr(Schema.String),
+  notes: Schema.NullOr(Schema.String),
+  createdAt: Schema.String,
+  updatedAt: Schema.String
+})
+export type Contact = typeof Contact.Type
+
+export const Client = Schema.Struct({
+  id: ClientId,
+  contactId: ContactId,
+  referenceCode: Schema.NullOr(Schema.String),
+  name: Schema.NonEmptyString,
+  kind: ContactKind,
+  email: Schema.NullOr(Schema.String),
+  phone: Schema.NullOr(Schema.String),
+  createdAt: Schema.String,
+  updatedAt: Schema.String
+})
+export type Client = typeof Client.Type
+
+export const MatterStatus = Schema.Literals(["active", "closed", "archived"])
+export type MatterStatus = typeof MatterStatus.Type
+
+export const Matter = Schema.Struct({
+  id: MatterId,
+  title: Schema.NonEmptyString,
+  slug: Schema.NonEmptyString,
+  clientId: Schema.NullOr(ClientId),
+  status: MatterStatus,
+  summary: Schema.String,
+  closeDisposition: Schema.NullOr(Schema.String),
+  openedBy: UserId,
+  createdAt: Schema.String,
+  updatedAt: Schema.String
+})
+export type Matter = typeof Matter.Type
+
+export const MatterAssignment = Schema.Struct({
+  matterId: MatterId,
+  userId: UserId,
+  assignedBy: UserId,
+  assignedAt: Schema.String
+})
+export type MatterAssignment = typeof MatterAssignment.Type
+
+export const Note = Schema.Struct({
+  id: NoteId,
+  matterId: MatterId,
+  title: Schema.NonEmptyString,
+  body: Schema.String,
+  authorId: UserId,
+  createdAt: Schema.String,
+  updatedAt: Schema.String
+})
+export type Note = typeof Note.Type
+
+export const TaskStatus = Schema.Literals(["open", "in_progress", "done", "cancelled"])
+export type TaskStatus = typeof TaskStatus.Type
+
+export const Task = Schema.Struct({
+  id: TaskId,
+  matterId: MatterId,
+  title: Schema.NonEmptyString,
+  description: Schema.String,
+  assigneeId: Schema.NullOr(UserId),
+  assignedBy: UserId,
+  dueAt: Schema.NullOr(Schema.String),
+  status: TaskStatus,
+  createdAt: Schema.String,
+  updatedAt: Schema.String
+})
+export type Task = typeof Task.Type
+
+export const Hearing = Schema.Struct({
+  id: HearingId,
+  matterId: MatterId,
+  forum: Schema.NonEmptyString,
+  caseNumber: Schema.NullOr(Schema.String),
+  scheduledAt: Schema.String,
+  purpose: Schema.String,
+  outcome: Schema.NullOr(Schema.String),
+  createdBy: UserId,
+  createdAt: Schema.String,
+  updatedAt: Schema.String
+})
+export type Hearing = typeof Hearing.Type
+
+export const CalendarEntryKind = Schema.Literals(["hearing", "task_due"])
+export type CalendarEntryKind = typeof CalendarEntryKind.Type
+
+export const CalendarEntry = Schema.Struct({
+  kind: CalendarEntryKind,
+  entryId: Schema.String,
+  matterId: MatterId,
+  matterTitle: Schema.String,
+  title: Schema.String,
+  at: Schema.String,
+  detail: Schema.String
+})
+export type CalendarEntry = typeof CalendarEntry.Type
+
+export const DocumentStatus = Schema.Literals(["draft", "in_review", "approved"])
+export type DocumentStatus = typeof DocumentStatus.Type
+
+export const Document = Schema.Struct({
+  id: DocumentId,
+  matterId: MatterId,
+  relativePath: Schema.NonEmptyString,
+  title: Schema.NonEmptyString,
+  docType: Schema.NonEmptyString,
+  status: DocumentStatus,
+  createdBy: UserId,
+  createdAt: Schema.String,
+  updatedAt: Schema.String
+})
+export type Document = typeof Document.Type
+
+export const DocumentVersion = Schema.Struct({
+  id: DocumentVersionId,
+  documentId: DocumentId,
+  versionNo: Schema.Finite,
+  sha256: Schema.NonEmptyString,
+  byteSize: Schema.Finite,
+  mtimeMs: Schema.Finite,
+  source: Schema.NonEmptyString,
+  createdBy: UserId,
+  createdAt: Schema.String
+})
+export type DocumentVersion = typeof DocumentVersion.Type

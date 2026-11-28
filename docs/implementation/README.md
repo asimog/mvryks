@@ -12,12 +12,12 @@ Vertical-slice build order for `mvryks`. Architectural boundaries, domain entiti
 
 | Order | Slice | Outcome | Spec | Status |
 |---|---|---|---|---|
-| 1 | Workspace & Staff | Initialize `owner` SQLite DB, local workspace root, `staff` identities, and actor resolution. | `slices/01-workspace-and-staff.md` | planned |
-| 2 | Clients, Matters & Assignments | Create clients/contacts, open Matters (notes-first or client-linked), and assign `staff`. | `slices/02-clients-matters-and-assignments.md` | planned |
-| 3 | Maverick Harness & Matter Context | Rebrand Pi 1.7.0 as `maverick`, wire `mvryks` MCP server, and retrieve Matter context/summaries in natural language. | `slices/03-maverick-harness-and-matter-context.md` | planned |
-| 4 | Notes, Tasks & Hearings | Create notes, assign tasks (assignor-owned due dates), and manage hearings/upcoming schedule via services, MCP, and CLI. | `slices/04-notes-tasks-and-hearings.md` | planned |
-| 5 | Local Documents & Versions | Store/retrieve files in Matter folders, track SHA-256 hashes and `DocumentVersion`s, and detect `FileConflict`. | `slices/05-local-documents-and-versions.md` | planned |
-| 6 | Desktop Shell & Maverick RPC | Launch Electron + React UI (Today queue, Matter views) with Maverick integrated via Pi `--mode rpc`. | `slices/06-desktop-shell-and-maverick-rpc.md` | planned |
+| 1 | Workspace & Staff | Initialize `owner` SQLite DB, local workspace root, `staff` identities, and actor resolution. | [01-workspace-and-staff.md](slices/01-workspace-and-staff.md) | done |
+| 2 | Clients, Matters & Assignments | Create clients/contacts, open Matters (notes-first or client-linked), and assign `staff`. | [02-clients-matters-and-assignments.md](slices/02-clients-matters-and-assignments.md) | done |
+| 3 | Maverick Harness & Matter Context | Rebrand Pi 1.7.0 as `maverick`, wire `mvryks` MCP server, and retrieve Matter context/summaries in natural language. | [03-maverick-harness-and-matter-context.md](slices/03-maverick-harness-and-matter-context.md) | done |
+| 4 | Notes, Tasks & Hearings | Create notes, assign tasks (assignor-owned due dates), and manage hearings/upcoming schedule via services, MCP, and CLI. | [04-notes-tasks-and-hearings.md](slices/04-notes-tasks-and-hearings.md) | done |
+| 5 | Local Documents & Versions | Store/retrieve files in Matter folders, track SHA-256 hashes and `DocumentVersion`s, and detect `FileConflict`. | [05-local-documents-and-versions.md](slices/05-local-documents-and-versions.md) | done |
+| 6 | Desktop Shell & Maverick RPC | Launch Electron + React UI (Today queue, Matter views) with Maverick integrated via Pi `--mode rpc`. | [06-desktop-shell-and-maverick-rpc.md](slices/06-desktop-shell-and-maverick-rpc.md) | done |
 
 ## Phase 2 — Euro-Office, LAN/SMB, Approvals & External Retrieval
 

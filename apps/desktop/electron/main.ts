@@ -94,7 +94,7 @@ void app.whenReady().then(async () => {
   )
 
   ipcMain.handle("mvryks:editor:close", async (_event, payload: { token: string }) => {
-    editorHost.closeSession(payload.token)
+    await editorHost.closeSession(runtime, payload.token)
   })
 
   ipcMain.handle("mvryks:dialog:pickFile", async () => {

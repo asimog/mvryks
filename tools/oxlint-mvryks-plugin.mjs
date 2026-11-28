@@ -115,5 +115,64 @@ export default {
         }
       },
     },
+
+    "no-direct-agent-in-cli": {
+      meta: {
+        type: "problem",
+        docs: {
+          description: "Forbid src/cli/ from importing maverick/pi or spawning pi/maverick directly",
+        },
+        schema: [],
+      },
+      create(context) {
+        const filename = normalizePath(context.filename)
+        if (!isUnder(filename, "src/cli")) return {}
+        const spawnFns = new Set(["spawn", "spawnSync", "exec", "execSync", "execFile", "execFileSync"])
+        const isForbiddenBin = (val) => {
+          if (typeof val !== "string") return false
+          const norm = val.replaceAll("\\", "/").toLowerCase()
+          return (
+            norm === "pi" ||
+            norm === "maverick" ||
+            norm.endsWith("/pi") ||
+            norm.endsWith("/maverick") ||
+            norm.includes("packages/maverick")
+          )
+        }
+        return {
+          ImportDeclaration(node) {
+            const source = getImportSource(node)
+            if (
+              source === "maverick" ||
+              source.startsWith("maverick/") ||
+              source.includes("packages/maverick") ||
+              source.startsWith("@earendil-works/pi")
+            ) {
+              context.report({
+                node,
+                message: `CLI must not import Maverick/Pi module "${source}" directly. Route through mvryks service or MaverickSupervisor.`,
+              })
+            }
+          },
+          CallExpression(node) {
+            const callee = node.callee
+            const fnName =
+              callee && callee.type === "Identifier"
+                ? callee.name
+                : callee && callee.type === "MemberExpression" && callee.property && callee.property.type === "Identifier"
+                  ? callee.property.name
+                  : ""
+            if (!spawnFns.has(fnName)) return
+            const firstArg = node.arguments && node.arguments[0]
+            if (firstArg && firstArg.type === "Literal" && isForbiddenBin(firstArg.value)) {
+              context.report({
+                node,
+                message: `CLI must not spawn "${firstArg.value}" directly. Route through mvryks service.`,
+              })
+            }
+          },
+        }
+      },
+    },
   },
 }

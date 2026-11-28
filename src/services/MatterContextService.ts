@@ -2,9 +2,11 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import type { NotFound, StorageError, Unauthorized } from "../domain/errors.ts"
-import type { ActorContext, Client, Matter, MatterAssignment } from "../domain/models.ts"
+import type { ActorContext, CalendarEntry, Client, Matter, MatterAssignment, Task } from "../domain/models.ts"
 import { ClientService } from "./ClientService.ts"
+import { HearingService } from "./HearingService.ts"
 import { MatterService } from "./MatterService.ts"
+import { TaskService } from "./TaskService.ts"
 
 export interface MatterContextBundle {
   readonly matter: Matter
@@ -23,6 +25,11 @@ export interface MatterSummary {
   readonly briefText: string
 }
 
+export interface TodayQueueBundle {
+  readonly calendar: ReadonlyArray<CalendarEntry>
+  readonly openTasks: ReadonlyArray<Task>
+}
+
 export class MatterContextService extends Context.Service<
   MatterContextService,
   {
@@ -34,13 +41,20 @@ export class MatterContextService extends Context.Service<
       actor: ActorContext,
       matterId: string
     ) => Effect.Effect<MatterSummary, NotFound | Unauthorized | StorageError>
+    readonly getTodayQueue: (actor: ActorContext) => Effect.Effect<TodayQueueBundle, StorageError>
   }
 >()("mvryks/MatterContextService") {
-  static readonly layer: Layer.Layer<MatterContextService, never, MatterService | ClientService> = Layer.effect(
+  static readonly layer: Layer.Layer<
+    MatterContextService,
+    never,
+    MatterService | ClientService | HearingService | TaskService
+  > = Layer.effect(
     MatterContextService,
     Effect.gen(function*() {
       const matters = yield* MatterService
       const clients = yield* ClientService
+      const hearings = yield* HearingService
+      const tasks = yield* TaskService
 
       const getMatterContext = Effect.fn("MatterContextService.getMatterContext")(function*(
         actor: ActorContext,
@@ -79,7 +93,15 @@ export class MatterContextService extends Context.Service<
         }
       })
 
-      return MatterContextService.of({ getMatterContext, summarizeMatter })
+      const getTodayQueue = Effect.fn("MatterContextService.getTodayQueue")(function*(actor: ActorContext) {
+        const [calendar, openTasks] = yield* Effect.all([
+          hearings.getUpcomingCalendar(actor),
+          tasks.getTodayQueue(actor)
+        ])
+        return { calendar, openTasks }
+      })
+
+      return MatterContextService.of({ getMatterContext, summarizeMatter, getTodayQueue })
     })
   )
 }

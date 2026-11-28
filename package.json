@@ -3,6 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "bin": {
+    "mvryks": "./src/cli/bin.ts"
+  },
   "workspaces": [
     "packages/*",
     "apps/*"

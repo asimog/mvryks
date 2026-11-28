@@ -19,7 +19,15 @@ Vertical-slice build order for `mvryks`. Architectural boundaries, domain entiti
 | 5 | Local Documents & Versions | Store/retrieve files in Matter folders, track SHA-256 hashes and `DocumentVersion`s, and detect `FileConflict`. | [05-local-documents-and-versions.md](slices/05-local-documents-and-versions.md) | done |
 | 6 | Desktop Shell & Maverick RPC | Launch Electron + React UI (Today queue, Matter views) with Maverick integrated via Pi `--mode rpc`. | [06-desktop-shell-and-maverick-rpc.md](slices/06-desktop-shell-and-maverick-rpc.md) | done |
 
-## Phase 2 — Euro-Office, LAN/SMB, Approvals & External Retrieval
+## Phase 0 & Architecture Alignment (Active — Phase 2 Paused)
+
+> **Phase 2 (Slices 8–10) is paused** pending completion of the Phase 0 audit and staged realignment toward one long-lived `mvryks` application owner, one public `mvryks` CLI, and an embedded Pi SDK Maverick runtime.
+
+- [Maverick Mega Prompt](maverick-mega-prompt.md) — Target architecture and 15-stage specification.
+- [Phase 0 Audit](phase-0-audit.md) — Stage 0 codebase, Pi SDK, Effect 4.1.7, MCP, AG-UI/CopilotKit, and boundary audit.
+- [Stage 1 & 2 Plan](stage-1-and-2-plan.md) — Detailed slice-by-slice implementation plan for Stage 1 (`mvryks` application owner) and Stage 2 (one public `mvryks` CLI).
+
+## Phase 2 — Euro-Office, LAN/SMB, Approvals & External Retrieval (Paused after Slice 7)
 
 | Order | Slice | Outcome | Spec | Status |
 |---|---|---|---|---|

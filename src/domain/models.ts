@@ -6,6 +6,7 @@ import {
   DocumentId,
   DocumentVersionId,
   HearingId,
+  JobId,
   MatterId,
   NoteId,
   TaskId,
@@ -199,3 +200,20 @@ export const DocumentVersion = Schema.Struct({
   createdAt: Schema.String
 })
 export type DocumentVersion = typeof DocumentVersion.Type
+
+export const JobStatus = Schema.Literals(["queued", "running", "succeeded", "failed", "cancelled"])
+export type JobStatus = typeof JobStatus.Type
+
+export const JobRecord = Schema.Struct({
+  id: JobId,
+  kind: Schema.NonEmptyString,
+  matterId: Schema.NullOr(MatterId),
+  actorUserId: UserId,
+  status: JobStatus,
+  progress: Schema.Finite,
+  resultJson: Schema.NullOr(Schema.String),
+  errorMessage: Schema.NullOr(Schema.String),
+  createdAt: Schema.String,
+  updatedAt: Schema.String
+})
+export type JobRecord = typeof JobRecord.Type

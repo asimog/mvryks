@@ -42,4 +42,8 @@ export const AuditEventId = Schema.NonEmptyString.pipe(Schema.brand("AuditEventI
 export type AuditEventId = typeof AuditEventId.Type
 export const asAuditEventId = Brand.nominal<AuditEventId>()
 
+export const JobId = Schema.NonEmptyString.pipe(Schema.brand("JobId"))
+export type JobId = typeof JobId.Type
+export const asJobId = Brand.nominal<JobId>()
+
 export const makeId = (prefix: string): string => `${prefix}_${randomUUID().replaceAll("-", "").slice(0, 16)}`

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto"
+import * as nodePath from "node:path"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
@@ -11,7 +12,10 @@ import { asDocumentId, asDocumentVersionId, asMatterId, asUserId, makeId } from 
 import type { ActorContext, Document, DocumentStatus, DocumentVersion } from "../domain/models.ts"
 import { AuditService } from "./AuditService.ts"
 import { requireMatterAccess } from "./Authorization.ts"
+import { ConverterService } from "./ConverterService.ts"
 import { WorkspaceService } from "./WorkspaceService.ts"
+
+export type DocumentTemplateKind = "docx" | "xlsx"
 
 export interface RegisterDocumentInput {
   readonly matterId: string
@@ -21,6 +25,12 @@ export interface RegisterDocumentInput {
   readonly sourcePath?: string
   readonly content?: string
   readonly bytes?: Uint8Array
+  readonly template?: DocumentTemplateKind
+}
+
+export interface ExportDocumentPdfInput {
+  readonly documentId: string
+  readonly targetRelativePath?: string
 }
 
 export interface CommitDocumentVersionInput {
@@ -124,12 +134,16 @@ export class DocumentService extends Context.Service<
       actor: ActorContext,
       documentId: string
     ) => Effect.Effect<DocumentBytesSnapshot, NotFound | Unauthorized | StorageError>
+    readonly exportDocumentPdf: (
+      actor: ActorContext,
+      input: ExportDocumentPdfInput
+    ) => Effect.Effect<DocumentWithVersions, NotFound | Unauthorized | ValidationFailed | FileConflict | StorageError>
   }
 >()("mvryks/DocumentService") {
   static readonly layer: Layer.Layer<
     DocumentService,
     never,
-    SqlClient.SqlClient | FileSystem.FileSystem | Path.Path | AuditService | WorkspaceService
+    SqlClient.SqlClient | FileSystem.FileSystem | Path.Path | AuditService | WorkspaceService | ConverterService
   > = Layer.effect(
     DocumentService,
     Effect.gen(function*() {
@@ -138,6 +152,7 @@ export class DocumentService extends Context.Service<
       const path = yield* Path.Path
       const audit = yield* AuditService
       const workspace = yield* WorkspaceService
+      const conv = yield* ConverterService
 
       const resolveSafePath = (matterFolder: string, rawRelative: string) =>
         Effect.gen(function*() {
@@ -220,6 +235,19 @@ export class DocumentService extends Context.Service<
           .makeDirectory(path.dirname(absPath), { recursive: true })
           .pipe(Effect.mapError(toStorageError("DocumentService.registerDocument.mkdir")))
 
+        let effectiveSourcePath = input.sourcePath
+        let usedTemplate = false
+        if (
+          effectiveSourcePath === undefined &&
+          input.content === undefined &&
+          input.bytes === undefined &&
+          input.template !== undefined
+        ) {
+          const eoRoot = yield* conv.getEuroOfficeRoot
+          effectiveSourcePath = path.join(eoRoot, "converter", "empty", "en-US", `new.${input.template}`)
+          usedTemplate = true
+        }
+
         if (input.bytes !== undefined) {
           yield* fs
             .writeFile(absPath, input.bytes)
@@ -228,15 +256,15 @@ export class DocumentService extends Context.Service<
           yield* fs
             .writeFileString(absPath, input.content)
             .pipe(Effect.mapError(toStorageError("DocumentService.registerDocument.writeContent")))
-        } else if (input.sourcePath !== undefined) {
+        } else if (effectiveSourcePath !== undefined) {
           const srcExists = yield* fs
-            .exists(input.sourcePath)
+            .exists(effectiveSourcePath)
             .pipe(Effect.mapError(toStorageError("DocumentService.registerDocument.srcExists")))
           if (!srcExists) {
-            return yield* new NotFound({ entity: "SourceFile", id: input.sourcePath })
+            return yield* new NotFound({ entity: "SourceFile", id: effectiveSourcePath })
           }
           const bytes = yield* fs
-            .readFile(input.sourcePath)
+            .readFile(effectiveSourcePath)
             .pipe(Effect.mapError(toStorageError("DocumentService.registerDocument.readSrc")))
           yield* fs
             .writeFile(absPath, bytes)
@@ -247,11 +275,13 @@ export class DocumentService extends Context.Service<
         const docId = makeId("doc")
         const verId = makeId("dvr")
         const now = new Date().toISOString()
-        const source = input.sourcePath
-          ? "import"
-          : input.bytes !== undefined || input.content !== undefined
-            ? "created"
-            : "registered"
+        const source = usedTemplate
+          ? "template"
+          : input.sourcePath
+            ? "import"
+            : input.bytes !== undefined || input.content !== undefined
+              ? "created"
+              : "registered"
 
         yield* sql
           .withTransaction(
@@ -524,6 +554,88 @@ export class DocumentService extends Context.Service<
         }
       })
 
+      const exportDocumentPdf = Effect.fn("DocumentService.exportDocumentPdf")(function*(
+        actor: ActorContext,
+        input: ExportDocumentPdfInput
+      ) {
+        const history = yield* getDocumentHistory(actor, input.documentId)
+        const absPath = yield* resolveDocumentAbsolutePath(actor, input.documentId)
+        const parsed = nodePath.posix.parse(history.document.relativePath)
+        const rawTarget =
+          input.targetRelativePath?.trim() ||
+          nodePath.posix.join(parsed.dir, `${parsed.name}.pdf`)
+
+        const ws = yield* workspace.getWorkspace
+        const matter = yield* requireMatterAccess(sql, actor, history.document.matterId, "document.exportPdf")
+        const matterFolder = path.join(ws.rootPath, "Matters", matter.slug)
+        const { relativePath: pdfRelPath } = yield* resolveSafePath(matterFolder, rawTarget)
+
+        const pdfBytes = yield* Effect.acquireUseRelease(
+          fs
+            .makeTempDirectory({ prefix: "mvryks-export-" })
+            .pipe(Effect.mapError(toStorageError("DocumentService.exportDocumentPdf.mkdtemp"))),
+          (tmpDir) =>
+            Effect.gen(function*() {
+              const tmpPdf = path.join(tmpDir, `${parsed.name || "export"}.pdf`)
+              yield* conv.exportToPdf(absPath, tmpPdf)
+              return yield* fs
+                .readFile(tmpPdf)
+                .pipe(Effect.mapError(toStorageError("DocumentService.exportDocumentPdf.readPdf")))
+            }),
+          (tmpDir) => Effect.ignore(fs.remove(tmpDir, { recursive: true }))
+        )
+
+        const existing = yield* listDocuments(actor, history.document.matterId)
+        const match = existing.find((d) => d.relativePath === pdfRelPath)
+
+        let result: DocumentWithVersions
+        if (match) {
+          const matchHistory = yield* getDocumentHistory(actor, match.id)
+          const latest = matchHistory.versions[0]
+          if (latest) {
+            yield* commitNewVersion(actor, {
+              documentId: match.id,
+              expectedSha256: latest.sha256,
+              newBytes: pdfBytes,
+              source: "pdf_export"
+            })
+            result = yield* getDocumentHistory(actor, match.id)
+          } else {
+            result = yield* registerDocument(actor, {
+              matterId: history.document.matterId,
+              relativePath: pdfRelPath,
+              title: `${history.document.title} (PDF)`,
+              docType: "pdf_export",
+              bytes: pdfBytes
+            })
+          }
+        } else {
+          result = yield* registerDocument(actor, {
+            matterId: history.document.matterId,
+            relativePath: pdfRelPath,
+            title: `${history.document.title} (PDF)`,
+            docType: "pdf_export",
+            bytes: pdfBytes
+          })
+        }
+
+        yield* audit.append({
+          actorUserId: actor.userId,
+          performerKind: actor.performerKind,
+          matterId: history.document.matterId,
+          action: "document.exported_pdf",
+          subjectKind: "Document",
+          subjectId: result.document.id,
+          detail: {
+            sourceDocumentId: history.document.id,
+            targetRelativePath: result.document.relativePath,
+            versionNo: result.versions[0]?.versionNo ?? 1
+          }
+        })
+
+        return result
+      })
+
       return DocumentService.of({
         registerDocument,
         commitNewVersion,
@@ -531,7 +643,8 @@ export class DocumentService extends Context.Service<
         listDocuments,
         getDocumentHistory,
         resolveDocumentAbsolutePath,
-        readDocumentBytes
+        readDocumentBytes,
+        exportDocumentPdf
       })
     })
   )

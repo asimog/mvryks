@@ -1,18 +1,16 @@
 import { protocol, net } from "electron"
-import { randomUUID } from "node:crypto"
 import { appendFile, mkdir, stat } from "node:fs/promises"
 import * as path from "node:path"
 import { pathToFileURL } from "node:url"
 import * as Effect from "effect/Effect"
 import type * as ManagedRuntime from "effect/ManagedRuntime"
 import type { DomainError } from "../../../src/domain/errors.ts"
-import { ValidationFailed } from "../../../src/domain/errors.ts"
-import type { ActorContext, Document, DocumentVersion } from "../../../src/domain/models.ts"
+import type { Document, DocumentVersion } from "../../../src/domain/models.ts"
 import { ActorService } from "../../../src/services/ActorService.ts"
 import type { AppServices } from "../../../src/services/AppLayer.ts"
 import { ConverterService, type FontListInfo, normaliseFontPath } from "../../../src/services/ConverterService.ts"
-import { DocumentService } from "../../../src/services/DocumentService.ts"
-import { detectEditorDocKind, type EditorDocKind, euroOfficePaths } from "../../../src/services/EuroOfficePlatform.ts"
+import { EditorSessionService } from "../../../src/services/EditorSessionService.ts"
+import { type EditorDocKind, euroOfficePaths } from "../../../src/services/EuroOfficePlatform.ts"
 import type { MaverickSupervisor } from "../../../src/services/MaverickSupervisor.ts"
 
 export const EO_SCHEME = "mvryks-eo"
@@ -44,19 +42,6 @@ export interface OpenEditorSessionResult {
   readonly baseSha256: string
 }
 
-interface OpenSessionEntry {
-  readonly token: string
-  readonly documentId: string
-  readonly relativePath: string
-  readonly name: string
-  readonly kind: EditorDocKind
-  readonly fileType: string
-  readonly readOnly: boolean
-  readonly actorHandle: string
-  readonly actorName: string
-  readonly payloadBytes: Uint8Array
-}
-
 export interface EditorHostOptions {
   readonly eoRoot: string
   readonly hostDir: string
@@ -84,7 +69,6 @@ export type EditorRuntime = ManagedRuntime.ManagedRuntime<AppServices | Maverick
 export class EditorHost {
   private readonly paths: ReturnType<typeof euroOfficePaths>
   private readonly options: EditorHostOptions
-  private readonly sessions = new Map<string, OpenSessionEntry>()
   private fontListPromise: Promise<FontListInfo> | null = null
 
   constructor(options: EditorHostOptions) {
@@ -114,68 +98,22 @@ export class EditorHost {
     runtime: EditorRuntime,
     input: { readonly actor: string; readonly documentId: string; readonly readOnly?: boolean }
   ): Promise<OpenEditorSessionResult> {
-    const data = await runtime.runPromise(
+    const session = await runtime.runPromise(
       Effect.gen(function*() {
         const actors = yield* ActorService
-        const docs = yield* DocumentService
-        const conv = yield* ConverterService
-        const available = yield* conv.isAvailable
-        if (!available) {
-          return yield* new ValidationFailed({
-            field: "euroOffice",
-            reason: "Euro-Office 9.3.8 runtime is not staged. Run: node scripts/vendor-euro-office.ts"
-          })
-        }
-        const actor: ActorContext = yield* actors.resolveActor(input.actor, "human")
-        const snap = yield* docs.readDocumentBytes(actor, input.documentId)
-        const kind = detectEditorDocKind(snap.document.relativePath)
-        if (!kind) {
-          return yield* new ValidationFailed({
-            field: "relativePath",
-            reason: `File "${snap.document.relativePath}" is not supported by Euro-Office (.docx, .xlsx, .pdf, .txt)`
-          })
-        }
-        const effectiveReadOnly =
-          input.readOnly !== undefined ? input.readOnly : snap.document.status === "approved"
-        const payloadBytes =
-          kind === "pdf" ? snap.bytes : yield* conv.fileToEditorBin(snap.absPath)
-        const ext = path.extname(snap.document.relativePath).replace(/^\./, "").toLowerCase() || "docx"
-        return {
-          actor,
-          snap,
-          kind,
-          fileType: ext,
-          effectiveReadOnly,
-          payloadBytes
-        }
+        const editorSessions = yield* EditorSessionService
+        const actor = yield* actors.resolveActor(input.actor, "human")
+        return yield* editorSessions.openSession(actor, {
+          documentId: input.documentId,
+          ...(input.readOnly !== undefined ? { readOnly: input.readOnly } : {})
+        })
       })
     )
 
     await this.getFontList(runtime)
-    const token = randomUUID()
-    const name = path.basename(data.snap.document.relativePath)
-    this.sessions.set(token, {
-      token,
-      documentId: data.snap.document.id,
-      relativePath: data.snap.document.relativePath,
-      name,
-      kind: data.kind,
-      fileType: data.fileType,
-      readOnly: data.effectiveReadOnly,
-      actorHandle: data.actor.handle,
-      actorName: data.actor.displayName,
-      payloadBytes: data.payloadBytes
-    })
-
     return {
-      token,
-      url: `${EO_ORIGIN}/host/host.html?doc=${token}`,
-      document: data.snap.document,
-      latestVersion: data.snap.latestVersion,
-      kind: data.kind,
-      fileType: data.fileType,
-      readOnly: data.effectiveReadOnly,
-      baseSha256: data.snap.latestVersion.sha256
+      ...session,
+      url: `${EO_ORIGIN}/host/host.html?doc=${session.token}`
     }
   }
 
@@ -189,39 +127,25 @@ export class EditorHost {
       readonly bytes: Uint8Array
     }
   ): Promise<DocumentVersion> {
-    const session = this.sessions.get(input.token)
-    if (!session || session.documentId !== input.documentId) {
-      throw new Error("Editor session is closed or invalid")
-    }
-    if (session.readOnly) {
-      throw new Error("Document is open in read-only mode")
-    }
-    const ext = path.extname(session.relativePath).toLowerCase()
-    const targetExt = ext === ".xlsx" ? ".xlsx" : ext === ".pdf" ? ".pdf" : ".docx"
-
     return await runtime.runPromise(
       Effect.gen(function*() {
         const actors = yield* ActorService
-        const docs = yield* DocumentService
-        const conv = yield* ConverterService
+        const editorSessions = yield* EditorSessionService
         const actor = yield* actors.resolveActor(input.actor, "human")
-        const fileBytes =
-          session.kind === "pdf"
-            ? input.bytes
-            : yield* conv.editorBinToBytes(input.bytes, targetExt)
-
-        return yield* docs.commitNewVersion(actor, {
+        return yield* editorSessions.saveSessionBytes(actor, {
+          token: input.token,
           documentId: input.documentId,
           expectedSha256: input.expectedSha256,
-          newBytes: fileBytes,
-          source: "euro_office_save"
+          bytes: input.bytes
         })
       })
     )
   }
 
-  closeSession(token: string): void {
-    this.sessions.delete(token)
+  async closeSession(runtime: EditorRuntime, token: string): Promise<void> {
+    await runtime.runPromise(
+      EditorSessionService.use((editorSessions) => editorSessions.closeSession(token))
+    )
   }
 
   private async serveFile(root: string, rel: string): Promise<Response> {
@@ -258,22 +182,29 @@ export class EditorHost {
         if (!list.files.has(normaliseFontPath(wanted))) return notFound()
         return net.fetch(pathToFileURL(wanted.replace(/^\/\?\//, "")).toString())
       }
-      if (p === "/api/info" || p === "/api/bin") {
+      if (p === "/api/info") {
         const token = url.searchParams.get("doc") ?? ""
-        const entry = this.sessions.get(token)
-        if (!entry) return notFound()
-        if (p === "/api/info") {
-          return Response.json({
-            name: entry.name,
-            kind: entry.kind,
-            fileType: entry.fileType,
-            readOnly: entry.readOnly,
-            documentId: entry.documentId,
-            actorHandle: entry.actorHandle,
-            actorName: entry.actorName
-          })
-        }
-        return new Response(Buffer.from(entry.payloadBytes), {
+        const info = await runtime.runPromiseExit(
+          EditorSessionService.use((svc) => svc.getSessionInfo(token))
+        )
+        if (info._tag === "Failure") return notFound()
+        return Response.json({
+          name: info.value.name,
+          kind: info.value.kind,
+          fileType: info.value.fileType,
+          readOnly: info.value.readOnly,
+          documentId: info.value.documentId,
+          actorHandle: info.value.actorHandle,
+          actorName: info.value.actorName
+        })
+      }
+      if (p === "/api/bin") {
+        const token = url.searchParams.get("doc") ?? ""
+        const bin = await runtime.runPromiseExit(
+          EditorSessionService.use((svc) => svc.getSessionBinary(token))
+        )
+        if (bin._tag === "Failure") return notFound()
+        return new Response(Buffer.from(bin.value), {
           status: 200,
           headers: { "Content-Type": "application/octet-stream" }
         })

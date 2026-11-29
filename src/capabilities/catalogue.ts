@@ -1,9 +1,12 @@
 import * as Effect from "effect/Effect"
 import { JsonSchema, Schema } from "effect"
+import type { TrustedAssignmentContext } from "../domain/assignment.ts"
 import type { DomainError } from "../domain/errors.ts"
 import { NotFound, Unauthorized, ValidationFailed } from "../domain/errors.ts"
 import {
+  Approval,
   Client,
+  Document,
   DocumentVersion,
   Hearing,
   JobRecord,
@@ -19,16 +22,21 @@ import {
 } from "../domain/models.ts"
 import { ActorService } from "../services/ActorService.ts"
 import type { AppServices } from "../services/AppLayer.ts"
+import { ApprovalService } from "../services/ApprovalService.ts"
+import { AssignmentProfileService } from "../services/AssignmentProfileService.ts"
 import { AuditService } from "../services/AuditService.ts"
 import { requireOwner } from "../services/Authorization.ts"
 import { ClientService } from "../services/ClientService.ts"
 import { DocumentService } from "../services/DocumentService.ts"
 import { EditorSessionService } from "../services/EditorSessionService.ts"
+import { FileBrokerService } from "../services/FileBrokerService.ts"
 import { HearingService } from "../services/HearingService.ts"
 import { JobService } from "../services/JobService.ts"
+import { LegalContextResolver } from "../services/LegalContextResolver.ts"
 import { MatterContextService } from "../services/MatterContextService.ts"
 import { MatterService } from "../services/MatterService.ts"
 import { NoteService } from "../services/NoteService.ts"
+import { PolicyService } from "../services/PolicyService.ts"
 import { TaskService } from "../services/TaskService.ts"
 import { WorkspaceService } from "../services/WorkspaceService.ts"
 import {
@@ -42,9 +50,24 @@ import {
   AgentSessionListInputSchema,
   AgentSessionShowInputSchema,
   AgentStartInputSchema,
+  AgentAssignInputSchema,
+  AgentAssignmentsListInputSchema,
+  AgentProfileRegisterInputSchema,
+  AgentWorkerStopInputSchema,
+  ProviderCredentialRemoveInputSchema,
+  ProviderCredentialSetInputSchema,
+  ProviderCredentialsListInputSchema,
+  ApprovalDecideInputSchema,
+  ApprovalListInputSchema,
+  ApprovalListOutputSchema,
+  ApprovalRequestInputSchema,
+  ApprovalRevokeInputSchema,
   AssignTaskInputSchema,
   AuditListInputSchema,
   AuditListOutputSchema,
+  BrokerAssignedFileEntrySchema,
+  BrokerExtractTextOutputSchema,
+  BrokerReadFileOutputSchema,
   CalendarListOutputSchema,
   CapabilitiesDescribeInputSchema,
   CapabilitiesListInputSchema,
@@ -54,6 +77,7 @@ import {
   ClientListOutputSchema,
   CreateClientInputSchema,
   CreateStaffInputSchema,
+  DocumentApproveInputSchema,
   DocumentExportPdfInputSchema,
   DocumentIdInputSchema,
   DocumentListOutputSchema,
@@ -79,10 +103,17 @@ import {
   JobSubmitInputSchema,
   MatterAssignInputSchema,
   MatterAssignmentListOutputSchema,
+  MatterBrokerCreateDraftInputSchema,
+  MatterBrokerEditDraftInputSchema,
+  MatterBrokerExtractTextInputSchema,
+  MatterBrokerProposeChangeInputSchema,
+  MatterBrokerReadInputSchema,
+  MatterBrokerSubmitApprovalInputSchema,
   MatterCloseInputSchema,
   MatterContextOutputSchema,
   MatterIdInputSchema,
   MatterListOutputSchema,
+  MatterResolveContextInputSchema,
   MatterSummaryOutputSchema,
   MatterUnassignOutputSchema,
   NoteListOutputSchema,
@@ -110,6 +141,7 @@ export type CapabilityCategory =
   | "hearing"
   | "calendar"
   | "document"
+  | "approval"
   | "audit"
   | "jobs"
   | "editor"
@@ -172,11 +204,15 @@ export interface CapabilityDescriptor extends CapabilitySummary {
 
 export interface CapabilityExecutionOptions {
   readonly performerKind?: PerformerKind
+  readonly assignment?: TrustedAssignmentContext
+  readonly assignmentId?: string
+  readonly approvalId?: string
 }
 
 type CapabilityHandler = (
   decodedInput: unknown,
-  actor: ActorContext | undefined
+  actor: ActorContext | undefined,
+  assignment: TrustedAssignmentContext | undefined
 ) => Effect.Effect<unknown, DomainError, AppServices>
 
 interface CapabilityEntry {
@@ -189,10 +225,12 @@ const defineExecutable = <I extends CapabilitySchema, O extends Schema.Top>(
   handler: (ctx: {
     readonly input: I["Type"]
     readonly actor: ActorContext | undefined
+    readonly assignment: TrustedAssignmentContext | undefined
   }) => Effect.Effect<O["Type"], DomainError, AppServices>
 ): CapabilityEntry => ({
   definition,
-  handler: (decodedInput, actor) => handler({ input: decodedInput as I["Type"], actor })
+  handler: (decodedInput, actor, assignment) =>
+    handler({ input: decodedInput as I["Type"], actor, assignment })
 })
 
 const defineRuntime = <I extends CapabilitySchema, O extends Schema.Top>(
@@ -662,6 +700,232 @@ const CAPABILITY_ENTRIES: ReadonlyArray<CapabilityEntry> = [
     ({ input, actor }) =>
       MatterService.use((s) => s.resolveMatterFolder(requireActor(actor, "matter.folder"), input.matterId))
   ),
+  defineExecutable(
+    {
+      name: "matter.list_assigned_files",
+      category: "matter",
+      description: "List assigned matter files through the policy-enforced file broker",
+      inputSchema: MatterIdInputSchema,
+      outputSchema: Schema.Array(BrokerAssignedFileEntrySchema),
+      errorTags: ["Unauthorized", "NotFound", "ApprovalRequired", "StorageError"],
+      permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
+      executionType: "sync",
+      supportsCancellation: false,
+      cliCommand: "mvryks matter files",
+      mcpExposedByDefault: true
+    },
+    ({ input, actor, assignment }) =>
+      FileBrokerService.use((s) =>
+        s.listAssignedFiles({ actor: requireActor(actor, "matter.list_assigned_files"), assignment }, input.matterId)
+      )
+  ),
+  defineExecutable(
+    {
+      name: "matter.read_evidence",
+      category: "matter",
+      description: "Read an immutable original_evidence document via the file broker",
+      inputSchema: MatterBrokerReadInputSchema,
+      outputSchema: BrokerReadFileOutputSchema,
+      errorTags: ["Unauthorized", "NotFound", "ApprovalRequired", "ValidationFailed", "StorageError"],
+      permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
+      executionType: "sync",
+      supportsCancellation: false,
+      cliCommand: "mvryks matter read-evidence",
+      mcpExposedByDefault: true
+    },
+    ({ input, actor, assignment }) =>
+      FileBrokerService.use((s) =>
+        s.readEvidence(
+          { actor: requireActor(actor, "matter.read_evidence"), assignment },
+          {
+            matterId: input.matterId,
+            ...(input.documentId !== undefined ? { documentId: input.documentId } : {}),
+            ...(input.relativePath !== undefined ? { relativePath: input.relativePath } : {})
+          }
+        )
+      )
+  ),
+  defineExecutable(
+    {
+      name: "matter.read_document",
+      category: "matter",
+      description: "Read a tracked matter document via the file broker",
+      inputSchema: MatterBrokerReadInputSchema,
+      outputSchema: BrokerReadFileOutputSchema,
+      errorTags: ["Unauthorized", "NotFound", "ApprovalRequired", "ValidationFailed", "StorageError"],
+      permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
+      executionType: "sync",
+      supportsCancellation: false,
+      cliCommand: "mvryks matter read-document",
+      mcpExposedByDefault: true
+    },
+    ({ input, actor, assignment }) =>
+      FileBrokerService.use((s) =>
+        s.readDocument(
+          { actor: requireActor(actor, "matter.read_document"), assignment },
+          {
+            matterId: input.matterId,
+            ...(input.documentId !== undefined ? { documentId: input.documentId } : {}),
+            ...(input.relativePath !== undefined ? { relativePath: input.relativePath } : {})
+          }
+        )
+      )
+  ),
+  defineExecutable(
+    {
+      name: "matter.extract_text",
+      category: "matter",
+      description: "Extract text from an assigned matter document without mutating original evidence",
+      inputSchema: MatterBrokerExtractTextInputSchema,
+      outputSchema: BrokerExtractTextOutputSchema,
+      errorTags: ["Unauthorized", "NotFound", "ApprovalRequired", "StorageError"],
+      permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
+      executionType: "sync",
+      supportsCancellation: false,
+      cliCommand: "mvryks matter extract-text",
+      mcpExposedByDefault: true
+    },
+    ({ input, actor, assignment }) =>
+      FileBrokerService.use((s) =>
+        s.extractText(
+          { actor: requireActor(actor, "matter.extract_text"), assignment },
+          { matterId: input.matterId, documentId: input.documentId }
+        )
+      )
+  ),
+  defineExecutable(
+    {
+      name: "matter.resolveContext",
+      category: "matter",
+      description:
+        "Resolve jurisdiction, governing law, practice area, skill/capability scope, and missing-context clarification prompts using 6-tier precedence",
+      inputSchema: MatterResolveContextInputSchema,
+      outputSchema: GenericRecordOutputSchema,
+      errorTags: ["NotFound", "Unauthorized", "StorageError"],
+      permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
+      executionType: "sync",
+      supportsCancellation: false,
+      cliCommand: "mvryks matter resolve-context",
+      mcpExposedByDefault: true
+    },
+    ({ input, actor, assignment }) =>
+      LegalContextResolver.use((r) =>
+        r
+          .resolveContext({
+            actorHandle: requireActor(actor, "matter.resolveContext").handle,
+            ...(input.matterId !== undefined ? { matterId: input.matterId } : {}),
+            ...(assignment !== undefined ? { assignment } : {}),
+            ...(input.legalRecords !== undefined ? { legalRecords: input.legalRecords } : {}),
+            ...(input.matterConfig !== undefined ? { matterConfig: input.matterConfig } : {}),
+            ...(input.firmPolicies !== undefined ? { firmPolicies: input.firmPolicies } : {}),
+            ...(input.lawyerProfile !== undefined ? { lawyerProfile: input.lawyerProfile } : {}),
+            ...(input.extensionDefaults !== undefined ? { extensionDefaults: input.extensionDefaults } : {}),
+            ...(input.agentSuggestions !== undefined ? { agentSuggestions: input.agentSuggestions } : {})
+          })
+          .pipe(Effect.map((out) => ({ ...out })))
+      )
+  ),
+  defineExecutable(
+    {
+      name: "matter.create_draft",
+      category: "matter",
+      description: "Create a new agent_working draft inside an assigned matter",
+      inputSchema: MatterBrokerCreateDraftInputSchema,
+      outputSchema: DocumentWithVersionsOutputSchema,
+      errorTags: ["Unauthorized", "NotFound", "ApprovalRequired", "ValidationFailed", "StorageError"],
+      permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
+      executionType: "sync",
+      supportsCancellation: false,
+      cliCommand: "mvryks matter create-draft",
+      mcpExposedByDefault: true
+    },
+    ({ input, actor, assignment }) =>
+      FileBrokerService.use((s) =>
+        s.createDraft({ actor: requireActor(actor, "matter.create_draft"), assignment }, input)
+      )
+  ),
+  defineExecutable(
+    {
+      name: "matter.edit_own_draft",
+      category: "matter",
+      description: "Edit an agent_working draft owned by the current assignment",
+      inputSchema: MatterBrokerEditDraftInputSchema,
+      outputSchema: DocumentVersion,
+      errorTags: ["Unauthorized", "NotFound", "ApprovalRequired", "FileConflict", "StorageError"],
+      permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
+      executionType: "sync",
+      supportsCancellation: false,
+      cliCommand: "mvryks matter edit-draft",
+      mcpExposedByDefault: true
+    },
+    ({ input, actor, assignment }) =>
+      FileBrokerService.use((s) =>
+        s.editOwnDraft(
+          { actor: requireActor(actor, "matter.edit_own_draft"), assignment },
+          {
+            documentId: input.documentId,
+            expectedSha256: input.expectedSha256,
+            content: input.content,
+            ...(input.approvalId !== undefined ? { approvalId: input.approvalId } : {})
+          }
+        )
+      )
+  ),
+  defineExecutable(
+    {
+      name: "matter.propose_document_change",
+      category: "matter",
+      description: "Create a proposed_change document linked to a target document without altering it",
+      inputSchema: MatterBrokerProposeChangeInputSchema,
+      outputSchema: DocumentWithVersionsOutputSchema,
+      errorTags: ["Unauthorized", "NotFound", "ApprovalRequired", "ValidationFailed", "StorageError"],
+      permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
+      executionType: "sync",
+      supportsCancellation: false,
+      cliCommand: "mvryks matter propose-change",
+      mcpExposedByDefault: true
+    },
+    ({ input, actor, assignment }) =>
+      FileBrokerService.use((s) =>
+        s.proposeDocumentChange(
+          { actor: requireActor(actor, "matter.propose_document_change"), assignment },
+          {
+            targetDocumentId: input.targetDocumentId,
+            proposedContent: input.proposedContent,
+            summary: input.summary,
+            ...(input.relativePath !== undefined ? { relativePath: input.relativePath } : {})
+          }
+        )
+      )
+  ),
+  defineExecutable(
+    {
+      name: "matter.submit_for_approval",
+      category: "matter",
+      description: "Submit a document or proposed change for hash-bound owner approval",
+      inputSchema: MatterBrokerSubmitApprovalInputSchema,
+      outputSchema: Approval,
+      errorTags: ["Unauthorized", "NotFound", "ApprovalRequired", "ValidationFailed", "StorageError"],
+      permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
+      executionType: "sync",
+      supportsCancellation: false,
+      cliCommand: "mvryks matter submit-approval",
+      mcpExposedByDefault: true
+    },
+    ({ input, actor, assignment }) =>
+      FileBrokerService.use((s) =>
+        s.submitForApproval(
+          { actor: requireActor(actor, "matter.submit_for_approval"), assignment },
+          {
+            documentId: input.documentId,
+            operation: input.operation,
+            ...(input.proposedContent !== undefined ? { proposedContent: input.proposedContent } : {}),
+            ...(input.targetDocId !== undefined ? { targetDocId: input.targetDocId } : {}),
+            ...(input.expiresAt !== undefined ? { expiresAt: input.expiresAt } : {})
+          }
+        )
+      )
+  ),
 
   // -------------------------------------------------------------------------
   // Note
@@ -898,7 +1162,7 @@ const CAPABILITY_ENTRIES: ReadonlyArray<CapabilityEntry> = [
       cliCommand: "mvryks document register",
       mcpExposedByDefault: true
     },
-    ({ input, actor }) =>
+    ({ input, actor, assignment }) =>
       DocumentService.use((s) =>
         s.registerDocument(requireActor(actor, "document.register"), {
           matterId: input.matterId,
@@ -907,7 +1171,9 @@ const CAPABILITY_ENTRIES: ReadonlyArray<CapabilityEntry> = [
           docType: input.docType,
           ...(input.sourcePath !== undefined ? { sourcePath: input.sourcePath } : {}),
           ...(input.content !== undefined ? { content: input.content } : {}),
-          ...(input.template !== undefined ? { template: input.template } : {})
+          ...(input.template !== undefined ? { template: input.template } : {}),
+          ...(input.lifecycleState !== undefined ? { lifecycleState: input.lifecycleState } : {}),
+          ...(assignment !== undefined ? { assignment } : {})
         })
       )
   ),
@@ -995,13 +1261,39 @@ const CAPABILITY_ENTRIES: ReadonlyArray<CapabilityEntry> = [
       cliCommand: "mvryks document save-bytes",
       mcpExposedByDefault: false
     },
-    ({ input, actor }) =>
+    ({ input, actor, assignment }) =>
       DocumentService.use((s) =>
         s.commitNewVersion(requireActor(actor, "document.saveBytes"), {
           documentId: input.documentId,
           expectedSha256: input.expectedSha256,
           newBytes: Uint8Array.from(Buffer.from(input.bytesBase64, "base64")),
-          ...(input.source !== undefined ? { source: input.source } : {})
+          ...(input.source !== undefined ? { source: input.source } : {}),
+          ...(assignment !== undefined ? { assignment } : {}),
+          ...(input.approvalId !== undefined ? { approvalId: input.approvalId } : {})
+        })
+      )
+  ),
+  defineExecutable(
+    {
+      name: "document.approve",
+      category: "document",
+      description: "Transition a document to lawyer_approved or approved_version (owner only)",
+      inputSchema: DocumentApproveInputSchema,
+      outputSchema: Document,
+      errorTags: ["Unauthorized", "NotFound", "ApprovalRequired", "FileConflict", "StorageError"],
+      permissions: { actorRequired: true, ownerOnly: true, approvalRequired: false },
+      executionType: "sync",
+      supportsCancellation: false,
+      cliCommand: "mvryks document approve",
+      mcpExposedByDefault: false
+    },
+    ({ input, actor }) =>
+      DocumentService.use((s) =>
+        s.approveDocument(requireActor(actor, "document.approve"), {
+          documentId: input.documentId,
+          expectedSha256: input.expectedSha256,
+          ...(input.targetLifecycleState !== undefined ? { targetLifecycleState: input.targetLifecycleState } : {}),
+          ...(input.approvalId !== undefined ? { approvalId: input.approvalId } : {})
         })
       )
   ),
@@ -1029,6 +1321,106 @@ const CAPABILITY_ENTRIES: ReadonlyArray<CapabilityEntry> = [
   ),
 
   // -------------------------------------------------------------------------
+  // Approvals
+  // -------------------------------------------------------------------------
+  defineExecutable(
+    {
+      name: "approval.request",
+      category: "approval",
+      description: "Request a hash-bound human approval for a protected action",
+      inputSchema: ApprovalRequestInputSchema,
+      outputSchema: Approval,
+      errorTags: ["Unauthorized", "ValidationFailed", "StorageError"],
+      permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
+      executionType: "sync",
+      supportsCancellation: false,
+      cliCommand: "mvryks approval request",
+      mcpExposedByDefault: true
+    },
+    ({ input, actor, assignment }) =>
+      ApprovalService.use((s) =>
+        s.requestApproval(requireActor(actor, "approval.request"), {
+          assignmentId: assignment?.assignmentId ?? null,
+          workerId: assignment?.workerId ?? null,
+          matterId: input.matterId ?? null,
+          resource: input.resource,
+          operation: input.operation,
+          targetDocId: input.targetDocId ?? null,
+          targetVersion: input.targetVersion ?? null,
+          contentHash: input.contentHash,
+          policyVersion: assignment?.policyVersion ?? "v1",
+          expiresAt: input.expiresAt ?? null,
+          correlationId: assignment?.correlationId ?? null
+        })
+      )
+  ),
+  defineExecutable(
+    {
+      name: "approval.list",
+      category: "approval",
+      description: "List hash-bound approval requests",
+      inputSchema: ApprovalListInputSchema,
+      outputSchema: ApprovalListOutputSchema,
+      errorTags: ["Unauthorized", "StorageError"],
+      permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
+      executionType: "sync",
+      supportsCancellation: false,
+      cliCommand: "mvryks approval list",
+      mcpExposedByDefault: false
+    },
+    ({ input, actor }) =>
+      ApprovalService.use((s) =>
+        s.listApprovals(requireActor(actor, "approval.list"), {
+          ...(input.status !== undefined ? { status: input.status } : {}),
+          ...(input.matterId !== undefined ? { matterId: input.matterId } : {}),
+          ...(input.limit !== undefined ? { limit: input.limit } : {})
+        })
+      )
+  ),
+  defineExecutable(
+    {
+      name: "approval.decide",
+      category: "approval",
+      description: "Approve or reject a pending hash-bound approval (human owner only)",
+      inputSchema: ApprovalDecideInputSchema,
+      outputSchema: Approval,
+      errorTags: ["Unauthorized", "NotFound", "ValidationFailed", "StorageError"],
+      permissions: { actorRequired: true, ownerOnly: true, approvalRequired: false },
+      executionType: "sync",
+      supportsCancellation: false,
+      cliCommand: "mvryks approval decide",
+      mcpExposedByDefault: false
+    },
+    ({ input, actor }) =>
+      ApprovalService.use((s) =>
+        s.decideApproval(requireActor(actor, "approval.decide"), {
+          approvalId: input.approvalId,
+          decision: input.decision,
+          ...(input.rationale !== undefined ? { rationale: input.rationale } : {})
+        })
+      )
+  ),
+  defineExecutable(
+    {
+      name: "approval.revoke",
+      category: "approval",
+      description: "Revoke an existing approval (human owner only)",
+      inputSchema: ApprovalRevokeInputSchema,
+      outputSchema: Approval,
+      errorTags: ["Unauthorized", "NotFound", "ValidationFailed", "StorageError"],
+      permissions: { actorRequired: true, ownerOnly: true, approvalRequired: false },
+      executionType: "sync",
+      supportsCancellation: false,
+      cliCommand: "mvryks approval revoke",
+      mcpExposedByDefault: false
+    },
+    ({ input, actor }) =>
+      ApprovalService.use((s) =>
+        s.revokeApproval(requireActor(actor, "approval.revoke"), input.approvalId, input.rationale)
+      )
+  ),
+
+  // -------------------------------------------------------------------------
   // Audit
   // -------------------------------------------------------------------------
   defineExecutable(
@@ -1045,7 +1437,15 @@ const CAPABILITY_ENTRIES: ReadonlyArray<CapabilityEntry> = [
       cliCommand: "mvryks audit list",
       mcpExposedByDefault: false
     },
-    ({ input }) => AuditService.use((s) => s.listRecent(input.limit))
+    ({ input }) =>
+      AuditService.use((s) =>
+        s.listRecent({
+          ...(input.limit !== undefined ? { limit: input.limit } : {}),
+          ...(input.matterId !== undefined ? { matterId: input.matterId } : {}),
+          ...(input.correlationId !== undefined ? { correlationId: input.correlationId } : {}),
+          ...(input.assignmentId !== undefined ? { assignmentId: input.assignmentId } : {})
+        })
+      )
   ),
 
   // -------------------------------------------------------------------------
@@ -1427,6 +1827,196 @@ const CAPABILITY_ENTRIES: ReadonlyArray<CapabilityEntry> = [
     cliCommand: "mvryks agent session dispose",
     mcpExposedByDefault: false
   }),
+  defineExecutable(
+    {
+      name: "agent.profiles",
+      category: "agent",
+      description: "List built-in and registered extensible assignment profiles",
+      inputSchema: EmptyInputSchema,
+      outputSchema: GenericArrayOutputSchema,
+      errorTags: ["StorageError"],
+      permissions: { actorRequired: false, ownerOnly: false, approvalRequired: false },
+      executionType: "sync",
+      supportsCancellation: false,
+      cliCommand: "mvryks agent profiles",
+      mcpExposedByDefault: false
+    },
+    () => AssignmentProfileService.use((s) => s.listProfiles)
+  ),
+  defineExecutable(
+    {
+      name: "agent.profile.register",
+      category: "agent",
+      description: "Register a custom extensible assignment profile (owner only)",
+      inputSchema: AgentProfileRegisterInputSchema,
+      outputSchema: GenericRecordOutputSchema,
+      errorTags: ["ValidationFailed", "NotFound", "Unauthorized", "StorageError"],
+      permissions: { actorRequired: true, ownerOnly: true, approvalRequired: false },
+      executionType: "sync",
+      supportsCancellation: false,
+      cliCommand: "mvryks agent profile register",
+      mcpExposedByDefault: false
+    },
+    ({ input, actor }) =>
+      AssignmentProfileService.use((s) =>
+        s
+          .registerProfile({
+            actorHandle: requireActor(actor, "agent.profile.register").handle,
+            profileId: input.profileId,
+            displayName: input.displayName,
+            description: input.description,
+            workspaceMode: input.workspaceMode,
+            capabilityAllowlist: input.capabilityAllowlist,
+            ...(input.policyRuleset !== undefined ? { policyRuleset: input.policyRuleset } : {}),
+            ...(input.defaultSkills !== undefined ? { defaultSkills: input.defaultSkills } : {}),
+            ...(input.instructionSummary !== undefined ? { instructionSummary: input.instructionSummary } : {})
+          })
+          .pipe(Effect.map((r) => ({ ...r })))
+      )
+  ),
+  defineExecutable(
+    {
+      name: "agent.assign",
+      category: "agent",
+      description: "Create a TrustedAssignmentContext, provision workspace, and optionally start an isolated worker",
+      inputSchema: AgentAssignInputSchema,
+      outputSchema: GenericRecordOutputSchema,
+      errorTags: ["ValidationFailed", "NotFound", "Unauthorized", "StorageError"],
+      permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
+      executionType: "sync",
+      supportsCancellation: false,
+      cliCommand: "mvryks agent assign",
+      mcpExposedByDefault: false
+    },
+    ({ input, actor }) =>
+      AssignmentProfileService.use((s) =>
+        s
+          .assignWorker({
+            actorHandle: requireActor(actor, "agent.assign").handle,
+            profileId: input.profileId,
+            ...(input.matterIds !== undefined ? { matterIds: input.matterIds } : {}),
+            ...(input.capabilities !== undefined ? { capabilities: input.capabilities } : {}),
+            ...(input.sharedAgentDir !== undefined ? { sharedAgentDir: input.sharedAgentDir } : {}),
+            ...(input.startWorker !== undefined ? { startWorker: input.startWorker } : {}),
+            ...(input.enforceOsIsolation !== undefined ? { enforceOsIsolation: input.enforceOsIsolation } : {}),
+            ...(input.noExtensions !== undefined ? { noExtensions: input.noExtensions } : {})
+          })
+          .pipe(Effect.map((r) => ({ ...r })))
+      )
+  ),
+  defineExecutable(
+    {
+      name: "agent.assignments",
+      category: "agent",
+      description: "List assignments and live isolated worker statuses",
+      inputSchema: AgentAssignmentsListInputSchema,
+      outputSchema: GenericArrayOutputSchema,
+      errorTags: ["StorageError"],
+      permissions: { actorRequired: false, ownerOnly: false, approvalRequired: false },
+      executionType: "sync",
+      supportsCancellation: false,
+      cliCommand: "mvryks agent workers",
+      mcpExposedByDefault: false
+    },
+    ({ input }) =>
+      AssignmentProfileService.use((s) =>
+        s.listAssignments({
+          ...(input.profileId !== undefined ? { profileId: input.profileId } : {}),
+          ...(input.status !== undefined ? { status: input.status } : {})
+        })
+      )
+  ),
+  defineExecutable(
+    {
+      name: "agent.worker.stop",
+      category: "agent",
+      description: "Stop/kill an isolated assignment worker process",
+      inputSchema: AgentWorkerStopInputSchema,
+      outputSchema: GenericRecordOutputSchema,
+      errorTags: ["NotFound", "Unauthorized", "StorageError"],
+      permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
+      executionType: "sync",
+      supportsCancellation: false,
+      cliCommand: "mvryks agent worker stop",
+      mcpExposedByDefault: false
+    },
+    ({ input, actor }) =>
+      AssignmentProfileService.use((s) =>
+        s.stopAssignment({
+          actorHandle: requireActor(actor, "agent.worker.stop").handle,
+          assignmentId: input.assignmentId
+        })
+      )
+  ),
+  defineExecutable(
+    {
+      name: "provider.credentials.list",
+      category: "agent",
+      description: "List shared Pi SDK model provider credential status (no secret keys exposed)",
+      inputSchema: ProviderCredentialsListInputSchema,
+      outputSchema: GenericRecordOutputSchema,
+      errorTags: ["StorageError"],
+      permissions: { actorRequired: false, ownerOnly: false, approvalRequired: false },
+      executionType: "sync",
+      supportsCancellation: false,
+      cliCommand: "mvryks provider list",
+      mcpExposedByDefault: false
+    },
+    ({ input }) =>
+      AssignmentProfileService.use((s) =>
+        s.listProviderCredentials(
+          input.sharedAgentDir !== undefined ? { sharedAgentDir: input.sharedAgentDir } : undefined
+        )
+      )
+  ),
+  defineExecutable(
+    {
+      name: "provider.credentials.set",
+      category: "agent",
+      description: "Save a shared model provider API key into Pi SDK AuthStorage (owner only)",
+      inputSchema: ProviderCredentialSetInputSchema,
+      outputSchema: GenericRecordOutputSchema,
+      errorTags: ["ValidationFailed", "NotFound", "Unauthorized", "StorageError"],
+      permissions: { actorRequired: true, ownerOnly: true, approvalRequired: false },
+      executionType: "sync",
+      supportsCancellation: false,
+      cliCommand: "mvryks provider set",
+      mcpExposedByDefault: false
+    },
+    ({ input, actor }) =>
+      AssignmentProfileService.use((s) =>
+        s.setProviderCredential({
+          actorHandle: requireActor(actor, "provider.credentials.set").handle,
+          providerId: input.providerId,
+          apiKey: input.apiKey,
+          ...(input.env !== undefined ? { env: input.env } : {}),
+          ...(input.sharedAgentDir !== undefined ? { sharedAgentDir: input.sharedAgentDir } : {})
+        })
+      )
+  ),
+  defineExecutable(
+    {
+      name: "provider.credentials.remove",
+      category: "agent",
+      description: "Remove a shared model provider credential from Pi SDK AuthStorage (owner only)",
+      inputSchema: ProviderCredentialRemoveInputSchema,
+      outputSchema: GenericRecordOutputSchema,
+      errorTags: ["ValidationFailed", "NotFound", "Unauthorized", "StorageError"],
+      permissions: { actorRequired: true, ownerOnly: true, approvalRequired: false },
+      executionType: "sync",
+      supportsCancellation: false,
+      cliCommand: "mvryks provider remove",
+      mcpExposedByDefault: false
+    },
+    ({ input, actor }) =>
+      AssignmentProfileService.use((s) =>
+        s.removeProviderCredential({
+          actorHandle: requireActor(actor, "provider.credentials.remove").handle,
+          providerId: input.providerId,
+          ...(input.sharedAgentDir !== undefined ? { sharedAgentDir: input.sharedAgentDir } : {})
+        })
+      )
+  ),
 
   // -------------------------------------------------------------------------
   // Capability Discovery
@@ -1643,20 +2233,27 @@ export const executeCapability = Effect.fn("CapabilityCatalogue.executeCapabilit
     })
   }
 
+  const policy = yield* PolicyService
+  let assignment: TrustedAssignmentContext | undefined = options?.assignment
+  if (!assignment && options?.assignmentId) {
+    assignment = yield* policy.resolveTrustedAssignment(options.assignmentId)
+  }
+
   const actors = yield* ActorService
-  const performerKind: PerformerKind = options?.performerKind ?? "human"
+  const performerKind: PerformerKind = options?.performerKind ?? (assignment ? "agent" : "human")
+  const effectiveActorInput = actorInput?.trim() || assignment?.actorHandle
   let actor: ActorContext | undefined
 
   if (definition.permissions.actorRequired) {
-    if (!actorInput || actorInput.trim().length === 0) {
+    if (!effectiveActorInput) {
       return yield* new ValidationFailed({
         field: "actor",
         reason: `Capability "${name}" requires an explicit actor handle or userId`
       })
     }
-    actor = yield* actors.resolveActor(actorInput, performerKind)
-  } else if (actorInput && actorInput.trim().length > 0) {
-    actor = yield* actors.resolveActor(actorInput, performerKind)
+    actor = yield* actors.resolveActor(effectiveActorInput, performerKind)
+  } else if (effectiveActorInput) {
+    actor = yield* actors.resolveActor(effectiveActorInput, performerKind)
   }
 
   if (definition.permissions.ownerOnly) {
@@ -1664,5 +2261,37 @@ export const executeCapability = Effect.fn("CapabilityCatalogue.executeCapabilit
   }
 
   const decodedInput = yield* decodeCapabilityInput(definition.inputSchema, rawPayload ?? {})
-  return yield* handler(decodedInput, actor)
+
+  if (actor) {
+    const payloadObj =
+      typeof decodedInput === "object" && decodedInput !== null
+        ? (decodedInput as Record<string, unknown>)
+        : {}
+    const matterIdVal = typeof payloadObj.matterId === "string" ? payloadObj.matterId : undefined
+    const targetDocVal =
+      typeof payloadObj.documentId === "string"
+        ? payloadObj.documentId
+        : typeof payloadObj.targetDocumentId === "string"
+          ? payloadObj.targetDocumentId
+          : undefined
+    const approvalIdVal =
+      options?.approvalId ?? (typeof payloadObj.approvalId === "string" ? payloadObj.approvalId : undefined)
+
+    yield* policy.enforce(
+      {
+        assignment,
+        actor,
+        capability: definition.name,
+        action: definition.name,
+        resource: {
+          kind: definition.category,
+          ...(targetDocVal !== undefined ? { id: targetDocVal } : {}),
+          ...(matterIdVal !== undefined ? { matterId: matterIdVal } : {})
+        }
+      },
+      approvalIdVal !== undefined ? { approvalId: approvalIdVal } : undefined
+    )
+  }
+
+  return yield* handler(decodedInput, actor, assignment)
 })

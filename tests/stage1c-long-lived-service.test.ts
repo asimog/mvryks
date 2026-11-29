@@ -191,8 +191,9 @@ describe("Stage 1C — Long-Lived Headless mvryks Daemon", () => {
     } finally {
       if (child.exitCode === null) {
         child.kill("SIGKILL")
+        await waitForExit(child)
       }
-      fs.rmSync(env.baseDir, { recursive: true, force: true })
+      fs.rmSync(env.baseDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
     }
   }, 30_000)
 
@@ -323,8 +324,9 @@ describe("Stage 1C — Long-Lived Headless mvryks Daemon", () => {
     } finally {
       if (child.exitCode === null) {
         child.kill("SIGKILL")
+        await waitForExit(child)
       }
-      fs.rmSync(env.baseDir, { recursive: true, force: true })
+      fs.rmSync(env.baseDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
     }
   }, 30_000)
 })

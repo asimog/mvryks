@@ -392,6 +392,7 @@ export const requestServiceJson = (
     const p = isPlainRecord(body) ? body : {}
     return client.submitAgentRun({
       prompt: typeof p.prompt === "string" ? p.prompt : "",
+      ...(typeof p.assignmentId === "string" ? { assignmentId: p.assignmentId } : {}),
       ...(typeof p.sessionId === "string" ? { sessionId: p.sessionId } : {}),
       ...(p.streamingBehavior === "steer" || p.streamingBehavior === "followUp"
         ? { streamingBehavior: p.streamingBehavior }

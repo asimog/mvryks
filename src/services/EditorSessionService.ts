@@ -3,7 +3,7 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
-import { FileConflict, NotFound, StorageError, Unauthorized, ValidationFailed } from "../domain/errors.ts"
+import { ApprovalRequired, FileConflict, NotFound, StorageError, Unauthorized, ValidationFailed } from "../domain/errors.ts"
 import type { ActorContext, Document, DocumentVersion } from "../domain/models.ts"
 import { ConverterService } from "./ConverterService.ts"
 import { DocumentService } from "./DocumentService.ts"
@@ -60,7 +60,7 @@ export class EditorSessionService extends Context.Service<
     readonly saveSessionBytes: (
       actor: ActorContext,
       input: SaveEditorSessionBytesInput
-    ) => Effect.Effect<DocumentVersion, NotFound | Unauthorized | ValidationFailed | FileConflict | StorageError>
+    ) => Effect.Effect<DocumentVersion, NotFound | Unauthorized | ApprovalRequired | ValidationFailed | FileConflict | StorageError>
     readonly closeSession: (token: string) => Effect.Effect<void>
     readonly getSessionInfo: (token: string) => Effect.Effect<EditorSessionInfo, NotFound>
     readonly getSessionBinary: (token: string) => Effect.Effect<Uint8Array, NotFound>

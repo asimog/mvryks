@@ -920,14 +920,25 @@ const documentCmd = Command.make("document").pipe(
 const auditList = Command.make(
   "list",
   {
-    limit: Flag.Int("limit").pipe(Flag.withDescription("Maximum events to return"), Flag.optional)
+    limit: Flag.Int("limit").pipe(Flag.withDescription("Maximum events to return"), Flag.optional),
+    matterId: optStringFlag("matter-id", "Filter audit events by Matter ID"),
+    correlationId: optStringFlag("correlation-id", "Filter audit events by correlation ID"),
+    assignmentId: optStringFlag("assignment-id", "Filter audit events by assignment ID")
   },
   Effect.fn("cli.audit.list")(function*(opts) {
     const ctx = yield* readCliContext
     const limit = pickFinite(opts.limit, ctx.inputData, "limit")
+    const matterId = pickString(opts.matterId, ctx.inputData, "matterId")
+    const correlationId = pickString(opts.correlationId, ctx.inputData, "correlationId")
+    const assignmentId = pickString(opts.assignmentId, ctx.inputData, "assignmentId")
     yield* executeCapability({
       capability: "audit.listRecent",
-      payload: limit !== undefined ? { limit } : {}
+      payload: {
+        ...(limit !== undefined ? { limit } : {}),
+        ...(matterId !== undefined ? { matterId } : {}),
+        ...(correlationId !== undefined ? { correlationId } : {}),
+        ...(assignmentId !== undefined ? { assignmentId } : {})
+      }
     })
   })
 ).pipe(Command.withDescription("List recent global audit events (owner only)"))
@@ -935,6 +946,124 @@ const auditList = Command.make(
 const auditCmd = Command.make("audit").pipe(
   Command.withDescription("Inspect workspace audit history"),
   Command.withSubcommands([auditList])
+)
+
+// ---------------------------------------------------------------------------
+// approval
+// ---------------------------------------------------------------------------
+
+const approvalList = Command.make(
+  "list",
+  {
+    status: Flag.Literals("status", ["pending", "approved", "rejected", "revoked", "expired", "consumed"]).pipe(
+      Flag.withDescription("Filter approvals by status"),
+      Flag.optional
+    ),
+    matterId: optStringFlag("matter-id", "Filter approvals by Matter ID"),
+    limit: Flag.Int("limit").pipe(Flag.withDescription("Maximum approvals to return"), Flag.optional)
+  },
+  Effect.fn("cli.approval.list")(function*(opts) {
+    const ctx = yield* readCliContext
+    const status = pickString(opts.status, ctx.inputData, "status")
+    const matterId = pickString(opts.matterId, ctx.inputData, "matterId")
+    const limit = pickFinite(opts.limit, ctx.inputData, "limit")
+    yield* executeCapability({
+      capability: "approval.list",
+      payload: {
+        ...(status !== undefined ? { status } : {}),
+        ...(matterId !== undefined ? { matterId } : {}),
+        ...(limit !== undefined ? { limit } : {})
+      }
+    })
+  })
+).pipe(Command.withDescription("List hash-bound approval requests and decisions"))
+
+const approvalRequest = Command.make(
+  "request",
+  {
+    matterId: optStringFlag("matter-id", "Optional Matter ID"),
+    resource: optStringFlag("resource", "Target resource identifier"),
+    operation: optStringFlag("operation", "Protected operation name"),
+    targetDocId: optStringFlag("target-doc-id", "Target document ID"),
+    targetVersion: Flag.Int("target-version").pipe(Flag.withDescription("Target version number"), Flag.optional),
+    contentHash: optStringFlag("content-hash", "Expected SHA-256 content hash"),
+    expiresAt: optStringFlag("expires-at", "Optional ISO expiration timestamp")
+  },
+  Effect.fn("cli.approval.request")(function*(opts) {
+    const ctx = yield* readCliContext
+    const matterId = pickString(opts.matterId, ctx.inputData, "matterId")
+    const resource = yield* requireString(opts.resource, ctx.inputData, "resource", "--resource")
+    const operation = yield* requireString(opts.operation, ctx.inputData, "operation", "--operation")
+    const targetDocId = pickString(opts.targetDocId, ctx.inputData, "targetDocId")
+    const targetVersion = pickFinite(opts.targetVersion, ctx.inputData, "targetVersion")
+    const contentHash = yield* requireString(opts.contentHash, ctx.inputData, "contentHash", "--content-hash")
+    const expiresAt = pickString(opts.expiresAt, ctx.inputData, "expiresAt")
+    yield* executeCapability({
+      capability: "approval.request",
+      payload: {
+        ...(matterId !== undefined ? { matterId } : {}),
+        resource,
+        operation,
+        ...(targetDocId !== undefined ? { targetDocId } : {}),
+        ...(targetVersion !== undefined ? { targetVersion } : {}),
+        contentHash,
+        ...(expiresAt !== undefined ? { expiresAt } : {})
+      }
+    })
+  })
+).pipe(Command.withDescription("Create a hash-bound approval request"))
+
+const approvalDecide = Command.make(
+  "decide",
+  {
+    idArg: optStringArg("approval-id", "Approval ID"),
+    approvalId: optStringFlag("approval-id", "Approval ID"),
+    decision: Flag.Literals("decision", ["approved", "rejected"]).pipe(
+      Flag.withDescription("Owner decision: approved or rejected"),
+      Flag.optional
+    ),
+    rationale: optStringFlag("rationale", "Optional decision rationale")
+  },
+  Effect.fn("cli.approval.decide")(function*(opts) {
+    const ctx = yield* readCliContext
+    const approvalId = yield* requireString(opts.approvalId, ctx.inputData, "approvalId", "--approval-id", opts.idArg)
+    const decision = yield* requireString(opts.decision, ctx.inputData, "decision", "--decision")
+    const rationale = pickString(opts.rationale, ctx.inputData, "rationale")
+    yield* executeCapability({
+      capability: "approval.decide",
+      payload: {
+        approvalId,
+        decision,
+        ...(rationale !== undefined ? { rationale } : {})
+      }
+    })
+  })
+).pipe(Command.withDescription("Approve or reject a pending request (owner only)"))
+
+const approvalRevoke = Command.make(
+  "revoke",
+  {
+    idArg: optStringArg("approval-id", "Approval ID"),
+    approvalId: optStringFlag("approval-id", "Approval ID"),
+    rationale: optStringFlag("rationale", "Optional revocation rationale")
+  },
+  Effect.fn("cli.approval.revoke")(function*(opts) {
+    const ctx = yield* readCliContext
+    const approvalId = yield* requireString(opts.approvalId, ctx.inputData, "approvalId", "--approval-id", opts.idArg)
+    const rationale = pickString(opts.rationale, ctx.inputData, "rationale")
+    yield* executeCapability({
+      capability: "approval.revoke",
+      payload: {
+        approvalId,
+        ...(rationale !== undefined ? { rationale } : {})
+      }
+    })
+  })
+).pipe(Command.withDescription("Revoke an existing approval (owner only)"))
+
+const approvalCmd = Command.make("approval").pipe(
+  Command.withDescription("Manage hash-bound owner approvals"),
+  Command.withSubcommands([approvalList, approvalRequest, approvalDecide, approvalRevoke])
 )
 
 // ---------------------------------------------------------------------------
@@ -1223,6 +1352,7 @@ const agentRun = Command.make(
   "run",
   {
     prompt: optStringFlag("prompt", "Prompt text to send to Maverick"),
+    assignmentId: optStringFlag("assignment-id", "Target concurrent worker assignment ID"),
     matter: optStringFlag("matter", "Optional Matter ID if starting session on demand"),
     cwd: optStringFlag("cwd", "Optional workspace working directory"),
     agentDir: optStringFlag("agent-dir", "Optional Maverick agent directory"),
@@ -1232,28 +1362,31 @@ const agentRun = Command.make(
   Effect.fn("cli.agent.run")(function*(opts) {
     const ctx = yield* readCliContext
     const message = yield* requireString(opts.prompt, ctx.inputData, "prompt", "--prompt")
+    const assignmentId = pickString(opts.assignmentId, ctx.inputData, "assignmentId")
     const sessionId = pickString(opts.sessionId, ctx.inputData, "sessionId")
     const wait = pickBoolean(opts.wait, ctx.inputData, "wait", true)
-    const current = (yield* callLiveAgentEndpoint({ method: "GET", endpoint: "/agent/status" })) as {
-      readonly status?: string
-    }
+    if (!assignmentId) {
+      const current = (yield* callLiveAgentEndpoint({ method: "GET", endpoint: "/agent/status" })) as {
+        readonly status?: string
+      }
 
-    if (current.status !== "running") {
-      const actor = yield* requireActorInput(ctx)
-      const matterId = pickString(opts.matter, ctx.inputData, "matterId")
-      const workspaceCwd = pickString(opts.cwd, ctx.inputData, "workspaceCwd") ?? process.cwd()
-      const agentDir = pickString(opts.agentDir, ctx.inputData, "agentDir")
-      yield* callLiveAgentEndpoint({
-        method: "POST",
-        endpoint: "/agent/start",
-        body: {
-          actor,
-          workspaceCwd,
-          dbPath: ctx.dbPath,
-          ...(matterId !== undefined ? { matterId } : {}),
-          ...(agentDir !== undefined ? { agentDir } : {})
-        }
-      })
+      if (current.status !== "running") {
+        const actor = yield* requireActorInput(ctx)
+        const matterId = pickString(opts.matter, ctx.inputData, "matterId")
+        const workspaceCwd = pickString(opts.cwd, ctx.inputData, "workspaceCwd") ?? process.cwd()
+        const agentDir = pickString(opts.agentDir, ctx.inputData, "agentDir")
+        yield* callLiveAgentEndpoint({
+          method: "POST",
+          endpoint: "/agent/start",
+          body: {
+            actor,
+            workspaceCwd,
+            dbPath: ctx.dbPath,
+            ...(matterId !== undefined ? { matterId } : {}),
+            ...(agentDir !== undefined ? { agentDir } : {})
+          }
+        })
+      }
     }
 
     const data = yield* callLiveAgentEndpoint({
@@ -1262,6 +1395,7 @@ const agentRun = Command.make(
       body: {
         prompt: message,
         wait,
+        ...(assignmentId !== undefined ? { assignmentId } : {}),
         ...(sessionId !== undefined ? { sessionId } : {})
       }
     })
@@ -1431,6 +1565,104 @@ const agentSessionCmd = Command.make("session").pipe(
   Command.withSubcommands([agentSessionList, agentSessionShow, agentSessionFork, agentSessionDispose])
 )
 
+const agentProfiles = Command.make("profiles", {}, Effect.fn("cli.agent.profiles")(function*() {
+  yield* executeCapability({
+    capability: "agent.profiles",
+    payload: {}
+  })
+})).pipe(Command.withDescription("List built-in and registered assignment profiles"))
+
+const agentAssign = Command.make(
+  "assign",
+  {
+    profile: optStringFlag("profile", "Assignment profile ID (maverick-legal | maverick-creator | maverick-admin | custom)"),
+    matter: optStringFlag("matter", "Comma-separated Matter IDs for matter-scoped assignments"),
+    sharedAgentDir: optStringFlag("shared-agent-dir", "Optional shared Pi SDK auth directory"),
+    noStart: Flag.Boolean("no-start").pipe(Flag.withDescription("Create assignment/workspace without launching OS worker"), Flag.optional),
+    noOsIsolation: Flag.Boolean("no-os-isolation").pipe(Flag.withDescription("Disable Windows OS isolation ACLs (dev only)"), Flag.optional)
+  },
+  Effect.fn("cli.agent.assign")(function*(opts) {
+    const ctx = yield* readCliContext
+    const profileId = yield* requireString(opts.profile, ctx.inputData, "profileId", "--profile")
+    const matterStr = pickString(opts.matter, ctx.inputData, "matterId")
+    const rawMatterIds = Array.isArray(ctx.inputData.matterIds)
+      ? ctx.inputData.matterIds.filter((v): v is string => typeof v === "string")
+      : matterStr
+        ? matterStr.split(",").map((s) => s.trim()).filter(Boolean)
+        : undefined
+    const sharedAgentDir = pickString(opts.sharedAgentDir, ctx.inputData, "sharedAgentDir")
+    const noStart = pickBoolean(opts.noStart, ctx.inputData, "noStart", false)
+    const noOsIsolation = pickBoolean(opts.noOsIsolation, ctx.inputData, "noOsIsolation", false)
+    const startWorker = ctx.inputData.startWorker !== undefined ? Boolean(ctx.inputData.startWorker) : !noStart
+    const enforceOsIsolation =
+      ctx.inputData.enforceOsIsolation !== undefined ? Boolean(ctx.inputData.enforceOsIsolation) : !noOsIsolation
+    yield* executeCapability({
+      capability: "agent.assign",
+      payload: {
+        profileId,
+        ...(rawMatterIds !== undefined ? { matterIds: rawMatterIds } : {}),
+        ...(sharedAgentDir !== undefined ? { sharedAgentDir } : {}),
+        startWorker,
+        enforceOsIsolation
+      }
+    })
+  })
+).pipe(Command.withDescription("Create TrustedAssignmentContext, provision workspace, and spawn isolated worker"))
+
+const agentWorkers = Command.make(
+  "workers",
+  {
+    profile: optStringFlag("profile", "Filter by assignment profile ID"),
+    status: Flag.Literals("status", ["pending", "running", "stopped", "failed", "terminated"]).pipe(
+      Flag.withDescription("Filter by assignment status"),
+      Flag.optional
+    )
+  },
+  Effect.fn("cli.agent.workers")(function*(opts) {
+    const ctx = yield* readCliContext
+    const profileId = pickString(opts.profile, ctx.inputData, "profileId")
+    const status = pickString(opts.status, ctx.inputData, "status")
+    yield* executeCapability({
+      capability: "agent.assignments",
+      payload: {
+        ...(profileId !== undefined ? { profileId } : {}),
+        ...(status !== undefined ? { status } : {})
+      }
+    })
+  })
+).pipe(Command.withDescription("List concurrent worker assignments and statuses"))
+
+const makeAgentWorkerStopCmd = (name: "stop" | "kill", description: string) =>
+  Command.make(
+    name,
+    {
+      idArg: optStringArg("assignment-id", "Assignment ID"),
+      assignmentId: optStringFlag("assignment-id", "Assignment ID")
+    },
+    Effect.fn(`cli.agent.worker.${name}`)(function*(opts) {
+      const ctx = yield* readCliContext
+      const assignmentId = yield* requireString(
+        opts.assignmentId,
+        ctx.inputData,
+        "assignmentId",
+        "--assignment-id",
+        opts.idArg
+      )
+      yield* executeCapability({
+        capability: "agent.worker.stop",
+        payload: { assignmentId }
+      })
+    })
+  ).pipe(Command.withDescription(description))
+
+const agentWorkerCmd = Command.make("worker").pipe(
+  Command.withDescription("Manage individual isolated worker processes"),
+  Command.withSubcommands([
+    makeAgentWorkerStopCmd("stop", "Stop an isolated worker process"),
+    makeAgentWorkerStopCmd("kill", "Terminate an isolated worker process")
+  ])
+)
+
 const agentCmd = Command.make("agent").pipe(
   Command.withDescription("Control supervised Maverick legal agent runtime"),
   Command.withSubcommands([
@@ -1438,12 +1670,88 @@ const agentCmd = Command.make("agent").pipe(
     agentStart,
     agentStop,
     agentNewSession,
+    agentProfiles,
+    agentAssign,
+    agentWorkers,
+    agentWorkerCmd,
     agentRun,
     agentSteer,
     agentFollowUp,
     agentAbort,
     agentSessionCmd
   ])
+)
+
+// ---------------------------------------------------------------------------
+// provider (shared Pi SDK AuthStorage credentials)
+// ---------------------------------------------------------------------------
+
+const providerList = Command.make(
+  "list",
+  {
+    sharedAgentDir: optStringFlag("shared-agent-dir", "Optional shared Pi SDK directory")
+  },
+  Effect.fn("cli.provider.list")(function*(opts) {
+    const ctx = yield* readCliContext
+    const sharedAgentDir = pickString(opts.sharedAgentDir, ctx.inputData, "sharedAgentDir")
+    yield* executeCapability({
+      capability: "provider.credentials.list",
+      payload: sharedAgentDir !== undefined ? { sharedAgentDir } : {}
+    })
+  })
+).pipe(Command.withDescription("List shared model provider credentials (secret keys redacted)"))
+
+const providerSet = Command.make(
+  "set",
+  {
+    providerArg: optStringArg("provider-id", "Provider ID (e.g. anthropic, openai, google)"),
+    providerId: optStringFlag("provider-id", "Provider ID (e.g. anthropic, openai, google)"),
+    apiKey: optStringFlag("api-key", "Provider API key"),
+    env: optStringFlag("env", "Optional env fallback variable"),
+    sharedAgentDir: optStringFlag("shared-agent-dir", "Optional shared Pi SDK directory")
+  },
+  Effect.fn("cli.provider.set")(function*(opts) {
+    const ctx = yield* readCliContext
+    const providerId = yield* requireString(opts.providerId, ctx.inputData, "providerId", "--provider-id", opts.providerArg)
+    const apiKey = yield* requireString(opts.apiKey, ctx.inputData, "apiKey", "--api-key")
+    const env = pickString(opts.env, ctx.inputData, "env")
+    const sharedAgentDir = pickString(opts.sharedAgentDir, ctx.inputData, "sharedAgentDir")
+    yield* executeCapability({
+      capability: "provider.credentials.set",
+      payload: {
+        providerId,
+        apiKey,
+        ...(env !== undefined ? { env } : {}),
+        ...(sharedAgentDir !== undefined ? { sharedAgentDir } : {})
+      }
+    })
+  })
+).pipe(Command.withDescription("Store shared model provider API key in Pi SDK AuthStorage (owner only)"))
+
+const providerRemove = Command.make(
+  "remove",
+  {
+    providerArg: optStringArg("provider-id", "Provider ID"),
+    providerId: optStringFlag("provider-id", "Provider ID"),
+    sharedAgentDir: optStringFlag("shared-agent-dir", "Optional shared Pi SDK directory")
+  },
+  Effect.fn("cli.provider.remove")(function*(opts) {
+    const ctx = yield* readCliContext
+    const providerId = yield* requireString(opts.providerId, ctx.inputData, "providerId", "--provider-id", opts.providerArg)
+    const sharedAgentDir = pickString(opts.sharedAgentDir, ctx.inputData, "sharedAgentDir")
+    yield* executeCapability({
+      capability: "provider.credentials.remove",
+      payload: {
+        providerId,
+        ...(sharedAgentDir !== undefined ? { sharedAgentDir } : {})
+      }
+    })
+  })
+).pipe(Command.withDescription("Remove shared model provider credential from Pi SDK AuthStorage (owner only)"))
+
+const providerCmd = Command.make("provider").pipe(
+  Command.withDescription("Manage shared Pi SDK model provider credentials"),
+  Command.withSubcommands([providerList, providerSet, providerRemove])
 )
 
 // ---------------------------------------------------------------------------
@@ -1466,9 +1774,11 @@ export const mvryksCli = Command.make("mvryks").pipe(
     calendarCmd,
     documentCmd,
     auditCmd,
+    approvalCmd,
     jobsCmd,
     capabilitiesCmd,
-    agentCmd
+    agentCmd,
+    providerCmd
   ]),
   Command.withGlobalFlags(allCliGlobalFlags)
 )

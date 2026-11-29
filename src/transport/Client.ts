@@ -263,6 +263,7 @@ export const makeMvryksTransportClient = (options: MvryksTransportClientOptions)
   const agentAbort = () => runApi("/agent/abort", (api) => api.agent.abort())
   const submitAgentRun = (payload: {
     readonly prompt: string
+    readonly assignmentId?: string
     readonly sessionId?: string
     readonly streamingBehavior?: "steer" | "followUp"
     readonly wait?: boolean
@@ -318,6 +319,52 @@ export const makeMvryksTransportClient = (options: MvryksTransportClientOptions)
         params: { id },
         payload: payload ?? {}
       })
+    )
+
+  const listAgentProfiles = () =>
+    runApi("/agent/profiles", (api) => api.agent.listProfiles())
+
+  const assignAgentWorker = (payload: {
+    readonly actor: string
+    readonly profileId: string
+    readonly matterIds?: ReadonlyArray<string>
+    readonly capabilities?: ReadonlyArray<string>
+    readonly sharedAgentDir?: string
+    readonly startWorker?: boolean
+    readonly enforceOsIsolation?: boolean
+    readonly noExtensions?: boolean
+  }) => runApi("/agent/assignments", (api) => api.agent.assignWorker({ payload }))
+
+  const listAgentAssignments = (query?: {
+    readonly profileId?: string
+    readonly status?: "pending" | "running" | "stopped" | "failed" | "terminated"
+  }) => runApi("/agent/assignments", (api) => api.agent.listAssignments({ query: query ?? {} }))
+
+  const listAgentWorkers = () =>
+    runApi("/agent/workers", (api) => api.agent.listWorkers())
+
+  const stopAgentWorker = (assignmentId: string, actor: string) =>
+    runApi(`/agent/workers/${assignmentId}/stop`, (api) =>
+      api.agent.stopWorker({ params: { assignmentId }, payload: { actor } })
+    )
+
+  const listProviderCredentials = (query?: { readonly sharedAgentDir?: string }) =>
+    runApi("/provider/credentials", (api) => api.agent.listProviderCredentials({ query: query ?? {} }))
+
+  const setProviderCredential = (payload: {
+    readonly actor: string
+    readonly providerId: string
+    readonly apiKey: string
+    readonly env?: string
+    readonly sharedAgentDir?: string
+  }) => runApi("/provider/credentials", (api) => api.agent.setProviderCredential({ payload }))
+
+  const removeProviderCredential = (
+    providerId: string,
+    payload: { readonly actor: string; readonly sharedAgentDir?: string }
+  ) =>
+    runApi(`/provider/credentials/${providerId}/remove`, (api) =>
+      api.agent.removeProviderCredential({ params: { providerId }, payload })
     )
 
   const subscribeEvents = (
@@ -408,6 +455,14 @@ export const makeMvryksTransportClient = (options: MvryksTransportClientOptions)
     listAgentSessions,
     getAgentSession,
     forkAgentSession,
+    listAgentProfiles,
+    assignAgentWorker,
+    listAgentAssignments,
+    listAgentWorkers,
+    stopAgentWorker,
+    listProviderCredentials,
+    setProviderCredential,
+    removeProviderCredential,
     subscribeEvents,
     promise: {
       health: () => runPromiseWithDomainError(health()),
@@ -474,7 +529,38 @@ export const makeMvryksTransportClient = (options: MvryksTransportClientOptions)
       forkAgentSession: (
         id: string,
         payload?: { readonly cwd?: string; readonly targetCwd?: string; readonly agentDir?: string }
-      ) => runPromiseWithDomainError(forkAgentSession(id, payload))
+      ) => runPromiseWithDomainError(forkAgentSession(id, payload)),
+      listAgentProfiles: () => runPromiseWithDomainError(listAgentProfiles()),
+      assignAgentWorker: (payload: {
+        readonly actor: string
+        readonly profileId: string
+        readonly matterIds?: ReadonlyArray<string>
+        readonly capabilities?: ReadonlyArray<string>
+        readonly sharedAgentDir?: string
+        readonly startWorker?: boolean
+        readonly enforceOsIsolation?: boolean
+        readonly noExtensions?: boolean
+      }) => runPromiseWithDomainError(assignAgentWorker(payload)),
+      listAgentAssignments: (query?: {
+        readonly profileId?: string
+        readonly status?: "pending" | "running" | "stopped" | "failed" | "terminated"
+      }) => runPromiseWithDomainError(listAgentAssignments(query)),
+      listAgentWorkers: () => runPromiseWithDomainError(listAgentWorkers()),
+      stopAgentWorker: (assignmentId: string, actor: string) =>
+        runPromiseWithDomainError(stopAgentWorker(assignmentId, actor)),
+      listProviderCredentials: (query?: { readonly sharedAgentDir?: string }) =>
+        runPromiseWithDomainError(listProviderCredentials(query)),
+      setProviderCredential: (payload: {
+        readonly actor: string
+        readonly providerId: string
+        readonly apiKey: string
+        readonly env?: string
+        readonly sharedAgentDir?: string
+      }) => runPromiseWithDomainError(setProviderCredential(payload)),
+      removeProviderCredential: (
+        providerId: string,
+        payload: { readonly actor: string; readonly sharedAgentDir?: string }
+      ) => runPromiseWithDomainError(removeProviderCredential(providerId, payload))
     }
   }
 }

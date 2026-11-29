@@ -8,6 +8,7 @@
  * via `MAVERICK_CONTROL_TOKEN`.
  */
 
+import "./net-guard.js";
 import { startMaverickControlServer } from "./control-server.js";
 
 const parsedPort = process.env.MAVERICK_CONTROL_PORT

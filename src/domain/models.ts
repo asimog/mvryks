@@ -1,5 +1,6 @@
 import { Schema } from "effect"
 import {
+  ApprovalId,
   AuditEventId,
   ClientId,
   ContactId,
@@ -59,7 +60,11 @@ export const AuditEvent = Schema.Struct({
   action: Schema.NonEmptyString,
   subjectKind: Schema.NonEmptyString,
   subjectId: Schema.NonEmptyString,
-  detailJson: Schema.String
+  detailJson: Schema.String,
+  correlationId: Schema.optional(Schema.NullOr(Schema.String)),
+  assignmentId: Schema.optional(Schema.NullOr(Schema.String)),
+  workerId: Schema.optional(Schema.NullOr(Schema.String)),
+  policyVersion: Schema.optional(Schema.NullOr(Schema.String))
 })
 export type AuditEvent = typeof AuditEvent.Type
 
@@ -175,6 +180,15 @@ export type CalendarEntry = typeof CalendarEntry.Type
 export const DocumentStatus = Schema.Literals(["draft", "in_review", "approved"])
 export type DocumentStatus = typeof DocumentStatus.Type
 
+export const DocumentLifecycleState = Schema.Literals([
+  "original_evidence",
+  "lawyer_approved",
+  "agent_working",
+  "proposed_change",
+  "approved_version"
+])
+export type DocumentLifecycleState = typeof DocumentLifecycleState.Type
+
 export const Document = Schema.Struct({
   id: DocumentId,
   matterId: MatterId,
@@ -182,6 +196,12 @@ export const Document = Schema.Struct({
   title: Schema.NonEmptyString,
   docType: Schema.NonEmptyString,
   status: DocumentStatus,
+  lifecycleState: Schema.optional(DocumentLifecycleState),
+  originKind: Schema.optional(Schema.String),
+  ownerAssignmentId: Schema.optional(Schema.NullOr(Schema.String)),
+  ownerWorkerId: Schema.optional(Schema.NullOr(Schema.String)),
+  parentDocumentId: Schema.optional(Schema.NullOr(DocumentId)),
+  parentVersionNo: Schema.optional(Schema.NullOr(Schema.Finite)),
   createdBy: UserId,
   createdAt: Schema.String,
   updatedAt: Schema.String
@@ -196,10 +216,53 @@ export const DocumentVersion = Schema.Struct({
   byteSize: Schema.Finite,
   mtimeMs: Schema.Finite,
   source: Schema.NonEmptyString,
+  lifecycleState: Schema.optional(DocumentLifecycleState),
+  assignmentId: Schema.optional(Schema.NullOr(Schema.String)),
+  workerId: Schema.optional(Schema.NullOr(Schema.String)),
+  approvalId: Schema.optional(Schema.NullOr(ApprovalId)),
   createdBy: UserId,
   createdAt: Schema.String
 })
 export type DocumentVersion = typeof DocumentVersion.Type
+
+export const PolicyDecisionSchema = Schema.Literals(["ALLOW", "DENY", "REQUIRE_APPROVAL"])
+export type PolicyDecision = typeof PolicyDecisionSchema.Type
+
+export const ApprovalStatus = Schema.Literals([
+  "pending",
+  "approved",
+  "rejected",
+  "revoked",
+  "expired",
+  "consumed"
+])
+export type ApprovalStatus = typeof ApprovalStatus.Type
+
+export const ApprovalDecision = Schema.Literals(["approved", "rejected"])
+export type ApprovalDecision = typeof ApprovalDecision.Type
+
+export const Approval = Schema.Struct({
+  id: ApprovalId,
+  actorId: UserId,
+  assignmentId: Schema.NullOr(Schema.String),
+  workerId: Schema.NullOr(Schema.String),
+  matterId: Schema.NullOr(MatterId),
+  resource: Schema.NonEmptyString,
+  operation: Schema.NonEmptyString,
+  targetDocId: Schema.NullOr(DocumentId),
+  targetVersion: Schema.NullOr(Schema.Finite),
+  contentHash: Schema.NonEmptyString,
+  policyVersion: Schema.NonEmptyString,
+  status: ApprovalStatus,
+  decidedBy: Schema.NullOr(UserId),
+  decidedAt: Schema.NullOr(Schema.String),
+  decision: Schema.NullOr(ApprovalDecision),
+  rationale: Schema.NullOr(Schema.String),
+  expiresAt: Schema.NullOr(Schema.String),
+  createdAt: Schema.String,
+  updatedAt: Schema.String
+})
+export type Approval = typeof Approval.Type
 
 export const JobStatus = Schema.Literals(["queued", "running", "succeeded", "failed", "cancelled"])
 export type JobStatus = typeof JobStatus.Type

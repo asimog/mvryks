@@ -1,16 +1,22 @@
-import { type ChildProcess, spawn } from "node:child_process"
 import { randomBytes } from "node:crypto"
 import * as fs from "node:fs"
 import * as path from "node:path"
-import * as readline from "node:readline"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import { SessionManager, type SessionEntry, type SessionHeader, type SessionInfo } from "maverick"
 import type { RpcEventListener } from "maverick/rpc-client"
 import type { RpcSessionState } from "maverick/rpc-types"
+import type { TrustedAssignmentContext, WorkerWorkspaceLayout } from "../domain/assignment.ts"
 import { NotFound, StorageError } from "../domain/errors.ts"
+import {
+  deriveWorkerSid,
+  type IsolatedWorkerHandle,
+  makeWorkerIsolationProvider,
+  WorkerIsolationProvider
+} from "./WorkerIsolationProvider.ts"
 
 export interface MaverickStartOptions {
   readonly actorHandle: string
@@ -19,10 +25,33 @@ export interface MaverickStartOptions {
   readonly workspaceCwd: string
   readonly matterId?: string
   readonly agentDir?: string
+  readonly sharedAgentDir?: string
   readonly sessionId?: string
   readonly noExtensions?: boolean
   readonly noSession?: boolean
   readonly mcpExposure?: "codemode" | "deferred" | "direct"
+  readonly context?: TrustedAssignmentContext
+  readonly layout?: WorkerWorkspaceLayout
+  readonly allowedEgressHosts?: ReadonlyArray<string>
+  readonly enforceOsIsolation?: boolean
+  readonly mcpServerUrl?: string
+  readonly mcpServerHeaders?: Record<string, string>
+  readonly denyPaths?: ReadonlyArray<string>
+}
+
+export interface ManagedWorkerSnapshot {
+  readonly assignmentId: string
+  readonly workerId: string
+  readonly profileId: string
+  readonly actorHandle: string
+  readonly matterIds: ReadonlyArray<string>
+  readonly workspaceCwd: string
+  readonly workerSid: string
+  readonly pid: number | null
+  readonly osIsolated: boolean
+  readonly status: MaverickHealthStatus
+  readonly lastError: string | null
+  readonly session: RpcSessionState | null
 }
 
 export type MaverickHealthStatus = "stopped" | "running" | "degraded"
@@ -83,10 +112,19 @@ export interface AgentSessionForkResult {
 }
 
 interface ActiveRuntimeProcess {
-  readonly child: ChildProcess
+  readonly assignmentId: string
+  readonly workerId: string
+  readonly profileId: string
+  readonly actorHandle: string
+  readonly matterIds: ReadonlyArray<string>
+  readonly workspaceCwd: string
+  readonly agentDir: string | null
+  readonly handle: IsolatedWorkerHandle
   readonly baseUrl: string
   readonly token: string
   readonly sseAbort: AbortController
+  status: MaverickHealthStatus
+  lastError: string | null
   intentionallyStopping: boolean
 }
 
@@ -130,12 +168,19 @@ const mapRuntimeError =
       detail: cause instanceof Error ? cause.message : String(cause)
     })
 
+const makeSseAbort = () => new AbortController()
+
 export class MaverickSupervisor extends Context.Service<
   MaverickSupervisor,
   {
     readonly startSession: (options: MaverickStartOptions) => Effect.Effect<RpcSessionState, StorageError>
+    readonly startWorker: (options: MaverickStartOptions) => Effect.Effect<ManagedWorkerSnapshot, StorageError>
+    readonly stopWorker: (assignmentId: string) => Effect.Effect<{ readonly stopped: boolean; readonly assignmentId: string }, NotFound | StorageError>
+    readonly listWorkers: Effect.Effect<ReadonlyArray<ManagedWorkerSnapshot>>
+    readonly getWorkerStatus: (assignmentId: string) => Effect.Effect<ManagedWorkerSnapshot, NotFound>
     readonly prompt: (message: string) => Effect.Effect<string, StorageError>
     readonly submitRun: (options: {
+      readonly assignmentId?: string
       readonly sessionId?: string
       readonly prompt: string
       readonly streamingBehavior?: "steer" | "followUp"
@@ -170,6 +215,11 @@ export class MaverickSupervisor extends Context.Service<
     Layer.effect(
       MaverickSupervisor,
       Effect.gen(function*() {
+        const isoOpt = yield* Effect.serviceOption(WorkerIsolationProvider)
+        const isolation = Option.isSome(isoOpt) ? isoOpt.value : makeWorkerIsolationProvider()
+
+        const workers = new Map<string, ActiveRuntimeProcess>()
+        let primaryAssignmentId: string | null = null
         let activeRuntime: ActiveRuntimeProcess | null = null
         let status: MaverickHealthStatus = "stopped"
         let actorHandle: string | null = null
@@ -188,13 +238,21 @@ export class MaverickSupervisor extends Context.Service<
           }
         }
 
-        const markDegraded = (detail: string) => {
-          if (activeRuntime) {
-            activeRuntime.sseAbort.abort()
-            activeRuntime = null
+        const markDegraded = (detail: string, target?: ActiveRuntimeProcess) => {
+          const rt = target ?? activeRuntime
+          const isPrimary = !target || target === activeRuntime
+          if (rt) {
+            rt.sseAbort.abort()
+            rt.status = "degraded"
+            rt.lastError = detail
+            if (activeRuntime === rt) {
+              activeRuntime = null
+            }
           }
-          status = "degraded"
-          lastError = detail
+          if (isPrimary || workers.size === 0) {
+            status = "degraded"
+            lastError = detail
+          }
         }
 
         const requestControl = async <T>(
@@ -265,156 +323,255 @@ export class MaverickSupervisor extends Context.Service<
           void pump()
         }
 
-        const spawnRuntimeProcess = async (agentDir?: string): Promise<ActiveRuntimeProcess> => {
+        const spawnRuntimeProcess = Effect.fn("MaverickSupervisor.spawnRuntimeProcess")(function*(
+          options: MaverickStartOptions
+        ) {
           const binPath = resolveRuntimeBinPath()
           const controlToken = randomBytes(24).toString("hex")
-          const env: Record<string, string> = {
-            ...process.env as Record<string, string>,
-            MAVERICK_CONTROL_PORT: "0",
-            MAVERICK_CONTROL_TOKEN: controlToken
-          }
-          if (agentDir) {
-            env.MAVERICK_CODING_AGENT_DIR = agentDir
+          const assignmentId = options.context?.assignmentId ?? (`asg_${randomBytes(8).toString("hex")}` as never)
+          const workerId = options.context?.workerId ?? (`wrk_${randomBytes(8).toString("hex")}` as never)
+          const profileId = options.context?.profileId ?? "maverick-legal"
+          const workerSid = deriveWorkerSid(workerId)
+          const matterIds = options.context?.matterIds ?? (options.matterId ? [options.matterId as never] : [])
+          const enforceOsIsolation = options.enforceOsIsolation ?? (options.layout !== undefined)
+
+          const effectiveLayout = options.layout ?? {
+            workspaceId: (options.context?.workspaceId ?? `wsp_${randomBytes(6).toString("hex")}`) as never,
+            assignmentId,
+            workerId,
+            profileId,
+            mode: "matter" as const,
+            maverickDataRoot: path.resolve(options.workspaceCwd),
+            workspaceRoot: path.resolve(options.workspaceCwd),
+            evidenceDir: null,
+            approvedContextDir: null,
+            workingDraftsDir: null,
+            proposedChangesDir: null,
+            scratchDir: path.resolve(options.workspaceCwd),
+            workerStateDir: options.agentDir ? path.resolve(options.agentDir) : path.resolve(options.workspaceCwd),
+            sessionsDir: options.agentDir ? path.join(path.resolve(options.agentDir), "sessions") : path.resolve(options.workspaceCwd),
+            logsDir: options.agentDir ? path.join(path.resolve(options.agentDir), "logs") : path.resolve(options.workspaceCwd),
+            compactionDir: options.agentDir ? path.join(path.resolve(options.agentDir), "compaction") : path.resolve(options.workspaceCwd),
+            agentDir: options.agentDir ? path.resolve(options.agentDir) : path.resolve(options.workspaceCwd)
           }
 
-          const child = spawn(process.execPath, [binPath], {
-            stdio: ["ignore", "pipe", "pipe"],
-            env,
-            windowsHide: true
-          })
+          const effectiveContext = options.context ?? {
+            actorId: "usr_system" as never,
+            actorHandle: options.actorHandle,
+            actorRole: options.actorRole ?? "owner",
+            assignmentId,
+            workerId,
+            profileId,
+            workspaceId: effectiveLayout.workspaceId,
+            matterIds,
+            capabilities: [],
+            policyVersion: "v1",
+            correlationId: `cor_${randomBytes(8).toString("hex")}`,
+            issuedAt: new Date().toISOString()
+          }
+
+          if (enforceOsIsolation && options.layout) {
+            const denyPaths = [
+              path.resolve("src"),
+              options.dbPath,
+              `${options.dbPath}-wal`,
+              `${options.dbPath}-shm`,
+              ...(options.denyPaths ?? [])
+            ]
+            yield* isolation
+              .prepareWorkspaceAcls({
+                context: effectiveContext,
+                layout: options.layout,
+                workerSid,
+                ...(options.sharedAgentDir !== undefined ? { sharedAgentDir: options.sharedAgentDir } : {}),
+                runtimeReadPaths: [
+                  path.resolve("packages/maverick-runtime/dist"),
+                  path.resolve("packages/maverick/dist"),
+                  path.resolve("node_modules")
+                ],
+                denyPaths
+              })
+              .pipe(
+                Effect.mapError((err) =>
+                  err._tag === "StorageError"
+                    ? err
+                    : new StorageError({ operation: "MaverickSupervisor.prepareWorkspaceAcls", detail: err.reason })
+                )
+              )
+          }
+
+          const envOverrides: Record<string, string> = {
+            MAVERICK_CONTROL_PORT: "0",
+            MAVERICK_CONTROL_TOKEN: controlToken,
+            ...(options.agentDir ? { MAVERICK_CODING_AGENT_DIR: options.agentDir } : {}),
+            ...(options.sharedAgentDir ? { MAVERICK_SHARED_AGENT_DIR: options.sharedAgentDir } : {}),
+            ...(options.mcpServerUrl ? { MVRYKS_MCP_URL: options.mcpServerUrl } : {}),
+            ...(options.mcpServerHeaders?.Authorization
+              ? { MVRYKS_MCP_TOKEN: options.mcpServerHeaders.Authorization.replace(/^Bearer\s+/i, "") }
+              : {})
+          }
+
+          const handle = yield* isolation
+            .spawnIsolatedWorker({
+              context: effectiveContext,
+              layout: effectiveLayout,
+              workerSid,
+              executablePath: process.execPath,
+              args: [binPath],
+              cwd: path.resolve(options.workspaceCwd),
+              env: envOverrides,
+              ...(options.sharedAgentDir !== undefined ? { sharedAgentDir: options.sharedAgentDir } : {}),
+              ...(options.allowedEgressHosts !== undefined ? { allowedEgressHosts: options.allowedEgressHosts } : {}),
+              networkStrict: enforceOsIsolation,
+              enforceOsIsolation
+            })
+            .pipe(
+              Effect.mapError((err) =>
+                err._tag === "StorageError"
+                  ? err
+                  : new StorageError({ operation: "MaverickSupervisor.spawnIsolatedWorker", detail: err.reason })
+              )
+            )
 
           let stderrBuf = ""
-          child.stderr?.on("data", (chunk) => {
+          handle.stderr?.on("data", (chunk) => {
             stderrBuf += String(chunk)
             if (stderrBuf.length > 4000) stderrBuf = stderrBuf.slice(-4000)
           })
 
-          const ready = await new Promise<{ readonly baseUrl: string }>((resolveReady, rejectReady) => {
-            const timer = setTimeout(() => {
-              child.kill("SIGKILL")
-              rejectReady(new Error(`Timed out waiting for maverick-runtime startup. stderr: ${stderrBuf}`))
-            }, 15_000)
+          const ready = yield* Effect.tryPromise({
+            try: () =>
+              new Promise<{ readonly baseUrl: string }>((resolveReady, rejectReady) => {
+                const timer = setTimeout(() => {
+                  unsubLine()
+                  unsubExit()
+                  unsubError()
+                  void handle.terminateTree()
+                  rejectReady(new Error(`Timed out waiting for maverick-runtime startup. stderr: ${stderrBuf}`))
+                }, 15_000)
 
-            const rl = readline.createInterface({ input: child.stdout! })
-            rl.on("line", (line) => {
-              const trimmed = line.trim()
-              if (!trimmed) return
-              try {
-                const msg = JSON.parse(trimmed) as { readonly type?: string; readonly baseUrl?: string }
-                if (msg.type === "maverick_control_ready" && typeof msg.baseUrl === "string") {
+                const unsubLine = handle.onLine((line) => {
+                  const trimmed = line.trim()
+                  if (!trimmed) return
+                  try {
+                    const msg = JSON.parse(trimmed) as { readonly type?: string; readonly baseUrl?: string }
+                    if (msg.type === "maverick_control_ready" && typeof msg.baseUrl === "string") {
+                      clearTimeout(timer)
+                      unsubLine()
+                      unsubExit()
+                      unsubError()
+                      resolveReady({ baseUrl: msg.baseUrl })
+                    }
+                  } catch {
+                    // ignore non-json startup lines
+                  }
+                })
+
+                const unsubError = handle.onError((err) => {
                   clearTimeout(timer)
-                  rl.close()
-                  resolveReady({ baseUrl: msg.baseUrl })
-                }
-              } catch {
-                // ignore non-json startup lines
-              }
-            })
+                  unsubLine()
+                  unsubExit()
+                  unsubError()
+                  rejectReady(err)
+                })
 
-            child.once("error", (err) => {
-              clearTimeout(timer)
-              rl.close()
-              rejectReady(err)
-            })
-
-            child.once("exit", (code, signal) => {
-              clearTimeout(timer)
-              rl.close()
-              rejectReady(
-                new Error(`maverick-runtime exited during startup (code=${code}, signal=${signal}): ${stderrBuf}`)
-              )
-            })
+                const unsubExit = handle.onExit((code, signal) => {
+                  clearTimeout(timer)
+                  unsubLine()
+                  unsubExit()
+                  unsubError()
+                  rejectReady(
+                    new Error(`maverick-runtime exited during startup (code=${code}, signal=${signal}): ${stderrBuf}`)
+                  )
+                })
+              }),
+            catch: mapRuntimeError("MaverickSupervisor.spawn")
           })
 
           const rt: ActiveRuntimeProcess = {
-            child,
+            assignmentId,
+            workerId,
+            profileId,
+            actorHandle: options.actorHandle,
+            matterIds,
+            workspaceCwd: options.workspaceCwd,
+            agentDir: options.agentDir ?? null,
+            handle,
             baseUrl: ready.baseUrl,
             token: controlToken,
-            sseAbort: new AbortController(),
+            sseAbort: makeSseAbort(),
+            status: "running",
+            lastError: null,
             intentionallyStopping: false
           }
 
-          child.on("exit", (code, signal) => {
-            if (!rt.intentionallyStopping && activeRuntime === rt) {
-              markDegraded(`maverick-runtime exited unexpectedly (code=${code}, signal=${signal})`)
+          handle.onExit((code, signal) => {
+            if (!rt.intentionallyStopping) {
+              markDegraded(`maverick-runtime exited unexpectedly (code=${code}, signal=${signal})`, rt)
             }
           })
-          child.on("error", (err) => {
-            if (!rt.intentionallyStopping && activeRuntime === rt) {
-              markDegraded(`maverick-runtime process error: ${err.message}`)
+          handle.onError((err) => {
+            if (!rt.intentionallyStopping) {
+              markDegraded(`maverick-runtime process error: ${err.message}`, rt)
             }
           })
 
           startSsePump(rt)
           return rt
-        }
+        })
 
-        const stopRuntime = Effect.gen(function*() {
-          const rt = activeRuntime
-          activeRuntime = null
-          status = "stopped"
-          actorHandle = null
-          matterId = null
-          workspaceCwd = null
-          lastError = null
-
-          if (rt) {
+        const stopSingleWorker = (rt: ActiveRuntimeProcess) =>
+          Effect.gen(function*() {
             rt.intentionallyStopping = true
             rt.sseAbort.abort()
+            rt.status = "stopped"
+            workers.delete(rt.assignmentId)
+            if (activeRuntime === rt) {
+              activeRuntime = null
+              primaryAssignmentId = null
+            }
             yield* Effect.tryPromise({
               try: async () => {
                 try {
                   await fetch(`${rt.baseUrl}/shutdown`, {
                     method: "POST",
                     headers: { Authorization: `Bearer ${rt.token}` },
-                    signal: AbortSignal.timeout(2000)
+                    signal: AbortSignal.timeout(1500)
                   })
                 } catch {
                   // ignore
                 }
-                if (rt.child.exitCode === null && rt.child.signalCode === null) {
-                  await new Promise<void>((resolveExit) => {
-                    const timer = setTimeout(() => {
-                      rt.child.kill("SIGKILL")
-                      resolveExit()
-                    }, 1500)
-                    rt.child.once("exit", () => {
-                      clearTimeout(timer)
-                      resolveExit()
-                    })
-                  })
-                }
+                await rt.handle.terminateTree()
               },
-              catch: mapRuntimeError("MaverickSupervisor.stop")
+              catch: mapRuntimeError("MaverickSupervisor.stopWorker")
             })
+          })
+
+        const stopRuntime = Effect.gen(function*() {
+          const all = [...workers.values()]
+          if (activeRuntime && !workers.has(activeRuntime.assignmentId)) {
+            all.push(activeRuntime)
+          }
+          workers.clear()
+          activeRuntime = null
+          primaryAssignmentId = null
+          status = "stopped"
+          actorHandle = null
+          matterId = null
+          workspaceCwd = null
+          lastError = null
+
+          for (const rt of all) {
+            yield* Effect.ignore(stopSingleWorker(rt))
           }
         })
 
         yield* Effect.addFinalizer(() => Effect.ignore(stopRuntime))
 
-        const startSession = Effect.fn("MaverickSupervisor.startSession")(function*(options: MaverickStartOptions) {
-          yield* Effect.ignore(stopRuntime)
-
-          actorHandle = options.actorHandle
-          matterId = options.matterId ?? null
-          workspaceCwd = options.workspaceCwd
-          activeAgentDir = options.agentDir ?? null
-          lastError = null
-
-          const spawnRes = yield* Effect.result(
-            Effect.tryPromise({
-              try: () => spawnRuntimeProcess(options.agentDir),
-              catch: mapRuntimeError("MaverickSupervisor.spawn")
-            })
-          )
-          if (Result.isFailure(spawnRes)) {
-            status = "degraded"
-            lastError = spawnRes.failure.detail
-            return yield* spawnRes.failure
-          }
-          const rt = spawnRes.success
-          activeRuntime = rt
-
+        const startSessionForProcess = Effect.fn("MaverickSupervisor.startSessionForProcess")(function*(
+          rt: ActiveRuntimeProcess,
+          options: MaverickStartOptions
+        ) {
           const createRes = yield* Effect.result(
             Effect.tryPromise({
               try: () =>
@@ -424,11 +581,17 @@ export class MaverickSupervisor extends Context.Service<
                   dbPath: options.dbPath,
                   workspaceCwd: options.workspaceCwd,
                   ...(options.matterId !== undefined ? { matterId: options.matterId } : {}),
+                  ...(options.context?.assignmentId !== undefined ? { assignmentId: options.context.assignmentId } : {}),
+                  ...(options.context?.workerId !== undefined ? { workerId: options.context.workerId } : {}),
+                  ...(options.context?.profileId !== undefined ? { profileId: options.context.profileId } : {}),
                   ...(options.agentDir !== undefined ? { agentDir: options.agentDir } : {}),
+                  ...(options.sharedAgentDir !== undefined ? { sharedAgentDir: options.sharedAgentDir } : {}),
                   ...(options.sessionId !== undefined ? { sessionId: options.sessionId } : {}),
                   ...(options.noExtensions !== undefined ? { noExtensions: options.noExtensions } : {}),
                   ...(options.noSession !== undefined ? { noSession: options.noSession } : {}),
                   ...(options.mcpExposure !== undefined ? { mcpExposure: options.mcpExposure } : {}),
+                  ...(options.mcpServerUrl !== undefined ? { mcpServerUrl: options.mcpServerUrl } : {}),
+                  ...(options.mcpServerHeaders !== undefined ? { mcpServerHeaders: options.mcpServerHeaders } : {}),
                   replacePrimary: true
                 }),
               catch: mapRuntimeError("MaverickSupervisor.startSession")
@@ -446,34 +609,146 @@ export class MaverickSupervisor extends Context.Service<
             )
           )
           if (Result.isFailure(createRes)) {
-            markDegraded(createRes.failure.detail)
+            markDegraded(createRes.failure.detail, rt)
             return yield* createRes.failure
           }
-
-          status = "running"
           return createRes.success
         })
 
-        const requireRuntime = Effect.gen(function*() {
-          if (!activeRuntime) {
-            return yield* new StorageError({
-              operation: "MaverickSupervisor",
-              detail: lastError
-                ? `Maverick runtime is degraded: ${lastError}`
-                : "Maverick runtime is not started"
-            })
+        const startSession = Effect.fn("MaverickSupervisor.startSession")(function*(options: MaverickStartOptions) {
+          yield* Effect.ignore(stopRuntime)
+
+          actorHandle = options.actorHandle
+          matterId = options.matterId ?? null
+          workspaceCwd = options.workspaceCwd
+          activeAgentDir = options.agentDir ?? null
+          lastError = null
+
+          const spawnRes = yield* Effect.result(spawnRuntimeProcess(options))
+          if (Result.isFailure(spawnRes)) {
+            status = "degraded"
+            lastError = spawnRes.failure.detail
+            return yield* spawnRes.failure
           }
-          return activeRuntime
+          const rt = spawnRes.success
+          workers.set(rt.assignmentId, rt)
+          activeRuntime = rt
+          primaryAssignmentId = rt.assignmentId
+
+          const sessionState = yield* startSessionForProcess(rt, options)
+          status = "running"
+          return sessionState
         })
+
+        const buildWorkerSnapshot = (rt: ActiveRuntimeProcess, session: RpcSessionState | null): ManagedWorkerSnapshot => ({
+          assignmentId: rt.assignmentId,
+          workerId: rt.workerId,
+          profileId: rt.profileId,
+          actorHandle: rt.actorHandle,
+          matterIds: rt.matterIds,
+          workspaceCwd: rt.workspaceCwd,
+          workerSid: rt.handle.workerSid,
+          pid: rt.handle.pid ?? null,
+          osIsolated: rt.handle.osIsolated,
+          status: rt.status,
+          lastError: rt.lastError,
+          session
+        })
+
+        const startWorker = Effect.fn("MaverickSupervisor.startWorker")(function*(options: MaverickStartOptions) {
+          const targetAssignmentId = options.context?.assignmentId
+          if (targetAssignmentId) {
+            const existing = workers.get(targetAssignmentId)
+            if (existing) {
+              yield* Effect.ignore(stopSingleWorker(existing))
+            }
+          }
+
+          const rt = yield* spawnRuntimeProcess(options)
+          workers.set(rt.assignmentId, rt)
+          if (!activeRuntime) {
+            activeRuntime = rt
+            primaryAssignmentId = rt.assignmentId
+            actorHandle = options.actorHandle
+            matterId = options.matterId ?? options.context?.matterIds[0] ?? null
+            workspaceCwd = options.workspaceCwd
+            activeAgentDir = options.agentDir ?? null
+            status = "running"
+            lastError = null
+          }
+
+          const sessionState = yield* startSessionForProcess(rt, options)
+          return buildWorkerSnapshot(rt, sessionState)
+        })
+
+        const stopWorker = Effect.fn("MaverickSupervisor.stopWorker")(function*(assignmentId: string) {
+          const rt = workers.get(assignmentId)
+          if (!rt) {
+            return yield* new NotFound({ entity: "WorkerAssignment", id: assignmentId })
+          }
+          yield* stopSingleWorker(rt)
+          if (workers.size === 0 && !activeRuntime) {
+            status = "stopped"
+            actorHandle = null
+            matterId = null
+            workspaceCwd = null
+          }
+          return { stopped: true, assignmentId }
+        })
+
+        const getWorkerState = (rt: ActiveRuntimeProcess) =>
+          Effect.tryPromise({
+            try: async () => {
+              const res = await fetch(`${rt.baseUrl}/health`)
+              const json = (await res.json()) as { readonly ok: boolean; readonly session: RpcSessionState | null }
+              return res.ok ? json.session : null
+            },
+            catch: mapRuntimeError("MaverickSupervisor.getWorkerState")
+          })
+
+        const listWorkers = Effect.gen(function*() {
+          const snapshots: Array<ManagedWorkerSnapshot> = []
+          for (const rt of workers.values()) {
+            const sessRes = yield* Effect.result(getWorkerState(rt))
+            snapshots.push(buildWorkerSnapshot(rt, Result.isSuccess(sessRes) ? sessRes.success : null))
+          }
+          return snapshots
+        })
+
+        const getWorkerStatus = Effect.fn("MaverickSupervisor.getWorkerStatus")(function*(assignmentId: string) {
+          const rt = workers.get(assignmentId)
+          if (!rt) {
+            return yield* new NotFound({ entity: "WorkerAssignment", id: assignmentId })
+          }
+          const sessRes = yield* Effect.result(getWorkerState(rt))
+          return buildWorkerSnapshot(rt, Result.isSuccess(sessRes) ? sessRes.success : null)
+        })
+
+        const requireRuntime = (assignmentId?: string) =>
+          Effect.gen(function*() {
+            const rt = assignmentId
+              ? workers.get(assignmentId)
+              : activeRuntime ?? (primaryAssignmentId ? workers.get(primaryAssignmentId) : undefined)
+            if (!rt) {
+              return yield* new StorageError({
+                operation: "MaverickSupervisor",
+                detail: lastError
+                  ? `Maverick runtime is degraded: ${lastError}`
+                  : "Maverick runtime is not started"
+              })
+            }
+            return rt
+          })
 
         const callRuntime = <T>(
           operation: string,
           method: string,
           pathname: string,
-          body?: unknown
+          body?: unknown,
+          assignmentId?: string
         ): Effect.Effect<T, StorageError> =>
           Effect.gen(function*() {
-            const rt = yield* requireRuntime
+            const rt = yield* requireRuntime(assignmentId)
             const res = yield* Effect.result(
               Effect.tryPromise({
                 try: () => requestControl<T>(rt, method, pathname, body),
@@ -494,7 +769,7 @@ export class MaverickSupervisor extends Context.Service<
             if (Result.isFailure(res)) {
               const detail = res.failure.detail
               if (detail.includes("fetch failed") || detail.includes("ECONNREFUSED")) {
-                markDegraded(detail)
+                markDegraded(detail, rt)
               }
               return yield* res.failure
             }
@@ -507,10 +782,11 @@ export class MaverickSupervisor extends Context.Service<
           id: string,
           method: string,
           pathname: string,
-          body?: unknown
+          body?: unknown,
+          assignmentId?: string
         ): Effect.Effect<T, NotFound | StorageError> =>
           Effect.gen(function*() {
-            const rt = yield* requireRuntime
+            const rt = yield* requireRuntime(assignmentId)
             const out = yield* Effect.tryPromise({
               try: () => requestControl<T>(rt, method, pathname, body),
               catch: mapRuntimeError(operation)
@@ -528,6 +804,7 @@ export class MaverickSupervisor extends Context.Service<
           })
 
         const submitRun = Effect.fn("MaverickSupervisor.submitRun")(function*(options: {
+          readonly assignmentId?: string
           readonly sessionId?: string
           readonly prompt: string
           readonly streamingBehavior?: "steer" | "followUp"
@@ -542,7 +819,8 @@ export class MaverickSupervisor extends Context.Service<
               prompt: options.prompt,
               ...(options.streamingBehavior !== undefined ? { streamingBehavior: options.streamingBehavior } : {}),
               ...(options.wait !== undefined ? { wait: options.wait } : {})
-            }
+            },
+            options.assignmentId
           )
         })
 
@@ -614,7 +892,7 @@ export class MaverickSupervisor extends Context.Service<
         })
 
         const getState = Effect.gen(function*() {
-          const rt = yield* requireRuntime
+          const rt = yield* requireRuntime()
           const health = yield* Effect.tryPromise({
             try: async () => {
               const res = await fetch(`${rt.baseUrl}/health`)
@@ -884,6 +1162,10 @@ export class MaverickSupervisor extends Context.Service<
 
         return MaverickSupervisor.of({
           startSession,
+          startWorker,
+          stopWorker,
+          listWorkers,
+          getWorkerStatus,
           prompt,
           submitRun,
           getRunStatus,

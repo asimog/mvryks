@@ -103,14 +103,26 @@ interface DocVersionItem {
   readonly createdAt: string
 }
 
+interface ProviderCredentialItem {
+  readonly providerId: string
+  readonly type: "api_key" | "oauth"
+  readonly configured: boolean
+  readonly source: "auth.json" | "env" | "unconfigured"
+}
+
 export function App() {
   const [actor, setActor] = useState("owner")
   const [users, setUsers] = useState<ReadonlyArray<UserInfo>>([])
   const [workspace, setWorkspace] = useState<WorkspaceInfo | null>(null)
   const [matters, setMatters] = useState<ReadonlyArray<MatterInfo>>([])
   const [selectedMatterId, setSelectedMatterId] = useState<string | null>(null)
-  const [view, setView] = useState<"today" | "matter">("today")
+  const [view, setView] = useState<"today" | "matter" | "settings">("today")
   const [tab, setTab] = useState<"notes" | "tasks" | "hearings" | "docs">("notes")
+  const [providerCreds, setProviderCreds] = useState<ReadonlyArray<ProviderCredentialItem>>([])
+  const [sharedAgentDir, setSharedAgentDir] = useState<string | null>(null)
+  const [providerIdInput, setProviderIdInput] = useState("anthropic")
+  const [providerApiKeyInput, setProviderApiKeyInput] = useState("")
+  const [providerStatusMsg, setProviderStatusMsg] = useState<string | null>(null)
   const [calendar, setCalendar] = useState<ReadonlyArray<CalendarItem>>([])
   const [openTasks, setOpenTasks] = useState<ReadonlyArray<TaskItem>>([])
   const [notes, setNotes] = useState<ReadonlyArray<NoteItem>>([])
@@ -432,6 +444,47 @@ export function App() {
     setRpcActive(true)
   }
 
+  const refreshProviderCredentials = async () => {
+    try {
+      const res = (await window.mvryks.invoke("mvryks:provider:list", {})) as {
+        readonly sharedAgentDir: string
+        readonly credentials: ReadonlyArray<ProviderCredentialItem>
+      }
+      setSharedAgentDir(res.sharedAgentDir)
+      setProviderCreds(res.credentials)
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : String(err))
+    }
+  }
+
+  const saveSharedProviderCredential = async () => {
+    const providerId = providerIdInput.trim().toLowerCase()
+    const apiKey = providerApiKeyInput.trim()
+    if (!providerId || !apiKey) return
+    try {
+      setErrorMsg(null)
+      setProviderStatusMsg(null)
+      await window.mvryks.invoke("mvryks:provider:set", { actor, providerId, apiKey })
+      setProviderApiKeyInput("")
+      setProviderStatusMsg(`Saved shared API key for ${providerId}`)
+      await refreshProviderCredentials()
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : String(err))
+    }
+  }
+
+  const removeSharedProviderCredential = async (providerId: string) => {
+    try {
+      setErrorMsg(null)
+      setProviderStatusMsg(null)
+      await window.mvryks.invoke("mvryks:provider:remove", { actor, providerId })
+      setProviderStatusMsg(`Removed stored credential for ${providerId}`)
+      await refreshProviderCredentials()
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : String(err))
+    }
+  }
+
   const sendPrompt = async () => {
     const msg = promptText.trim()
     if (!msg) return
@@ -463,6 +516,16 @@ export function App() {
         </label>
         <button onClick={() => { void closeActiveEditor(); setView("today") }} style={{ padding: "8px 10px", textAlign: "left", cursor: "pointer" }}>
           Today Queue ({calendar.length})
+        </button>
+        <button
+          onClick={() => {
+            void closeActiveEditor()
+            setView("settings")
+            void refreshProviderCredentials()
+          }}
+          style={{ padding: "8px 10px", textAlign: "left", cursor: "pointer" }}
+        >
+          Settings &amp; Model Providers
         </button>
         <div style={{ fontSize: 11, textTransform: "uppercase", color: "#8b949e", marginTop: 8 }}>Matters</div>
         {workspace && (
@@ -591,6 +654,58 @@ export function App() {
                 <li key={t.id}>{t.title} ({t.status}) {t.dueAt ? `— Due ${t.dueAt}` : ""}</li>
               ))}
             </ul>
+          </div>
+        ) : view === "settings" ? (
+          <div style={{ maxWidth: 680 }}>
+            <h2>Shared Model Provider Credentials (Pi SDK AuthStorage)</h2>
+            <p style={{ fontSize: 13, color: "#8b949e" }}>
+              Credentials saved here live in one shared Pi SDK <code>auth.json</code> harness store and are shared across all isolated profiles (<code>maverick-legal</code>, <code>maverick-creator</code>, <code>maverick-admin</code>) without exposing keys into matter files.
+            </p>
+            {sharedAgentDir && (
+              <div style={{ fontSize: 12, color: "#8b949e", fontFamily: "monospace", marginBottom: 12 }}>
+                Shared harness dir: {sharedAgentDir}
+              </div>
+            )}
+            {providerStatusMsg && (
+              <div style={{ padding: 8, marginBottom: 12, background: "#14532d", border: "1px solid #22c55e", borderRadius: 6, fontSize: 13 }}>
+                {providerStatusMsg}
+              </div>
+            )}
+            <div style={{ display: "flex", gap: 8, marginBottom: 16, padding: 12, background: "#161b22", border: "1px solid #2b333f", borderRadius: 6 }}>
+              <input
+                value={providerIdInput}
+                onChange={(e) => setProviderIdInput(e.target.value)}
+                placeholder="Provider ID (e.g. anthropic, openai, google)"
+                style={{ width: 180, padding: "6px 8px", background: "#0d1117", color: "#e6edf3", border: "1px solid #2b333f", borderRadius: 4 }}
+              />
+              <input
+                type="password"
+                value={providerApiKeyInput}
+                onChange={(e) => setProviderApiKeyInput(e.target.value)}
+                placeholder="API key (sk-...) — stored redacted from UI reads"
+                style={{ flex: 1, padding: "6px 8px", background: "#0d1117", color: "#e6edf3", border: "1px solid #2b333f", borderRadius: 4 }}
+              />
+              <button onClick={() => void saveSharedProviderCredential()} style={{ padding: "6px 12px", cursor: "pointer" }}>
+                Save Key
+              </button>
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              {providerCreds.map((c) => (
+                <div key={c.providerId} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: 10, background: "#161b22", border: "1px solid #2b333f", borderRadius: 6 }}>
+                  <div>
+                    <strong>{c.providerId}</strong>
+                    <span style={{ marginLeft: 10, fontSize: 12, color: c.configured ? "#3fb950" : "#8b949e" }}>
+                      {c.configured ? `Configured (${c.source})` : "Not configured"}
+                    </span>
+                  </div>
+                  {c.source === "auth.json" && (
+                    <button onClick={() => void removeSharedProviderCredential(c.providerId)} style={{ padding: "4px 8px", cursor: "pointer" }}>
+                      Remove
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
           </div>
         ) : (
           <div>

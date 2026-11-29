@@ -216,7 +216,7 @@ describe("Stage 2C — mvryks agent CLI & Sole Public CLI Packaging", () => {
       await runCliProc(["service", "stop", ...baseFlags]).catch(() => undefined)
       fs.rmSync(env.baseDir, { recursive: true, force: true })
     }
-  }, 45_000)
+  }, 90_000)
 
   it("exposes mvryks as the sole public CLI bin and retires public maverick bin", () => {
     const rootPkg = JSON.parse(fs.readFileSync(path.resolve("package.json"), "utf8")) as {

@@ -46,4 +46,20 @@ export const JobId = Schema.NonEmptyString.pipe(Schema.brand("JobId"))
 export type JobId = typeof JobId.Type
 export const asJobId = Brand.nominal<JobId>()
 
+export const AssignmentId = Schema.NonEmptyString.pipe(Schema.brand("AssignmentId"))
+export type AssignmentId = typeof AssignmentId.Type
+export const asAssignmentId = Brand.nominal<AssignmentId>()
+
+export const WorkerId = Schema.NonEmptyString.pipe(Schema.brand("WorkerId"))
+export type WorkerId = typeof WorkerId.Type
+export const asWorkerId = Brand.nominal<WorkerId>()
+
+export const WorkspaceId = Schema.NonEmptyString.pipe(Schema.brand("WorkspaceId"))
+export type WorkspaceId = typeof WorkspaceId.Type
+export const asWorkspaceId = Brand.nominal<WorkspaceId>()
+
+export const ApprovalId = Schema.NonEmptyString.pipe(Schema.brand("ApprovalId"))
+export type ApprovalId = typeof ApprovalId.Type
+export const asApprovalId = Brand.nominal<ApprovalId>()
+
 export const makeId = (prefix: string): string => `${prefix}_${randomUUID().replaceAll("-", "").slice(0, 16)}`

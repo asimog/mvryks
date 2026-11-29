@@ -28,6 +28,8 @@ import {
   type LoadedMcpConfig,
   type McpExposure,
   type McpServerConfig,
+  ModelRuntime,
+  ReadOnlyAuthStorage,
   type RpcSessionState,
   type SessionInfo,
   SessionManager,
@@ -48,17 +50,28 @@ export interface MaverickSessionHostOptions {
   actorHandle: string;
   /** Actor role */
   actorRole: "owner" | "staff";
-  /** Path to the mvryks SQLite database */
+  /** Path to the mvryks SQLite database (used only in standalone stdio MCP mode) */
   dbPath: string;
   /** Matter folder or workspace root (CWD for resource discovery) */
   workspaceCwd: string;
   /** Active Matter ID, if any */
   matterId?: string | undefined;
+  /** Host-issued assignment ID, worker ID, and profile ID */
+  assignmentId?: string | undefined;
+  workerId?: string | undefined;
+  profileId?: string | undefined;
   /**
-   * Agent config directory. Defaults to `~/.maverick/agent` or `MAVERICK_CODING_AGENT_DIR`.
+   * Per-worker agent config directory (sessions, logs, settings).
+   * Defaults to `~/.maverick/agent` or `MAVERICK_CODING_AGENT_DIR`.
    * Never inside a Matter folder.
    */
   agentDir?: string | undefined;
+  /**
+   * Shared model credential/registry directory (`auth.json`, `models.json`).
+   * Allows maverick-legal, maverick-creator, and maverick-admin to share Pi SDK
+   * `AuthStorage` / `ModelRegistry` settings while keeping worker sessions isolated.
+   */
+  sharedAgentDir?: string | undefined;
   /** Existing session ID or file path to resume */
   sessionId?: string | undefined;
   /** Disable on-disk extensions (keep inline factories) */
@@ -69,8 +82,12 @@ export interface MaverickSessionHostOptions {
   mcpExposure?: McpExposure | undefined;
   /** How long to wait for MCP servers with direct tools at startup (ms) */
   mcpStartupWaitMs?: number | undefined;
-  /** Explicit override for the mvryks MCP server entrypoint path */
+  /** Explicit override for the mvryks MCP server entrypoint path (stdio mode) */
   mcpServerEntrypoint?: string | undefined;
+  /** Scoped Streamable HTTP MCP server URL (preferred in isolated worker mode) */
+  mcpServerUrl?: string | undefined;
+  /** Optional headers (e.g. Bearer + assignment token) for HTTP MCP mode */
+  mcpServerHeaders?: Record<string, string> | undefined;
 }
 
 export interface MaverickSessionHost {
@@ -148,30 +165,42 @@ export function resolveDefaultAgentDir(): string {
   return join(homedir(), ".maverick", "agent");
 }
 
-function buildMcpConfig(
-  mcpEntrypoint: string,
-  dbPath: string,
-  actorHandle: string,
-  exposure: McpExposure,
-): (ctx: ExtensionContext) => LoadedMcpConfig {
+function buildMcpConfig(options: {
+  readonly mcpEntrypoint: string;
+  readonly dbPath: string;
+  readonly actorHandle: string;
+  readonly exposure: McpExposure;
+  readonly assignmentId?: string | undefined;
+  readonly mcpServerUrl?: string | undefined;
+  readonly mcpServerHeaders?: Record<string, string> | undefined;
+}): (ctx: ExtensionContext) => LoadedMcpConfig {
+  const serverConfig: McpServerConfig = options.mcpServerUrl
+    ? ({
+        url: options.mcpServerUrl,
+        ...(options.mcpServerHeaders ? { headers: options.mcpServerHeaders } : {}),
+        exposure: options.exposure,
+      } as McpServerConfig)
+    : ({
+        command: process.execPath,
+        args: [options.mcpEntrypoint],
+        env: {
+          MVRYKS_DB: options.dbPath,
+          MVRYKS_ACTOR: options.actorHandle,
+          ...(options.assignmentId ? { MVRYKS_ASSIGNMENT_ID: options.assignmentId } : {}),
+        },
+        exposure: options.exposure,
+      } as McpServerConfig);
+
   return () => ({
     servers: [
       {
         name: "mvryks",
-        config: {
-          command: process.execPath,
-          args: [mcpEntrypoint],
-          env: {
-            MVRYKS_DB: dbPath,
-            MVRYKS_ACTOR: actorHandle,
-          },
-          exposure,
-        } as McpServerConfig,
+        config: serverConfig,
         source: "maverick-runtime",
         scope: "extension" as const,
       },
     ],
-    autoEnableCodemode: exposure === "codemode",
+    autoEnableCodemode: options.exposure === "codemode",
     errors: [],
   });
 }
@@ -230,10 +259,26 @@ export async function createMaverickSessionHost(
   const mcpExposure = options.mcpExposure ?? "codemode";
   const headlessUiContext = createHeadlessUiContext();
 
+  const sharedAgentDir = options.sharedAgentDir
+    ? resolve(options.sharedAgentDir)
+    : process.env.MAVERICK_SHARED_AGENT_DIR
+      ? resolve(process.env.MAVERICK_SHARED_AGENT_DIR)
+      : undefined;
+  const sharedModelRuntime = sharedAgentDir
+    ? await ModelRuntime.create({
+        credentials: new ReadOnlyAuthStorage(join(sharedAgentDir, "auth.json")),
+        modelsPath: join(sharedAgentDir, "models.json"),
+        modelsStorePath: join(agentDir, "models-store.json"),
+        refreshOnCreate: false,
+      })
+    : undefined;
+
   const contextProvider: MvryksContextProvider = {
     actorHandle: options.actorHandle,
     actorRole: options.actorRole,
     matterId: options.matterId,
+    profileId: process.env.MAVERICK_PROFILE_ID,
+    assignmentId: options.assignmentId ?? process.env.MAVERICK_ASSIGNMENT_ID,
   };
 
   const extensionFactories: InlineExtension[] = [
@@ -242,12 +287,27 @@ export async function createMaverickSessionHost(
     {
       name: "mcp",
       factory: createMcpExtension({
-        loadConfig: buildMcpConfig(
+        loadConfig: buildMcpConfig({
           mcpEntrypoint,
-          options.dbPath,
-          options.actorHandle,
-          mcpExposure,
-        ),
+          dbPath: options.dbPath,
+          actorHandle: options.actorHandle,
+          exposure: mcpExposure,
+          assignmentId: options.assignmentId ?? process.env.MAVERICK_ASSIGNMENT_ID,
+          mcpServerUrl: options.mcpServerUrl ?? process.env.MVRYKS_MCP_URL,
+          mcpServerHeaders:
+            options.mcpServerHeaders ??
+            (process.env.MVRYKS_MCP_TOKEN
+              ? {
+                  Authorization: `Bearer ${process.env.MVRYKS_MCP_TOKEN}`,
+                  ...(options.assignmentId || process.env.MAVERICK_ASSIGNMENT_ID
+                    ? {
+                        "x-mvryks-assignment":
+                          options.assignmentId ?? process.env.MAVERICK_ASSIGNMENT_ID!,
+                      }
+                    : {}),
+                }
+              : undefined),
+        }),
         startupWaitMs: options.mcpStartupWaitMs ?? 10_000,
       }),
     },
@@ -296,6 +356,7 @@ export async function createMaverickSessionHost(
       cwd: targetCwd,
       agentDir: targetAgentDir,
       settingsManager,
+      ...(sharedModelRuntime !== undefined ? { modelRuntime: sharedModelRuntime } : {}),
       resourceLoaderOptions: {
         extensionFactories,
         additionalSkillPaths: [bundledSkillsDir],

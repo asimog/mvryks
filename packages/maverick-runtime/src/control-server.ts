@@ -36,12 +36,18 @@ export interface CreateSessionRequest {
   readonly dbPath: string;
   readonly workspaceCwd: string;
   readonly matterId?: string | undefined;
+  readonly assignmentId?: string | undefined;
+  readonly workerId?: string | undefined;
+  readonly profileId?: string | undefined;
   readonly agentDir?: string | undefined;
+  readonly sharedAgentDir?: string | undefined;
   readonly sessionId?: string | undefined;
   readonly noExtensions?: boolean | undefined;
   readonly noSession?: boolean | undefined;
   readonly mcpExposure?: "codemode" | "deferred" | "direct" | undefined;
   readonly mcpServerEntrypoint?: string | undefined;
+  readonly mcpServerUrl?: string | undefined;
+  readonly mcpServerHeaders?: Record<string, string> | undefined;
 }
 
 export interface MaverickControlServerOptions {
@@ -299,7 +305,11 @@ export async function startMaverickControlServer(
 
           const actorRole = body.actorRole === "staff" ? "staff" : "owner";
           const matterId = typeof body.matterId === "string" ? body.matterId : undefined;
+          const assignmentId = typeof body.assignmentId === "string" ? body.assignmentId : undefined;
+          const workerId = typeof body.workerId === "string" ? body.workerId : undefined;
+          const profileId = typeof body.profileId === "string" ? body.profileId : undefined;
           const agentDir = typeof body.agentDir === "string" ? body.agentDir : defaultAgentDir;
+          const sharedAgentDir = typeof body.sharedAgentDir === "string" ? body.sharedAgentDir : undefined;
           const sessionId = typeof body.sessionId === "string" ? body.sessionId : undefined;
           const noExtensions = typeof body.noExtensions === "boolean" ? body.noExtensions : false;
           const noSession = typeof body.noSession === "boolean" ? body.noSession : false;
@@ -309,6 +319,13 @@ export async function startMaverickControlServer(
             body.mcpExposure === "codemode"
               ? body.mcpExposure
               : "codemode";
+          const mcpServerUrl = typeof body.mcpServerUrl === "string" ? body.mcpServerUrl : undefined;
+          const mcpServerHeaders =
+            typeof body.mcpServerHeaders === "object" &&
+            body.mcpServerHeaders !== null &&
+            !Array.isArray(body.mcpServerHeaders)
+              ? (body.mcpServerHeaders as Record<string, string>)
+              : undefined;
 
           if (body.replacePrimary === true && primarySessionId) {
             await disposeManagedSession(primarySessionId);
@@ -320,12 +337,18 @@ export async function startMaverickControlServer(
             dbPath,
             workspaceCwd,
             matterId,
+            assignmentId,
+            workerId,
+            profileId,
             agentDir,
+            sharedAgentDir,
             sessionId,
             noExtensions,
             noSession,
             mcpExposure,
             mcpServerEntrypoint: options.mcpServerEntrypoint,
+            mcpServerUrl,
+            mcpServerHeaders,
           });
 
           const sid = host.session.sessionId;

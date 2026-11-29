@@ -24,6 +24,13 @@ export const desktopChannels = [
   "mvryks:document:resolvePath",
   "mvryks:document:saveBytes",
   "mvryks:document:exportPdf",
+  "mvryks:provider:list",
+  "mvryks:provider:set",
+  "mvryks:provider:remove",
+  "mvryks:agent:profiles",
+  "mvryks:agent:assignments",
+  "mvryks:agent:assign",
+  "mvryks:agent:workerStop",
   "mvryks:maverick:start",
   "mvryks:maverick:prompt",
   "mvryks:maverick:abort",
@@ -59,7 +66,14 @@ export const CAPABILITY_CHANNEL_MAP = {
   "mvryks:document:sync": { capability: "document.sync", actorRequired: true, emptyPayload: false },
   "mvryks:document:resolvePath": { capability: "document.resolvePath", actorRequired: true, emptyPayload: false },
   "mvryks:document:saveBytes": { capability: "document.saveBytes", actorRequired: true, emptyPayload: false },
-  "mvryks:document:exportPdf": { capability: "document.exportPdf", actorRequired: true, emptyPayload: false }
+  "mvryks:document:exportPdf": { capability: "document.exportPdf", actorRequired: true, emptyPayload: false },
+  "mvryks:provider:list": { capability: "provider.credentials.list", actorRequired: false, emptyPayload: false },
+  "mvryks:provider:set": { capability: "provider.credentials.set", actorRequired: true, emptyPayload: false },
+  "mvryks:provider:remove": { capability: "provider.credentials.remove", actorRequired: true, emptyPayload: false },
+  "mvryks:agent:profiles": { capability: "agent.profiles", actorRequired: false, emptyPayload: true },
+  "mvryks:agent:assignments": { capability: "agent.assignments", actorRequired: false, emptyPayload: false },
+  "mvryks:agent:assign": { capability: "agent.assign", actorRequired: true, emptyPayload: false },
+  "mvryks:agent:workerStop": { capability: "agent.worker.stop", actorRequired: true, emptyPayload: false }
 } as const
 
 export type CapabilityDesktopChannel = keyof typeof CAPABILITY_CHANNEL_MAP

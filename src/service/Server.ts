@@ -11,6 +11,7 @@ import * as HttpRouter from "effect/http/HttpRouter"
 import * as HttpServer from "effect/http/HttpServer"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
+import * as McpServer from "effect/ai/McpServer"
 import { HttpApiBuilder } from "effect/http-api"
 import { randomBytes, timingSafeEqual } from "node:crypto"
 import * as fs from "node:fs"
@@ -34,8 +35,10 @@ import {
 import type { DomainError } from "../domain/errors.ts"
 import { StorageError, ValidationFailed } from "../domain/errors.ts"
 import type { ActorContext } from "../domain/models.ts"
+import { makeMvryksMcpRegistrations, MVRYKS_MCP_PROTOCOLS } from "../mcp/server.ts"
 import { ActorService } from "../services/ActorService.ts"
 import { makeRuntimeAppLayer } from "../services/AppLayer.ts"
+import { AssignmentProfileService } from "../services/AssignmentProfileService.ts"
 import { ConverterService } from "../services/ConverterService.ts"
 import { EditorSessionService } from "../services/EditorSessionService.ts"
 import { JobService } from "../services/JobService.ts"
@@ -365,6 +368,7 @@ const makeApiLayer = (params: {
         MaverickSupervisor.use((s) =>
           s.submitRun({
             prompt: payload.prompt,
+            ...(payload.assignmentId !== undefined ? { assignmentId: payload.assignmentId } : {}),
             ...(payload.sessionId !== undefined ? { sessionId: payload.sessionId } : {}),
             ...(payload.streamingBehavior !== undefined ? { streamingBehavior: payload.streamingBehavior } : {}),
             ...(payload.wait !== undefined ? { wait: payload.wait } : {})
@@ -382,6 +386,68 @@ const makeApiLayer = (params: {
       )
       .handle("followUp", ({ payload }) =>
         MaverickSupervisor.use((s) => s.followUp(payload.message, payload.sessionId))
+      )
+      .handle("listProfiles", () => AssignmentProfileService.use((s) => s.listProfiles))
+      .handle("assignWorker", ({ payload }) =>
+        AssignmentProfileService.use((s) =>
+          s
+            .assignWorker({
+              actorHandle: payload.actor,
+              profileId: payload.profileId,
+              dbPath,
+              ...(payload.matterIds !== undefined ? { matterIds: payload.matterIds } : {}),
+              ...(payload.capabilities !== undefined ? { capabilities: payload.capabilities } : {}),
+              ...(payload.sharedAgentDir !== undefined ? { sharedAgentDir: payload.sharedAgentDir } : {}),
+              ...(payload.startWorker !== undefined ? { startWorker: payload.startWorker } : {}),
+              ...(payload.enforceOsIsolation !== undefined ? { enforceOsIsolation: payload.enforceOsIsolation } : {}),
+              ...(payload.noExtensions !== undefined ? { noExtensions: payload.noExtensions } : {})
+            })
+            .pipe(Effect.map((r) => ({ ...r })))
+        )
+      )
+      .handle("listAssignments", ({ query }) =>
+        AssignmentProfileService.use((s) =>
+          s.listAssignments({
+            ...(query.profileId !== undefined ? { profileId: query.profileId } : {}),
+            ...(query.status !== undefined ? { status: query.status } : {})
+          })
+        )
+      )
+      .handle("listWorkers", () => MaverickSupervisor.use((s) => s.listWorkers))
+      .handle("stopWorker", ({ params, payload }) =>
+        AssignmentProfileService.use((s) =>
+          s.stopAssignment({
+            actorHandle: payload.actor,
+            assignmentId: safeDecodeParam(params.assignmentId)
+          })
+        )
+      )
+      .handle("listProviderCredentials", ({ query }) =>
+        AssignmentProfileService.use((s) =>
+          s.listProviderCredentials(
+            query.sharedAgentDir !== undefined ? { sharedAgentDir: query.sharedAgentDir } : undefined
+          )
+        )
+      )
+      .handle("setProviderCredential", ({ payload }) =>
+        AssignmentProfileService.use((s) =>
+          s.setProviderCredential({
+            actorHandle: payload.actor,
+            providerId: payload.providerId,
+            apiKey: payload.apiKey,
+            ...(payload.env !== undefined ? { env: payload.env } : {}),
+            ...(payload.sharedAgentDir !== undefined ? { sharedAgentDir: payload.sharedAgentDir } : {})
+          })
+        )
+      )
+      .handle("removeProviderCredential", ({ params, payload }) =>
+        AssignmentProfileService.use((s) =>
+          s.removeProviderCredential({
+            actorHandle: payload.actor,
+            providerId: safeDecodeParam(params.providerId),
+            ...(payload.sharedAgentDir !== undefined ? { sharedAgentDir: payload.sharedAgentDir } : {})
+          })
+        )
       )
   )
 
@@ -591,7 +657,20 @@ export const runServiceDaemon = (options: ServiceDaemonOptions) =>
 
     const extraRoutesLayer = makeExtraRoutes({ token })
 
-    const serveLayer = HttpRouter.serve(Layer.mergeAll(apiRoutesLayer, extraRoutesLayer), {
+    const mcpHttpLayer = McpServer.layerHttp({
+      name: "mvryks",
+      version: "0.1.0",
+      instructions:
+        "mvryks scoped Streamable HTTP MCP server. Pass Bearer auth and x-mvryks-assignment header for scoped assignment tools.",
+      path: "/mcp",
+      protocols: MVRYKS_MCP_PROTOCOLS,
+      registrations: makeMvryksMcpRegistrations("owner", undefined, {
+        expectedBearerToken: token,
+        restrictUnscopedByDefault: true
+      })
+    })
+
+    const serveLayer = HttpRouter.serve(Layer.mergeAll(apiRoutesLayer, extraRoutesLayer, mcpHttpLayer), {
       disableLogger: true,
       disableListenLog: true
     })

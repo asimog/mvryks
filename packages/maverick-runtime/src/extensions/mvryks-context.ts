@@ -12,11 +12,13 @@ export interface MvryksContextProvider {
   actorHandle: string;
   actorRole: "owner" | "staff";
   matterId?: string | undefined;
+  profileId?: string | undefined;
+  assignmentId?: string | undefined;
 }
 
 /**
- * Creates an inline extension factory that injects mvryks workspace context
- * into the agent's system prompt at `before_agent_start`.
+ * Creates an inline extension factory that injects a minimal core mvryks context
+ * into the agent's system prompt at `before_agent_start` (progressive disclosure).
  */
 export function createMvryksContextExtension(
   getContext: () => MvryksContextProvider,
@@ -24,13 +26,14 @@ export function createMvryksContextExtension(
   return (pi) => {
     pi.on("before_agent_start", (event) => {
       const ctx = getContext();
+      const profile = ctx.profileId ?? "maverick-legal";
       const lines = [
-        `## mvryks Workspace Context`,
-        `- Initiating human actor: \`${ctx.actorHandle}\` (role: \`${ctx.actorRole}\`). Maverick inherits this user's permissions and never holds implicit owner authority.`,
+        `## mvryks Core Workspace Context`,
+        `- Actor: \`${ctx.actorHandle}\` (\`${ctx.actorRole}\`), profile: \`${profile}\`${ctx.assignmentId ? `, assignment: \`${ctx.assignmentId}\`` : ""}.`,
         ctx.matterId
-          ? `- Active Matter context: \`${ctx.matterId}\`. Resolve "this Matter" to \`${ctx.matterId}\` using \`mvryks\` MCP tools.`
-          : `- No active Matter selected; list authorized Matters with \`matter_list\` before assuming one.`,
-        `- Never fabricate legal records or external orders; commit working records only through \`mvryks\` MCP tools.`,
+          ? `- Active Matter: \`${ctx.matterId}\`. Call \`matter_resolve_context\` first; if governing law is missing or conflicting, ask the lawyer instead of guessing.`
+          : `- Progressive disclosure: use \`tool_search\` and on-demand skills only when needed; do not load unrelated jurisdiction tools.`,
+        `- Never fabricate legal records or mutate protected evidence; broker writes through \`mvryks\` MCP tools.`,
       ];
 
       return {

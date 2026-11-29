@@ -1,33 +1,37 @@
 # mvryks
 
-`mvryks` is a local-first, agent-native legal workspace for one Lawyer (`owner`) and assigned `staff`. **Maverick** is its agent harness (a source fork and rebrand of Pi 1.7.0).
+`mvryks` is a local-first, agent-native legal workspace for one Lawyer (`owner`) and assigned `staff`, supporting **all legal work** (litigation, transactions, contracts, compliance, advisory, research, document review, and due diligence). **Maverick** is its capability, extension, and agent platform built on a single Pi 1.7.0 SDK runtime foundation (`packages/maverick/` and `packages/maverick-runtime/`).
 
 ## Technology direction
 
 - **Language & runtime:** TypeScript 7 (`@effect/tsgo` LSP + strict `oxlint` with custom architectural plugin `tools/oxlint-mvryks-plugin.mjs`), Node.js (>=22.19).
-- **Application layer:** Effect TS v4 (`effect`, `@effect/platform-node`, `@effect/sql-sqlite-node`) for the `mvryks` capability core, CLI, MCP server, and Desktop Main supervisor.
-- **Database:** Local SQLite (`node:sqlite` via Effect SQL); simple migrations (`SqliteMigrator`).
-- **Agent harness:** Maverick (`packages/maverick/`, forked Pi 1.7.0 CLI/harness in plain Pi TypeScript—no Effect TS inside Maverick—connected via RPC, `.maverick/mcp.json`, skills, and extensions).
-- **Interfaces:** CLI-first (`effect/cli`), MCP (`effect/ai` `McpServer`), and Electron + React desktop (`apps/desktop/`).
+- **Application layer:** Effect TS v4 (`effect`, `@effect/platform-node`, `@effect/sql-sqlite-node`) for the long-lived `mvryks` daemon (`src/service/Server.ts`), canonical capability catalogue (`src/capabilities/`), typed `HttpApi` + SSE transport (`src/transport/`), single public `mvryks` CLI (`src/cli/`), and MCP server (`src/mcp/`).
+- **Database:** Local SQLite (`node:sqlite` via Effect SQL); forward migrations (`SqliteMigrator` in `src/db/migrations/`).
+- **Agent runtime:** `packages/maverick-runtime/` embeds the **Pi 1.7.0 SDK** (`packages/maverick/`, plain Pi TypeScript—no Effect TS inside Maverick—and **no Codex App Server/CLI**), supervised by `MaverickSupervisor` over the typed HTTP/SSE Runtime Control Contract and isolated per assignment via `WorkerIsolationProvider`.
+- **Interfaces:** Single public CLI (`mvryks`), MCP (`effect/ai` `McpServer`), and decoupled Electron + React desktop (`apps/desktop/`, connecting to `mvryks` via `src/transport/Client.ts` with zero in-process SQLite).
 - **Documents & files:** Ordinary local folders and SMB network shares; embedded Euro-Office 9.3.8 (reduced local build).
 
 ## Canonical documentation & reference sources
 
-- [Architecture](docs/architecture.md) — stable product, domain, service, Maverick, storage, and interface decisions.
-- [Implementation index](docs/implementation/README.md) — vertical-slice build order and specifications.
+- [Architecture](docs/architecture.md) — stable product, three-way boundary, OS isolation, extension, domain, and UI/UX decisions.
+- [Implementation index](docs/implementation/README.md) — completed baseline (Stages 0–6, Slices 1–7) and active Phase 0 roadmap (Stages 7–18).
+- [Reconciled Mega Prompt](docs/implementation/maverick-mega-prompt.md) — full architectural and stage-by-stage specification.
 - **Vendored reference source trees (read, never guess):**
   - `repos/effect/` — Effect v4 (`effect@4.1.7`) full source (`packages/effect/src`, `packages/platform/node`, `packages/sql/sqlite-node`, etc.). Inspect real implementations and patterns here rather than guessing APIs.
-  - `repos/pi/` — Pi (`v1.7.0`) full source (`packages/coding-agent`, RPC, MCP, extensions, skills). Read here when wiring or rebranding Maverick; never edit `repos/` directly for product code.
+  - `repos/pi/` — Pi (`v1.7.0`) full source (`packages/coding-agent`, SDK, extensions, skills, `codemode`, `tool_search`, `mcp`). Read here when wiring Maverick; never edit `repos/` directly for product code.
 
 Do not duplicate architectural decisions across documents or create competing roadmaps.
 
 ## Architectural boundaries
 
-- **One capability layer:** Effect TS application services own all legal business logic, validation, permissions, transactions, and audit history. Desktop UI, Maverick (Pi RPC), MCP handlers, and CLI commands are thin callers and must not duplicate business rules.
-- **Pi owns agent execution; `mvryks` owns legal authority:** Use Maverick's full Pi CLI/harness (RPC, MCP, skills, extensions, sessions). Never rebuild an agent loop with the Pi SDK, never put legal rules inside Pi, and never let agents bypass application capabilities via raw shell/filesystem access.
-- **Actor & approval authority:** Every capability call runs as an identifiable human actor (`owner` or `staff`). Maverick inherits the initiating user's permissions and assignments; it never receives implicit `owner` authority and cannot approve legally significant actions.
-- **SQLite locality vs SMB files:** The `owner` machine owns SQLite and the shared Matter workspace folder. SQLite must stay strictly local to its owning `mvryks` process—never open or replicate SQLite over SMB. Staff access document files over SMB and legal records over the `owner` machine's LAN HTTP/MCP service.
-- **Document authority:** Euro-Office edits bytes only. `mvryks` owns file references, SHA-256 hashes, versions, and approvals.
+- **Three-way separation (`mvryks` vs `maverick` vs assignment profiles):**
+  - **`mvryks`** owns authoritative CRM & legal records, `Matter`s, `MatterType`s, `PracticeArea`s, custom fields, structured matter/firm memory, Review Table records, business rules, SQLite, permissions, hash-bound approvals, and audit history.
+  - **`maverick`** owns the Pi-SDK runtime, OS worker isolation (`WorkerIsolationProvider`), capability discovery (`LegalContextResolver`), canonical extension manifest/SDK/lifecycle, MCP integration, and policy orchestration (`ALLOW | DENY | REQUIRE_APPROVAL`).
+  - **Assignment profiles** (`maverick-legal`, `maverick-creator`, `maverick-admin`, extensible) share one Pi SDK runtime and model provider credentials (`AuthStorage`/`ModelRegistry`), while running in **separate OS-isolated worker processes** with distinct workspaces, sessions, file ACLs, and permissions.
+- **One capability layer & one public CLI:** Effect TS application services (`src/services/` + `src/capabilities/`) own all legal business logic, validation, permissions, transactions, and audit history. Desktop UI, Maverick workers, MCP handlers, extensions, and the single `mvryks` CLI are thin callers.
+- **Actor & approval authority:** Every capability call runs under a host-created `TrustedAssignmentContext` for an identifiable human actor (`owner` or `staff`). Agents inherit the initiating user's permissions and scope, never receive implicit `owner` authority, and cannot approve protected actions or modify original evidence.
+- **OS isolation & SQLite locality:** `mvryks` owns SQLite strictly locally on the `owner` machine—never open or replicate SQLite over SMB, and never grant agent workers or extensions direct SQLite access. Staff access document files over SMB and legal records over the `owner` machine's LAN HTTP/MCP service.
+- **Document authority:** Euro-Office edits bytes only. `mvryks` owns file references, SHA-256 hashes, document states, versions, and hash-bound approvals.
 
 ## Effect TS v4 conventions
 
@@ -40,5 +44,5 @@ Do not duplicate architectural decisions across documents or create competing ro
 ## Engineering & testing rules
 
 - Verify changes with `npm run check` (`npm run typecheck`, `npm run lint`, and `npm test` via `vitest` + `@effect/vitest`).
-- Test behaviour end-to-end at application service, MCP, or RPC seams rather than mocking internal details.
-- Do not add dependencies, abstractions, ORMs, repositories, generic CRUD endpoints, or infrastructure (e.g., PostgreSQL, Docker, distributed sync) before a concrete slice requires them.
+- Test behaviour end-to-end at application service, transport, MCP, or OS-worker seams rather than mocking internal details.
+- Do not add dependencies, abstractions, ORMs, repositories, generic CRUD endpoints, or infrastructure (e.g., PostgreSQL, Docker, containers, VMs, distributed sync) before a concrete stage requires them.

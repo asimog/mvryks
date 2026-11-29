@@ -7,12 +7,28 @@ import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
 import * as SqlClient from "effect/sql/SqlClient"
 import { isUniqueConstraintError, toStorageError } from "../db/errors.ts"
-import { FileConflict, NotFound, StorageError, Unauthorized, ValidationFailed } from "../domain/errors.ts"
-import { asDocumentId, asDocumentVersionId, asMatterId, asUserId, makeId } from "../domain/ids.ts"
-import type { ActorContext, Document, DocumentStatus, DocumentVersion } from "../domain/models.ts"
+import type { TrustedAssignmentContext } from "../domain/assignment.ts"
+import {
+  ApprovalRequired,
+  FileConflict,
+  NotFound,
+  StorageError,
+  Unauthorized,
+  ValidationFailed
+} from "../domain/errors.ts"
+import { asApprovalId, asDocumentId, asDocumentVersionId, asMatterId, asUserId, makeId } from "../domain/ids.ts"
+import type {
+  ActorContext,
+  Document,
+  DocumentLifecycleState,
+  DocumentStatus,
+  DocumentVersion
+} from "../domain/models.ts"
+import { ApprovalService } from "./ApprovalService.ts"
 import { AuditService } from "./AuditService.ts"
 import { requireMatterAccess } from "./Authorization.ts"
 import { ConverterService } from "./ConverterService.ts"
+import { PolicyService } from "./PolicyService.ts"
 import { WorkspaceService } from "./WorkspaceService.ts"
 
 export type DocumentTemplateKind = "docx" | "xlsx"
@@ -26,6 +42,11 @@ export interface RegisterDocumentInput {
   readonly content?: string
   readonly bytes?: Uint8Array
   readonly template?: DocumentTemplateKind
+  readonly lifecycleState?: DocumentLifecycleState
+  readonly originKind?: string
+  readonly assignment?: TrustedAssignmentContext
+  readonly parentDocumentId?: string
+  readonly parentVersionNo?: number
 }
 
 export interface ExportDocumentPdfInput {
@@ -39,6 +60,15 @@ export interface CommitDocumentVersionInput {
   readonly newContent?: string
   readonly newBytes?: Uint8Array
   readonly source?: string
+  readonly assignment?: TrustedAssignmentContext
+  readonly approvalId?: string
+}
+
+export interface ApproveDocumentInput {
+  readonly documentId: string
+  readonly expectedSha256: string
+  readonly targetLifecycleState?: "lawyer_approved" | "approved_version"
+  readonly approvalId?: string
 }
 
 export interface DocumentWithVersions {
@@ -60,6 +90,12 @@ interface DocumentRow {
   readonly title: string
   readonly doc_type: string
   readonly status: DocumentStatus
+  readonly lifecycle_state: DocumentLifecycleState
+  readonly origin_kind: string
+  readonly owner_assignment_id: string | null
+  readonly owner_worker_id: string | null
+  readonly parent_document_id: string | null
+  readonly parent_version_no: number | null
   readonly created_by: string
   readonly created_at: string
   readonly updated_at: string
@@ -73,6 +109,10 @@ interface VersionRow {
   readonly byte_size: number
   readonly mtime_ms: number
   readonly source: string
+  readonly lifecycle_state: DocumentLifecycleState
+  readonly assignment_id: string | null
+  readonly worker_id: string | null
+  readonly approval_id: string | null
   readonly created_by: string
   readonly created_at: string
 }
@@ -84,6 +124,12 @@ const mapDoc = (row: DocumentRow): Document => ({
   title: row.title,
   docType: row.doc_type,
   status: row.status,
+  lifecycleState: row.lifecycle_state,
+  originKind: row.origin_kind,
+  ownerAssignmentId: row.owner_assignment_id,
+  ownerWorkerId: row.owner_worker_id,
+  parentDocumentId: row.parent_document_id === null ? null : asDocumentId(row.parent_document_id),
+  parentVersionNo: row.parent_version_no,
   createdBy: asUserId(row.created_by),
   createdAt: row.created_at,
   updatedAt: row.updated_at
@@ -97,6 +143,10 @@ const mapVersion = (row: VersionRow): DocumentVersion => ({
   byteSize: row.byte_size,
   mtimeMs: row.mtime_ms,
   source: row.source,
+  lifecycleState: row.lifecycle_state,
+  assignmentId: row.assignment_id,
+  workerId: row.worker_id,
+  approvalId: row.approval_id === null ? null : asApprovalId(row.approval_id),
   createdBy: asUserId(row.created_by),
   createdAt: row.created_at
 })
@@ -109,15 +159,19 @@ export class DocumentService extends Context.Service<
     readonly registerDocument: (
       actor: ActorContext,
       input: RegisterDocumentInput
-    ) => Effect.Effect<DocumentWithVersions, NotFound | Unauthorized | ValidationFailed | StorageError>
+    ) => Effect.Effect<DocumentWithVersions, NotFound | Unauthorized | ApprovalRequired | ValidationFailed | StorageError>
     readonly commitNewVersion: (
       actor: ActorContext,
       input: CommitDocumentVersionInput
-    ) => Effect.Effect<DocumentVersion, NotFound | Unauthorized | FileConflict | StorageError>
+    ) => Effect.Effect<DocumentVersion, NotFound | Unauthorized | ApprovalRequired | FileConflict | StorageError>
+    readonly approveDocument: (
+      actor: ActorContext,
+      input: ApproveDocumentInput
+    ) => Effect.Effect<Document, NotFound | Unauthorized | ApprovalRequired | FileConflict | StorageError>
     readonly syncDocumentFromDisk: (
       actor: ActorContext,
       documentId: string
-    ) => Effect.Effect<DocumentVersion, NotFound | Unauthorized | StorageError>
+    ) => Effect.Effect<DocumentVersion, NotFound | Unauthorized | ApprovalRequired | StorageError>
     readonly listDocuments: (
       actor: ActorContext,
       matterId: string
@@ -137,13 +191,20 @@ export class DocumentService extends Context.Service<
     readonly exportDocumentPdf: (
       actor: ActorContext,
       input: ExportDocumentPdfInput
-    ) => Effect.Effect<DocumentWithVersions, NotFound | Unauthorized | ValidationFailed | FileConflict | StorageError>
+    ) => Effect.Effect<DocumentWithVersions, NotFound | Unauthorized | ApprovalRequired | ValidationFailed | FileConflict | StorageError>
   }
 >()("mvryks/DocumentService") {
   static readonly layer: Layer.Layer<
     DocumentService,
     never,
-    SqlClient.SqlClient | FileSystem.FileSystem | Path.Path | AuditService | WorkspaceService | ConverterService
+    | SqlClient.SqlClient
+    | FileSystem.FileSystem
+    | Path.Path
+    | AuditService
+    | WorkspaceService
+    | ConverterService
+    | PolicyService
+    | ApprovalService
   > = Layer.effect(
     DocumentService,
     Effect.gen(function*() {
@@ -153,6 +214,8 @@ export class DocumentService extends Context.Service<
       const audit = yield* AuditService
       const workspace = yield* WorkspaceService
       const conv = yield* ConverterService
+      const policy = yield* PolicyService
+      const approvals = yield* ApprovalService
 
       const resolveSafePath = (matterFolder: string, rawRelative: string) =>
         Effect.gen(function*() {
@@ -194,7 +257,9 @@ export class DocumentService extends Context.Service<
       const findDocAndLatest = (actor: ActorContext, documentId: string, action: string) =>
         Effect.gen(function*() {
           const docRows = yield* sql<DocumentRow>`
-            SELECT id, matter_id, relative_path, title, doc_type, status, created_by, created_at, updated_at
+            SELECT id, matter_id, relative_path, title, doc_type, status,
+                   lifecycle_state, origin_kind, owner_assignment_id, owner_worker_id,
+                   parent_document_id, parent_version_no, created_by, created_at, updated_at
             FROM documents WHERE id = ${documentId} LIMIT 1
           `.pipe(Effect.mapError(toStorageError("DocumentService.findDoc")))
           const docRow = docRows[0]
@@ -203,7 +268,8 @@ export class DocumentService extends Context.Service<
           }
           const matter = yield* requireMatterAccess(sql, actor, docRow.matter_id, action)
           const versionRows = yield* sql<VersionRow>`
-            SELECT id, document_id, version_no, sha256, byte_size, mtime_ms, source, created_by, created_at
+            SELECT id, document_id, version_no, sha256, byte_size, mtime_ms, source,
+                   lifecycle_state, assignment_id, worker_id, approval_id, created_by, created_at
             FROM document_versions
             WHERE document_id = ${docRow.id}
             ORDER BY version_no DESC
@@ -220,6 +286,21 @@ export class DocumentService extends Context.Service<
         const matter = yield* requireMatterAccess(sql, actor, input.matterId, "document.register")
         const title = input.title.trim()
         const docType = input.docType.trim()
+        const plannedLifecycleState: DocumentLifecycleState =
+          input.lifecycleState ??
+          (docType.toLowerCase() === "evidence" ? "original_evidence" : "agent_working")
+        yield* policy.enforce({
+          assignment: input.assignment,
+          actor,
+          capability: "document.register",
+          action: "document.register",
+          resource: {
+            kind: "Document",
+            matterId: matter.id,
+            relativePath: input.relativePath,
+            docState: plannedLifecycleState
+          }
+        })
         if (!title) {
           return yield* new ValidationFailed({ field: "title", reason: "Document title is required" })
         }
@@ -282,17 +363,43 @@ export class DocumentService extends Context.Service<
             : input.bytes !== undefined || input.content !== undefined
               ? "created"
               : "registered"
+        const lifecycleState: DocumentLifecycleState =
+          input.lifecycleState ??
+          (docType.toLowerCase() === "evidence" ? "original_evidence" : "agent_working")
+        const initialStatus: DocumentStatus =
+          lifecycleState === "lawyer_approved" || lifecycleState === "approved_version"
+            ? "approved"
+            : lifecycleState === "proposed_change"
+              ? "in_review"
+              : "draft"
+        const originKind = input.originKind?.trim() || (input.assignment ? "agent" : actor.performerKind)
+        const ownerAssignmentId = input.assignment?.assignmentId ?? null
+        const ownerWorkerId = input.assignment?.workerId ?? null
+        const parentDocumentId = input.parentDocumentId ?? null
+        const parentVersionNo = input.parentVersionNo ?? null
 
         yield* sql
           .withTransaction(
             Effect.gen(function*() {
               yield* sql`
-                INSERT INTO documents (id, matter_id, relative_path, title, doc_type, status, created_by, created_at, updated_at)
-                VALUES (${docId}, ${matter.id}, ${relativePath}, ${title}, ${docType}, 'draft', ${actor.userId}, ${now}, ${now})
+                INSERT INTO documents (
+                  id, matter_id, relative_path, title, doc_type, status,
+                  lifecycle_state, origin_kind, owner_assignment_id, owner_worker_id,
+                  parent_document_id, parent_version_no, created_by, created_at, updated_at
+                ) VALUES (
+                  ${docId}, ${matter.id}, ${relativePath}, ${title}, ${docType}, ${initialStatus},
+                  ${lifecycleState}, ${originKind}, ${ownerAssignmentId}, ${ownerWorkerId},
+                  ${parentDocumentId}, ${parentVersionNo}, ${actor.userId}, ${now}, ${now}
+                )
               `
               yield* sql`
-                INSERT INTO document_versions (id, document_id, version_no, sha256, byte_size, mtime_ms, source, created_by, created_at)
-                VALUES (${verId}, ${docId}, 1, ${meta.sha256}, ${meta.byteSize}, ${meta.mtimeMs}, ${source}, ${actor.userId}, ${now})
+                INSERT INTO document_versions (
+                  id, document_id, version_no, sha256, byte_size, mtime_ms, source,
+                  lifecycle_state, assignment_id, worker_id, approval_id, provenance_json, created_by, created_at
+                ) VALUES (
+                  ${verId}, ${docId}, 1, ${meta.sha256}, ${meta.byteSize}, ${meta.mtimeMs}, ${source},
+                  ${lifecycleState}, ${ownerAssignmentId}, ${ownerWorkerId}, ${null}, ${JSON.stringify({ originKind })}, ${actor.userId}, ${now}
+                )
               `
               yield* audit.append({
                 actorUserId: actor.userId,
@@ -301,7 +408,10 @@ export class DocumentService extends Context.Service<
                 action: "document.registered",
                 subjectKind: "Document",
                 subjectId: docId,
-                detail: { relativePath, sha256: meta.sha256, versionNo: 1 }
+                correlationId: input.assignment?.correlationId ?? null,
+                assignmentId: ownerAssignmentId,
+                workerId: ownerWorkerId,
+                detail: { relativePath, sha256: meta.sha256, versionNo: 1, lifecycleState }
               })
             })
           )
@@ -324,7 +434,13 @@ export class DocumentService extends Context.Service<
           relativePath,
           title,
           docType,
-          status: "draft",
+          status: initialStatus,
+          lifecycleState,
+          originKind,
+          ownerAssignmentId,
+          ownerWorkerId,
+          parentDocumentId: parentDocumentId === null ? null : asDocumentId(parentDocumentId),
+          parentVersionNo,
           createdBy: actor.userId,
           createdAt: now,
           updatedAt: now
@@ -337,6 +453,10 @@ export class DocumentService extends Context.Service<
           byteSize: meta.byteSize,
           mtimeMs: meta.mtimeMs,
           source,
+          lifecycleState,
+          assignmentId: ownerAssignmentId,
+          workerId: ownerWorkerId,
+          approvalId: null,
           createdBy: actor.userId,
           createdAt: now
         }
@@ -367,6 +487,46 @@ export class DocumentService extends Context.Service<
           })
         }
 
+        const proposedBytes =
+          input.newBytes !== undefined
+            ? input.newBytes
+            : input.newContent !== undefined
+              ? new TextEncoder().encode(input.newContent)
+              : null
+        const targetContentHash = proposedBytes ? sha256Hex(proposedBytes) : diskBefore.sha256
+
+        yield* policy.enforce(
+          {
+            assignment: input.assignment,
+            actor,
+            capability: "document.commitVersion",
+            action:
+              docRow.lifecycle_state === "lawyer_approved" || docRow.lifecycle_state === "approved_version"
+                ? "document.modify_approved"
+                : "document.commitVersion",
+            resource: {
+              kind: "Document",
+              id: docRow.id,
+              matterId: docRow.matter_id,
+              relativePath: docRow.relative_path,
+              docState: docRow.lifecycle_state,
+              docStatus: docRow.status
+            },
+            ownership: {
+              createdBy: docRow.created_by,
+              ownerAssignmentId: docRow.owner_assignment_id
+            }
+          },
+          input.approvalId !== undefined
+            ? {
+                approvalId: input.approvalId,
+                targetDocId: docRow.id,
+                targetVersion: latest.version_no,
+                contentHash: targetContentHash
+              }
+            : undefined
+        )
+
         if (input.newBytes !== undefined) {
           yield* fs
             .writeFile(absPath, input.newBytes)
@@ -388,18 +548,32 @@ export class DocumentService extends Context.Service<
         const now = new Date().toISOString()
         const source = input.source?.trim() || "commit"
         const reopenedFromApproved = docRow.status === "approved"
-        const nextStatus: DocumentStatus = reopenedFromApproved ? "draft" : docRow.status
+        const nextStatus: DocumentStatus = input.approvalId ? "approved" : reopenedFromApproved ? "draft" : docRow.status
+        const nextLifecycle: DocumentLifecycleState = input.approvalId
+          ? "approved_version"
+          : reopenedFromApproved
+            ? "agent_working"
+            : docRow.lifecycle_state
+        const assignmentId = input.assignment?.assignmentId ?? null
+        const workerId = input.assignment?.workerId ?? null
+        const approvalId = input.approvalId ?? null
 
         yield* sql
           .withTransaction(
             Effect.gen(function*() {
               yield* sql`
-                INSERT INTO document_versions (id, document_id, version_no, sha256, byte_size, mtime_ms, source, created_by, created_at)
-                VALUES (${verId}, ${docRow.id}, ${nextNo}, ${diskAfter.sha256}, ${diskAfter.byteSize}, ${diskAfter.mtimeMs}, ${source}, ${actor.userId}, ${now})
+                INSERT INTO document_versions (
+                  id, document_id, version_no, sha256, byte_size, mtime_ms, source,
+                  lifecycle_state, assignment_id, worker_id, approval_id, provenance_json, created_by, created_at
+                )
+                VALUES (
+                  ${verId}, ${docRow.id}, ${nextNo}, ${diskAfter.sha256}, ${diskAfter.byteSize}, ${diskAfter.mtimeMs}, ${source},
+                  ${nextLifecycle}, ${assignmentId}, ${workerId}, ${approvalId}, ${JSON.stringify({ previousVersionNo: latest.version_no })}, ${actor.userId}, ${now}
+                )
               `
               yield* sql`
                 UPDATE documents
-                SET status = ${nextStatus}, updated_at = ${now}
+                SET status = ${nextStatus}, lifecycle_state = ${nextLifecycle}, updated_at = ${now}
                 WHERE id = ${docRow.id}
               `
               yield* audit.append({
@@ -409,12 +583,18 @@ export class DocumentService extends Context.Service<
                 action: reopenedFromApproved ? "document.reopened_from_approved" : "document.version_committed",
                 subjectKind: "Document",
                 subjectId: docRow.id,
+                correlationId: input.assignment?.correlationId ?? null,
+                assignmentId,
+                workerId,
                 detail: {
                   versionNo: nextNo,
                   sha256: diskAfter.sha256,
                   source,
                   previousStatus: docRow.status,
-                  nextStatus
+                  nextStatus,
+                  previousLifecycleState: docRow.lifecycle_state,
+                  nextLifecycleState: nextLifecycle,
+                  approvalId
                 }
               })
             })
@@ -433,9 +613,99 @@ export class DocumentService extends Context.Service<
           byteSize: diskAfter.byteSize,
           mtimeMs: diskAfter.mtimeMs,
           source,
+          lifecycleState: nextLifecycle,
+          assignmentId,
+          workerId,
+          approvalId: approvalId === null ? null : asApprovalId(approvalId),
           createdBy: actor.userId,
           createdAt: now
         }
+      })
+
+      const approveDocument = Effect.fn("DocumentService.approveDocument")(function*(
+        actor: ActorContext,
+        input: ApproveDocumentInput
+      ) {
+        if (actor.role !== "owner" || actor.performerKind === "agent") {
+          return yield* new Unauthorized({
+            actorId: actor.userId,
+            action: "document.approve",
+            reason: "Only a human workspace owner may approve documents"
+          })
+        }
+        const { docRow, versionRows, absPath } = yield* findDocAndLatest(
+          actor,
+          input.documentId,
+          "document.approve"
+        )
+        const latest = versionRows[0]
+        if (!latest) {
+          return yield* new NotFound({ entity: "DocumentVersion", id: input.documentId })
+        }
+        const disk = yield* statAndHash(absPath)
+        if (disk.sha256 !== input.expectedSha256) {
+          return yield* new FileConflict({
+            documentId: docRow.id,
+            relativePath: docRow.relative_path,
+            expectedSha256: input.expectedSha256,
+            actualSha256: disk.sha256
+          })
+        }
+        if (input.approvalId) {
+          yield* approvals.verifyAndConsume({
+            approvalId: input.approvalId,
+            actorId: actor.userId,
+            matterId: docRow.matter_id,
+            resource: "Document",
+            operation: "document.approve",
+            targetDocId: docRow.id,
+            targetVersion: latest.version_no,
+            contentHash: disk.sha256,
+            policyVersion: "v1"
+          })
+        }
+        const nextLifecycle: DocumentLifecycleState = input.targetLifecycleState ?? "lawyer_approved"
+        const now = new Date().toISOString()
+        yield* sql
+          .withTransaction(
+            Effect.gen(function*() {
+              yield* sql`
+                UPDATE documents
+                SET status = 'approved', lifecycle_state = ${nextLifecycle}, updated_at = ${now}
+                WHERE id = ${docRow.id}
+              `
+              yield* sql`
+                UPDATE document_versions
+                SET lifecycle_state = ${nextLifecycle}, approval_id = ${input.approvalId ?? null}
+                WHERE id = ${latest.id}
+              `
+              yield* audit.append({
+                actorUserId: actor.userId,
+                performerKind: actor.performerKind,
+                matterId: docRow.matter_id,
+                action: "document.approved",
+                subjectKind: "Document",
+                subjectId: docRow.id,
+                detail: {
+                  versionNo: latest.version_no,
+                  sha256: disk.sha256,
+                  lifecycleState: nextLifecycle,
+                  approvalId: input.approvalId ?? null
+                }
+              })
+            })
+          )
+          .pipe(
+            Effect.mapError((err) =>
+              err instanceof StorageError ? err : toStorageError("DocumentService.approveDocument.tx")(err)
+            )
+          )
+        return mapDoc({
+          ...docRow,
+          status: "approved",
+          lifecycle_state: nextLifecycle,
+          updated_at: now
+        })
       })
 
       const syncDocumentFromDisk = Effect.fn("DocumentService.syncDocumentFromDisk")(function*(
@@ -447,6 +717,20 @@ export class DocumentService extends Context.Service<
         if (!latest) {
           return yield* new NotFound({ entity: "DocumentVersion", id: documentId })
         }
+
+        yield* policy.enforce({
+          actor,
+          capability: "document.sync",
+          action: "document.sync",
+          resource: {
+            kind: "Document",
+            id: docRow.id,
+            matterId: docRow.matter_id,
+            relativePath: docRow.relative_path,
+            docState: docRow.lifecycle_state,
+            docStatus: docRow.status
+          }
+        })
 
         const disk = yield* statAndHash(absPath)
         if (disk.sha256 === latest.sha256) {
@@ -501,7 +785,9 @@ export class DocumentService extends Context.Service<
       ) {
         const matter = yield* requireMatterAccess(sql, actor, matterId, "document.list")
         const rows = yield* sql<DocumentRow>`
-          SELECT id, matter_id, relative_path, title, doc_type, status, created_by, created_at, updated_at
+          SELECT id, matter_id, relative_path, title, doc_type, status,
+                 lifecycle_state, origin_kind, owner_assignment_id, owner_worker_id,
+                 parent_document_id, parent_version_no, created_by, created_at, updated_at
           FROM documents
           WHERE matter_id = ${matter.id}
           ORDER BY updated_at DESC
@@ -639,6 +925,7 @@ export class DocumentService extends Context.Service<
       return DocumentService.of({
         registerDocument,
         commitNewVersion,
+        approveDocument,
         syncDocumentFromDisk,
         listDocuments,
         getDocumentHistory,

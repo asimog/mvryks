@@ -18,7 +18,9 @@ import {
   EditorOpenOutputSchema,
   EditorSaveInputSchema,
   EditorSessionInfoOutputSchema,
-  EditorTokenInputSchema
+  EditorTokenInputSchema,
+  GenericArrayOutputSchema,
+  GenericRecordOutputSchema
 } from "../capabilities/schemas.ts"
 import {
   ApprovalRequired,
@@ -438,6 +440,69 @@ export const AgentGroup = HttpApiGroup.make("agent")
       payload: AgentMessageInputSchema,
       success: Schema.Struct({ disposition: Schema.String }),
       error: [WireValidationFailed, WireStorageError]
+    }),
+    HttpApiEndpoint.get("listProfiles", "/agent/profiles", {
+      success: GenericArrayOutputSchema,
+      error: [WireStorageError]
+    }),
+    HttpApiEndpoint.post("assignWorker", "/agent/assignments", {
+      payload: Schema.Struct({
+        actor: Schema.String,
+        profileId: Schema.String,
+        matterIds: Schema.optional(Schema.Array(Schema.String)),
+        capabilities: Schema.optional(Schema.Array(Schema.String)),
+        sharedAgentDir: Schema.optional(Schema.String),
+        startWorker: Schema.optional(Schema.Boolean),
+        enforceOsIsolation: Schema.optional(Schema.Boolean),
+        noExtensions: Schema.optional(Schema.Boolean)
+      }),
+      success: GenericRecordOutputSchema,
+      error: [...DomainErrorWireSchemas]
+    }),
+    HttpApiEndpoint.get("listAssignments", "/agent/assignments", {
+      query: {
+        profileId: Schema.optional(Schema.String),
+        status: Schema.optional(Schema.Literals(["pending", "running", "stopped", "failed", "terminated"]))
+      },
+      success: GenericArrayOutputSchema,
+      error: [WireStorageError]
+    }),
+    HttpApiEndpoint.get("listWorkers", "/agent/workers", {
+      success: GenericArrayOutputSchema,
+      error: [WireStorageError]
+    }),
+    HttpApiEndpoint.post("stopWorker", "/agent/workers/:assignmentId/stop", {
+      params: { assignmentId: Schema.String },
+      payload: Schema.Struct({ actor: Schema.String }),
+      success: GenericRecordOutputSchema,
+      error: [...DomainErrorWireSchemas]
+    }),
+    HttpApiEndpoint.get("listProviderCredentials", "/provider/credentials", {
+      query: {
+        sharedAgentDir: Schema.optional(Schema.String)
+      },
+      success: GenericRecordOutputSchema,
+      error: [WireStorageError]
+    }),
+    HttpApiEndpoint.post("setProviderCredential", "/provider/credentials", {
+      payload: Schema.Struct({
+        actor: Schema.String,
+        providerId: Schema.String,
+        apiKey: Schema.String,
+        env: Schema.optional(Schema.String),
+        sharedAgentDir: Schema.optional(Schema.String)
+      }),
+      success: GenericRecordOutputSchema,
+      error: [...DomainErrorWireSchemas]
+    }),
+    HttpApiEndpoint.post("removeProviderCredential", "/provider/credentials/:providerId/remove", {
+      params: { providerId: Schema.String },
+      payload: Schema.Struct({
+        actor: Schema.String,
+        sharedAgentDir: Schema.optional(Schema.String)
+      }),
+      success: GenericRecordOutputSchema,
+      error: [...DomainErrorWireSchemas]
     })
   )
   .middleware(BearerAuthMiddleware)

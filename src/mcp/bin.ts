@@ -11,11 +11,15 @@ import { makeMvryksMcpRegistrations, MVRYKS_MCP_PROTOCOLS } from "./server.ts"
 
 const dbPath = process.env.MVRYKS_DB || path.join(os.homedir(), ".mvryks", "mvryks.db")
 const actorHandle = process.env.MVRYKS_ACTOR || "owner"
+const envAssignmentId = process.env.MVRYKS_ASSIGNMENT_ID?.trim() || undefined
 
 fs.mkdirSync(path.dirname(dbPath), { recursive: true })
 
 const appLayer = makeAppLayer(dbPath)
-const registrations = makeMvryksMcpRegistrations(actorHandle).pipe(Layer.provide(appLayer))
+const registrations = makeMvryksMcpRegistrations(actorHandle, undefined, {
+  ...(envAssignmentId !== undefined ? { envAssignmentId } : {}),
+  restrictUnscopedByDefault: process.env.MVRYKS_MCP_RESTRICT_UNSCOPED === "1"
+}).pipe(Layer.provide(appLayer))
 
 const serverLayer = McpServer.layerStdio({
   name: "mvryks",

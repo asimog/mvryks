@@ -5,22 +5,29 @@ import * as path from "node:path"
 import { fileURLToPath } from "node:url"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
+import * as Result from "effect/Result"
 import { Flag, GlobalFlag } from "effect/cli"
 import {
-  ApprovalRequired,
+  executeCapability as executeCanonicalCapability,
+  findCapabilityDefinition
+} from "../capabilities/catalogue.ts"
+import {
   type DomainError,
-  FileConflict,
-  NotFound,
   ShareUnavailable,
   StorageError,
-  Unauthorized,
   ValidationFailed
 } from "../domain/errors.ts"
-import type { ActorContext } from "../domain/models.ts"
-import { readRuntimeDiscovery, resolveRuntimeFilePath, runServiceDaemon } from "../service/Server.ts"
+import type { Role } from "../domain/models.ts"
+import { runServiceDaemon } from "../service/Server.ts"
 import { ActorService } from "../services/ActorService.ts"
 import { type AppServices, makeCoreAppLayer } from "../services/AppLayer.ts"
 import { MaverickSupervisor } from "../services/MaverickSupervisor.ts"
+import { makeMvryksTransportClient, type MvryksTransportClient } from "../transport/Client.ts"
+import {
+  pathsMatch,
+  readRuntimeDiscovery,
+  resolveRuntimeFilePath
+} from "../transport/Discovery.ts"
 import { emitSuccess } from "./format.ts"
 
 export const JsonFlag = GlobalFlag.Setting("json")({
@@ -85,12 +92,6 @@ export type CliGlobalFlagsContext =
 export const defaultDbPath = (): string =>
   process.env.MVRYKS_DB?.trim() || path.join(os.homedir(), ".mvryks", "mvryks.db")
 
-const pathsMatch = (a: string, b: string): boolean => {
-  const ra = path.resolve(a)
-  const rb = path.resolve(b)
-  return process.platform === "win32" ? ra.toLowerCase() === rb.toLowerCase() : ra === rb
-}
-
 export interface CliContext {
   readonly json: boolean
   readonly dbPath: string
@@ -115,6 +116,7 @@ export interface ResolvedServiceClient {
   readonly baseUrl: string
   readonly token: string
   readonly health: ServiceHealthSnapshot
+  readonly client: MvryksTransportClient
 }
 
 const isPlainRecord = (u: unknown): u is Record<string, unknown> =>
@@ -258,21 +260,19 @@ export const pickFinite = (
   return typeof raw === "number" && Number.isFinite(raw) ? raw : undefined
 }
 
-const fetchHealth = async (baseUrl: string, timeoutMs = 1500): Promise<ServiceHealthSnapshot | null> => {
-  try {
-    const res = await fetch(`${baseUrl}/health`, {
-      signal: AbortSignal.timeout(timeoutMs)
-    })
-    if (!res.ok) return null
-    const body = (await res.json()) as Partial<ServiceHealthSnapshot>
-    if (body.ok === true && typeof body.port === "number" && typeof body.dbPath === "string") {
-      return body as ServiceHealthSnapshot
-    }
-    return null
-  } catch {
-    return null
-  }
-}
+const fetchHealthEffect = (
+  baseUrl: string,
+  timeoutMs = 1500
+): Effect.Effect<ServiceHealthSnapshot | null> =>
+  makeMvryksTransportClient({ baseUrl })
+    .health()
+    .pipe(
+      Effect.timeoutOption(timeoutMs),
+      Effect.result,
+      Effect.map((res) =>
+        Result.isSuccess(res) && Option.isSome(res.success) ? res.success.value : null
+      )
+    )
 
 export const resolveLiveService = (
   ctx: Pick<CliContext, "dbPath" | "dbExplicit" | "serviceUrl" | "runtimeFile">
@@ -281,7 +281,7 @@ export const resolveLiveService = (
     const discovery = readRuntimeDiscovery(ctx.runtimeFile)
 
     if (ctx.serviceUrl) {
-      const health = yield* Effect.promise(() => fetchHealth(ctx.serviceUrl!))
+      const health = yield* fetchHealthEffect(ctx.serviceUrl)
       if (!health) {
         return yield* new ShareUnavailable({
           path: ctx.serviceUrl,
@@ -297,7 +297,8 @@ export const resolveLiveService = (
       return {
         baseUrl: ctx.serviceUrl,
         token,
-        health
+        health,
+        client: makeMvryksTransportClient({ baseUrl: ctx.serviceUrl, token })
       }
     }
 
@@ -305,114 +306,161 @@ export const resolveLiveService = (
       return null
     }
     const baseUrl = `http://127.0.0.1:${discovery.port}`
-    const health = yield* Effect.promise(() => fetchHealth(baseUrl))
+    const health = yield* fetchHealthEffect(baseUrl)
     if (!health) {
       return null
     }
     return {
       baseUrl,
       token: discovery.token,
-      health
+      health,
+      client: makeMvryksTransportClient({ baseUrl, token: discovery.token })
     }
   })
 
-const strField = (obj: Record<string, unknown>, key: string, fallback = ""): string =>
-  typeof obj[key] === "string" ? obj[key] : fallback
-
-const reconstructDomainError = (raw: unknown, operation: string): DomainError => {
-  if (!isPlainRecord(raw)) {
-    return new StorageError({ operation, detail: String(raw) })
-  }
-  const tag = typeof raw.tag === "string" ? raw.tag : "StorageError"
-  const detail = isPlainRecord(raw.detail) ? raw.detail : raw
-
-  switch (tag) {
-    case "ValidationFailed":
-      return new ValidationFailed({
-        field: strField(detail, "field", "payload"),
-        reason: strField(detail, "reason", "Validation failed")
-      })
-    case "Unauthorized":
-      return new Unauthorized({
-        actorId: strField(detail, "actorId", "unknown"),
-        action: strField(detail, "action", operation),
-        reason: strField(detail, "reason", strField(raw, "reason", "Unauthorized"))
-      })
-    case "ApprovalRequired":
-      return new ApprovalRequired({
-        subjectKind: strField(detail, "subjectKind", "Unknown"),
-        subjectId: strField(detail, "subjectId", "unknown"),
-        action: strField(detail, "action", operation)
-      })
-    case "NotFound":
-      return new NotFound({
-        entity: strField(detail, "entity", "Entity"),
-        id: strField(detail, "id", "unknown")
-      })
-    case "ShareUnavailable":
-      return new ShareUnavailable({
-        path: strField(detail, "path", operation),
-        reason: strField(detail, "reason", "Unavailable")
-      })
-    case "FileConflict":
-      return new FileConflict({
-        documentId: strField(detail, "documentId", ""),
-        relativePath: strField(detail, "relativePath", ""),
-        expectedSha256: strField(detail, "expectedSha256", ""),
-        actualSha256: strField(detail, "actualSha256", "")
-      })
-    default:
-      return new StorageError({
-        operation: strField(detail, "operation", operation),
-        detail: strField(detail, "detail", JSON.stringify(detail))
-      })
-  }
-}
-
-const requestServiceJson = (
-  client: ResolvedServiceClient,
-  method: "GET" | "POST",
+export const requestServiceJson = (
+  resolved: ResolvedServiceClient,
+  method: "GET" | "POST" | "DELETE",
   endpoint: string,
   body?: unknown
-): Effect.Effect<unknown, DomainError> =>
-  Effect.tryPromise({
-    try: async () => {
-      const headers: Record<string, string> = {}
-      if (client.token) {
-        headers.Authorization = `Bearer ${client.token}`
-      }
-      if (body !== undefined) {
-        headers["Content-Type"] = "application/json"
-      }
-      const res = await fetch(`${client.baseUrl}${endpoint}`, {
-        method,
-        headers,
-        ...(body !== undefined ? { body: JSON.stringify(body) } : {})
-      })
-      const json = (await res.json()) as { readonly ok?: boolean; readonly data?: unknown; readonly error?: unknown }
-      return { status: res.status, json }
-    },
-    catch: (err) =>
-      new ShareUnavailable({
-        path: `${client.baseUrl}${endpoint}`,
-        reason: err instanceof Error ? err.message : String(err)
-      })
-  }).pipe(
-    Effect.flatMap(({ status, json }) => {
-      if (json.ok === true) {
-        return Effect.succeed(json.data)
-      }
-      if (json.error !== undefined) {
-        return Effect.fail(reconstructDomainError(json.error, endpoint))
-      }
-      return Effect.fail(
-        new StorageError({
-          operation: endpoint,
-          detail: `HTTP ${status}`
-        })
-      )
+): Effect.Effect<unknown, DomainError> => {
+  const url = new URL(endpoint, "http://127.0.0.1")
+  const pathname = url.pathname
+  const sp = url.searchParams
+  const client = resolved.client
+
+  if (method === "GET" && pathname === "/health") {
+    return client.health()
+  }
+  if (method === "POST" && pathname === "/shutdown") {
+    return client.shutdown()
+  }
+  if (method === "GET" && pathname === "/capabilities") {
+    const category = sp.get("category") ?? undefined
+    const query = sp.get("query") ?? undefined
+    const actor = sp.get("actor") ?? undefined
+    return client.listCapabilities({
+      ...(category !== undefined ? { category } : {}),
+      ...(query !== undefined ? { query } : {}),
+      ...(actor !== undefined ? { actor } : {})
+    })
+  }
+  if (method === "GET" && pathname.startsWith("/capabilities/")) {
+    const name = decodeURIComponent(pathname.slice("/capabilities/".length))
+    const actor = sp.get("actor") ?? undefined
+    return client.describeCapability(name, actor !== undefined ? { actor } : undefined)
+  }
+  if (method === "POST" && (pathname === "/capability" || pathname === "/capabilities/execute")) {
+    const obj = isPlainRecord(body) ? body : {}
+    const capability = typeof obj.capability === "string" ? obj.capability : ""
+    const actor = typeof obj.actor === "string" ? obj.actor : undefined
+    return client.executeCapability({
+      capability,
+      ...(actor !== undefined ? { actor } : {}),
+      ...(obj.payload !== undefined ? { payload: obj.payload } : {})
+    })
+  }
+  if (method === "GET" && pathname === "/agent/status") {
+    return client.agentStatus()
+  }
+  if (method === "POST" && pathname === "/agent/start") {
+    const p = isPlainRecord(body) ? body : {}
+    return client.agentStart({
+      actor: typeof p.actor === "string" ? p.actor : "",
+      workspaceCwd: typeof p.workspaceCwd === "string" ? p.workspaceCwd : "",
+      ...(typeof p.matterId === "string" ? { matterId: p.matterId } : {}),
+      ...(typeof p.dbPath === "string" ? { dbPath: p.dbPath } : {}),
+      ...(typeof p.agentDir === "string" ? { agentDir: p.agentDir } : {}),
+      ...(typeof p.noExtensions === "boolean" ? { noExtensions: p.noExtensions } : {}),
+      ...(typeof p.noSession === "boolean" ? { noSession: p.noSession } : {})
+    })
+  }
+  if (method === "POST" && pathname === "/agent/stop") {
+    return client.agentStop()
+  }
+  if (method === "POST" && (pathname === "/agent/newSession" || pathname === "/agent/new-session")) {
+    return client.agentNewSession()
+  }
+  if (method === "POST" && pathname === "/agent/prompt") {
+    const p = isPlainRecord(body) ? body : {}
+    return client.agentPrompt(typeof p.message === "string" ? p.message : "")
+  }
+  if (method === "POST" && pathname === "/agent/abort") {
+    return client.agentAbort()
+  }
+  if (method === "POST" && pathname === "/agent/runs") {
+    const p = isPlainRecord(body) ? body : {}
+    return client.submitAgentRun({
+      prompt: typeof p.prompt === "string" ? p.prompt : "",
+      ...(typeof p.sessionId === "string" ? { sessionId: p.sessionId } : {}),
+      ...(p.streamingBehavior === "steer" || p.streamingBehavior === "followUp"
+        ? { streamingBehavior: p.streamingBehavior }
+        : {}),
+      ...(typeof p.wait === "boolean" ? { wait: p.wait } : {}),
+      ...(typeof p.matterId === "string" ? { matterId: p.matterId } : {}),
+      ...(typeof p.workspaceCwd === "string" ? { workspaceCwd: p.workspaceCwd } : {}),
+      ...(typeof p.agentDir === "string" ? { agentDir: p.agentDir } : {})
+    })
+  }
+  if (method === "GET" && pathname.startsWith("/agent/runs/")) {
+    const runId = decodeURIComponent(pathname.slice("/agent/runs/".length))
+    return client.getAgentRunStatus(runId)
+  }
+  if (method === "POST" && pathname.startsWith("/agent/runs/") && pathname.endsWith("/abort")) {
+    const runId = decodeURIComponent(pathname.slice("/agent/runs/".length, -"/abort".length))
+    return client.abortAgentRun(runId)
+  }
+  if (method === "POST" && pathname === "/agent/steer") {
+    const p = isPlainRecord(body) ? body : {}
+    return client.steerAgent(
+      typeof p.message === "string" ? p.message : "",
+      typeof p.sessionId === "string" ? p.sessionId : undefined
+    )
+  }
+  if (method === "POST" && pathname === "/agent/follow-up") {
+    const p = isPlainRecord(body) ? body : {}
+    return client.followUpAgent(
+      typeof p.message === "string" ? p.message : "",
+      typeof p.sessionId === "string" ? p.sessionId : undefined
+    )
+  }
+  if (method === "DELETE" && pathname.startsWith("/agent/sessions/")) {
+    const id = decodeURIComponent(pathname.slice("/agent/sessions/".length))
+    return client.disposeAgentSession(id)
+  }
+  if (method === "POST" && pathname === "/agent/sessions/list") {
+    const p = isPlainRecord(body) ? body : {}
+    return client.listAgentSessions({
+      ...(typeof p.cwd === "string" ? { cwd: p.cwd } : {}),
+      ...(typeof p.agentDir === "string" ? { agentDir: p.agentDir } : {}),
+      ...(typeof p.all === "boolean" ? { all: p.all } : {})
+    })
+  }
+  if (method === "POST" && pathname === "/agent/sessions/show") {
+    const p = isPlainRecord(body) ? body : {}
+    const id = typeof p.sessionId === "string" ? p.sessionId : ""
+    return client.getAgentSession(id, {
+      ...(typeof p.cwd === "string" ? { cwd: p.cwd } : {}),
+      ...(typeof p.agentDir === "string" ? { agentDir: p.agentDir } : {})
+    })
+  }
+  if (method === "POST" && pathname === "/agent/sessions/fork") {
+    const p = isPlainRecord(body) ? body : {}
+    const id = typeof p.sessionId === "string" ? p.sessionId : ""
+    return client.forkAgentSession(id, {
+      ...(typeof p.cwd === "string" ? { cwd: p.cwd } : {}),
+      ...(typeof p.targetCwd === "string" ? { targetCwd: p.targetCwd } : {}),
+      ...(typeof p.agentDir === "string" ? { agentDir: p.agentDir } : {})
+    })
+  }
+
+  return Effect.fail(
+    new ValidationFailed({
+      field: "endpoint",
+      reason: `Unsupported transport endpoint "${method} ${endpoint}"`
     })
   )
+}
 
 export const runStandaloneApp = <A, E extends DomainError>(
   dbPath: string,
@@ -444,40 +492,45 @@ export const runStandaloneApp = <A, E extends DomainError>(
   )
 }
 
-export const executeCapability = <A>(options: {
+export const executeCapability = (options: {
   readonly capability: string
-  readonly requireActor: boolean
   readonly payload?: unknown
-  readonly local: (actor: ActorContext | undefined) => Effect.Effect<A, DomainError, AppServices>
 }): Effect.Effect<void, DomainError, CliGlobalFlagsContext> =>
   Effect.gen(function*() {
     const ctx = yield* readCliContext
-    const actorInput = options.requireActor ? yield* requireActorInput(ctx) : ctx.actorInput
+    const def = findCapabilityDefinition(options.capability)
+    const requiresActor = def?.permissions.actorRequired ?? true
+    const actorInput = requiresActor ? yield* requireActorInput(ctx) : ctx.actorInput
     const live = yield* resolveLiveService(ctx)
 
     const result: unknown = live
-      ? yield* requestServiceJson(live, "POST", "/capability", {
+      ? yield* live.client.executeCapability({
           capability: options.capability,
           ...(actorInput ? { actor: actorInput } : {}),
           ...(options.payload !== undefined ? { payload: options.payload } : {})
         })
       : yield* runStandaloneApp(
           ctx.dbPath,
-          Effect.gen(function*() {
-            let actor: ActorContext | undefined
-            if (options.requireActor) {
-              const actors = yield* ActorService
-              actor = yield* actors.resolveActor(actorInput!, "human")
-            }
-            return yield* options.local(actor)
-          })
+          executeCanonicalCapability(options.capability, actorInput, options.payload)
         )
 
     yield* emitSuccess(result, ctx.json)
   })
 
+export const resolveCliActor = (
+  ctx: CliContext
+): Effect.Effect<{ readonly userId: string; readonly role: Role } | undefined, DomainError> =>
+  Effect.gen(function*() {
+    if (!ctx.actorInput) return undefined
+    const actor = yield* runStandaloneApp(
+      ctx.dbPath,
+      ActorService.use((s) => s.resolveActor(ctx.actorInput!, "human"))
+    )
+    return { userId: actor.userId, role: actor.role }
+  })
+
 export const callLiveAgentEndpoint = (options: {
-  readonly method: "GET" | "POST"
+  readonly method: "GET" | "POST" | "DELETE"
   readonly endpoint: string
   readonly body?: unknown
 }): Effect.Effect<unknown, DomainError, CliGlobalFlagsContext> =>
@@ -610,7 +663,7 @@ export const startServiceDaemonProcess = (options: {
       }
       const info = readRuntimeDiscovery(runtimeFile)
       if (info && pathsMatch(info.dbPath, ctx.dbPath)) {
-        const health = yield* Effect.promise(() => fetchHealth(`http://127.0.0.1:${info.port}`, 1000))
+        const health = yield* fetchHealthEffect(`http://127.0.0.1:${info.port}`, 1000)
         if (health) {
           return {
             started: true,
@@ -645,11 +698,11 @@ export const stopServiceDaemonProcess = (ctx: CliContext): Effect.Effect<Record<
       }
     }
 
-    yield* requestServiceJson(live, "POST", "/shutdown")
+    yield* live.client.shutdown()
 
     const deadline = Date.now() + 5_000
     while (Date.now() < deadline) {
-      const health = yield* Effect.promise(() => fetchHealth(live.baseUrl, 400))
+      const health = yield* fetchHealthEffect(live.baseUrl, 400)
       const discoveryStillExists = !ctx.serviceUrl && readRuntimeDiscovery(runtimeFile) !== null
       if (!health && !discoveryStillExists) {
         break

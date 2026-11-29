@@ -5,19 +5,37 @@ import * as McpProtocol from "effect/ai/McpProtocol"
 import * as McpServer from "effect/ai/McpServer"
 import * as Tool from "effect/ai/Tool"
 import * as Toolkit from "effect/ai/Toolkit"
+import {
+  AddNoteInputSchema,
+  AssignTaskInputSchema,
+  CalendarListOutputSchema,
+  ClientListOutputSchema,
+  CreateClientInputSchema,
+  DocumentIdInputSchema,
+  DocumentListOutputSchema,
+  DocumentWithVersionsOutputSchema,
+  EmptyInputSchema,
+  HearingListOutputSchema,
+  MatterIdInputSchema,
+  MatterListOutputSchema,
+  MatterSummaryOutputSchema,
+  NoteListOutputSchema,
+  OpenMatterInputSchema,
+  RegisterDocumentInputSchema,
+  TaskListOutputSchema,
+  TaskRescheduleInputSchema,
+  TaskStatusInputSchema,
+  UpsertHearingInputSchema
+} from "../capabilities/schemas.ts"
 import type { DomainError } from "../domain/errors.ts"
 import {
   type ActorContext,
-  CalendarEntry,
   Client,
-  ContactKind,
-  Document,
   DocumentVersion,
   Hearing,
   Matter,
   Note,
   Task,
-  TaskStatus,
   Workspace
 } from "../domain/models.ts"
 import { ActorService } from "../services/ActorService.ts"
@@ -51,7 +69,7 @@ const formatDomainError = (err: DomainError): string => {
 
 export const workspace_status = Tool.make("workspace_status", {
   description: "Return workspace metadata for the current mvryks installation",
-  parameters: Tool.EmptyParams,
+  parameters: EmptyInputSchema,
   success: Workspace,
   failure: Schema.String,
   failureMode: "return"
@@ -59,21 +77,15 @@ export const workspace_status = Tool.make("workspace_status", {
 
 export const client_list = Tool.make("client_list", {
   description: "List instructing clients visible in the workspace",
-  parameters: Tool.EmptyParams,
-  success: Schema.Array(Client),
+  parameters: EmptyInputSchema,
+  success: ClientListOutputSchema,
   failure: Schema.String,
   failureMode: "return"
 })
 
 export const client_create = Tool.make("client_create", {
   description: "Create a deduplicated contact and client record",
-  parameters: Schema.Struct({
-    name: Schema.String,
-    kind: Schema.optional(ContactKind),
-    email: Schema.optional(Schema.String),
-    phone: Schema.optional(Schema.String),
-    referenceCode: Schema.optional(Schema.String)
-  }),
+  parameters: CreateClientInputSchema,
   success: Client,
   failure: Schema.String,
   failureMode: "return"
@@ -81,19 +93,15 @@ export const client_create = Tool.make("client_create", {
 
 export const matter_list = Tool.make("matter_list", {
   description: "List Matters accessible to the current acting user",
-  parameters: Tool.EmptyParams,
-  success: Schema.Array(Matter),
+  parameters: EmptyInputSchema,
+  success: MatterListOutputSchema,
   failure: Schema.String,
   failureMode: "return"
 })
 
 export const matter_open = Tool.make("matter_open", {
   description: "Open a new Matter (client-linked or notes-first)",
-  parameters: Schema.Struct({
-    title: Schema.String,
-    clientId: Schema.optional(Schema.String),
-    summary: Schema.optional(Schema.String)
-  }),
+  parameters: OpenMatterInputSchema,
   success: Matter,
   failure: Schema.String,
   failureMode: "return"
@@ -101,9 +109,7 @@ export const matter_open = Tool.make("matter_open", {
 
 export const matter_get_context = Tool.make("matter_get_context", {
   description: "Retrieve structured context for an authorized Matter by ID or slug",
-  parameters: Schema.Struct({
-    matterId: Schema.String
-  }),
+  parameters: MatterIdInputSchema,
   success: Schema.Struct({
     matter: Matter,
     folderPath: Schema.String,
@@ -116,29 +122,15 @@ export const matter_get_context = Tool.make("matter_get_context", {
 
 export const matter_summarize = Tool.make("matter_summarize", {
   description: "Produce a structured summary of an authorized Matter",
-  parameters: Schema.Struct({
-    matterId: Schema.String
-  }),
-  success: Schema.Struct({
-    matterId: Schema.String,
-    slug: Schema.String,
-    title: Schema.String,
-    status: Schema.String,
-    clientName: Schema.NullOr(Schema.String),
-    assignedCount: Schema.Finite,
-    briefText: Schema.String
-  }),
+  parameters: MatterIdInputSchema,
+  success: MatterSummaryOutputSchema,
   failure: Schema.String,
   failureMode: "return"
 })
 
 export const note_add = Tool.make("note_add", {
   description: "Add a working note to an authorized Matter",
-  parameters: Schema.Struct({
-    matterId: Schema.String,
-    title: Schema.String,
-    body: Schema.String
-  }),
+  parameters: AddNoteInputSchema,
   success: Note,
   failure: Schema.String,
   failureMode: "return"
@@ -146,23 +138,15 @@ export const note_add = Tool.make("note_add", {
 
 export const note_list = Tool.make("note_list", {
   description: "List working notes for an authorized Matter",
-  parameters: Schema.Struct({
-    matterId: Schema.String
-  }),
-  success: Schema.Array(Note),
+  parameters: MatterIdInputSchema,
+  success: NoteListOutputSchema,
   failure: Schema.String,
   failureMode: "return"
 })
 
 export const task_assign = Tool.make("task_assign", {
   description: "Assign a task on an authorized Matter",
-  parameters: Schema.Struct({
-    matterId: Schema.String,
-    title: Schema.String,
-    description: Schema.optional(Schema.String),
-    assigneeIdOrHandle: Schema.optional(Schema.String),
-    dueAt: Schema.optional(Schema.String)
-  }),
+  parameters: AssignTaskInputSchema,
   success: Task,
   failure: Schema.String,
   failureMode: "return"
@@ -170,10 +154,7 @@ export const task_assign = Tool.make("task_assign", {
 
 export const task_update_status = Tool.make("task_update_status", {
   description: "Update a task status (open, in_progress, done, cancelled)",
-  parameters: Schema.Struct({
-    taskId: Schema.String,
-    status: TaskStatus
-  }),
+  parameters: TaskStatusInputSchema,
   success: Task,
   failure: Schema.String,
   failureMode: "return"
@@ -181,10 +162,7 @@ export const task_update_status = Tool.make("task_update_status", {
 
 export const task_reschedule = Tool.make("task_reschedule", {
   description: "Change a task due date (assignor or owner only)",
-  parameters: Schema.Struct({
-    taskId: Schema.String,
-    dueAt: Schema.NullOr(Schema.String)
-  }),
+  parameters: TaskRescheduleInputSchema,
   success: Task,
   failure: Schema.String,
   failureMode: "return"
@@ -192,25 +170,15 @@ export const task_reschedule = Tool.make("task_reschedule", {
 
 export const task_list = Tool.make("task_list", {
   description: "List tasks on an authorized Matter",
-  parameters: Schema.Struct({
-    matterId: Schema.String
-  }),
-  success: Schema.Array(Task),
+  parameters: MatterIdInputSchema,
+  success: TaskListOutputSchema,
   failure: Schema.String,
   failureMode: "return"
 })
 
 export const hearing_upsert = Tool.make("hearing_upsert", {
   description: "Schedule or update a court hearing on an authorized Matter",
-  parameters: Schema.Struct({
-    id: Schema.optional(Schema.String),
-    matterId: Schema.String,
-    forum: Schema.String,
-    caseNumber: Schema.optional(Schema.String),
-    scheduledAt: Schema.String,
-    purpose: Schema.String,
-    outcome: Schema.optional(Schema.String)
-  }),
+  parameters: UpsertHearingInputSchema,
   success: Hearing,
   failure: Schema.String,
   failureMode: "return"
@@ -218,67 +186,47 @@ export const hearing_upsert = Tool.make("hearing_upsert", {
 
 export const hearing_list = Tool.make("hearing_list", {
   description: "List hearings for an authorized Matter",
-  parameters: Schema.Struct({
-    matterId: Schema.String
-  }),
-  success: Schema.Array(Hearing),
+  parameters: MatterIdInputSchema,
+  success: HearingListOutputSchema,
   failure: Schema.String,
   failureMode: "return"
 })
 
 export const calendar_upcoming = Tool.make("calendar_upcoming", {
   description: "Get upcoming derived calendar entries (hearings and task due dates) visible to the actor",
-  parameters: Tool.EmptyParams,
-  success: Schema.Array(CalendarEntry),
+  parameters: EmptyInputSchema,
+  success: CalendarListOutputSchema,
   failure: Schema.String,
   failureMode: "return"
 })
 
 export const document_register = Tool.make("document_register", {
   description: "Register or create a local file inside an authorized Matter folder with SHA-256 versioning",
-  parameters: Schema.Struct({
-    matterId: Schema.String,
-    relativePath: Schema.String,
-    title: Schema.String,
-    docType: Schema.String,
-    content: Schema.optional(Schema.String)
-  }),
-  success: Schema.Struct({
-    document: Document,
-    versions: Schema.Array(DocumentVersion)
-  }),
+  parameters: RegisterDocumentInputSchema,
+  success: DocumentWithVersionsOutputSchema,
   failure: Schema.String,
   failureMode: "return"
 })
 
 export const document_list = Tool.make("document_list", {
   description: "List tracked documents on an authorized Matter",
-  parameters: Schema.Struct({
-    matterId: Schema.String
-  }),
-  success: Schema.Array(Document),
+  parameters: MatterIdInputSchema,
+  success: DocumentListOutputSchema,
   failure: Schema.String,
   failureMode: "return"
 })
 
 export const document_history = Tool.make("document_history", {
   description: "Inspect version history and SHA-256 hashes of a tracked document",
-  parameters: Schema.Struct({
-    documentId: Schema.String
-  }),
-  success: Schema.Struct({
-    document: Document,
-    versions: Schema.Array(DocumentVersion)
-  }),
+  parameters: DocumentIdInputSchema,
+  success: DocumentWithVersionsOutputSchema,
   failure: Schema.String,
   failureMode: "return"
 })
 
 export const document_sync = Tool.make("document_sync", {
   description: "Check disk SHA-256 and append a new DocumentVersion if edited externally",
-  parameters: Schema.Struct({
-    documentId: Schema.String
-  }),
+  parameters: DocumentIdInputSchema,
   success: DocumentVersion,
   failure: Schema.String,
   failureMode: "return"
@@ -340,6 +288,7 @@ export const makeMvryksMcpRegistrations = (actorHandle: string) => {
               ...(params.kind !== undefined ? { kind: params.kind } : {}),
               ...(params.email !== undefined ? { email: params.email } : {}),
               ...(params.phone !== undefined ? { phone: params.phone } : {}),
+              ...(params.notes !== undefined ? { notes: params.notes } : {}),
               ...(params.referenceCode !== undefined ? { referenceCode: params.referenceCode } : {})
             })
           ),
@@ -371,15 +320,16 @@ export const makeMvryksMcpRegistrations = (actorHandle: string) => {
         note_list: (params) =>
           withActor((actor) => notes.listNotes(actor, params.matterId)),
         task_assign: (params) =>
-          withActor((actor) =>
-            tasks.assignTask(actor, {
+          withActor((actor) => {
+            const assigneeIdOrHandle = params.assignee ?? params.assigneeIdOrHandle
+            return tasks.assignTask(actor, {
               matterId: params.matterId,
               title: params.title,
               ...(params.description !== undefined ? { description: params.description } : {}),
-              ...(params.assigneeIdOrHandle !== undefined ? { assigneeIdOrHandle: params.assigneeIdOrHandle } : {}),
+              ...(assigneeIdOrHandle !== undefined ? { assigneeIdOrHandle } : {}),
               ...(params.dueAt !== undefined ? { dueAt: params.dueAt } : {})
             })
-          ),
+          }),
         task_update_status: (params) =>
           withActor((actor) => tasks.updateTaskStatus(actor, params.taskId, params.status)),
         task_reschedule: (params) =>
@@ -409,7 +359,9 @@ export const makeMvryksMcpRegistrations = (actorHandle: string) => {
               relativePath: params.relativePath,
               title: params.title,
               docType: params.docType,
-              ...(params.content !== undefined ? { content: params.content } : {})
+              ...(params.sourcePath !== undefined ? { sourcePath: params.sourcePath } : {}),
+              ...(params.content !== undefined ? { content: params.content } : {}),
+              ...(params.template !== undefined ? { template: params.template } : {})
             })
           ),
         document_list: (params) =>

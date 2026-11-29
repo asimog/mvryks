@@ -1,0 +1,460 @@
+/**
+ * Embeds the Pi SDK (maverick 1.7.0) to create in-process Maverick sessions.
+ *
+ * Uses `AgentSessionRuntime`, `DefaultResourceLoader`, `SettingsManager`, and
+ * `SessionManager`, and binds `codemode`, `tool_search`, `mcp`, `mvryks-context`,
+ * and `mvryks-guard` without spawning a Pi CLI subprocess.
+ */
+
+import { existsSync } from "node:fs";
+import { homedir } from "node:os";
+import { join, resolve } from "node:path";
+
+import {
+  type AgentSession,
+  type AgentSessionEvent,
+  type AgentSessionEventListener,
+  type AgentSessionRuntime,
+  type CreateAgentSessionRuntimeFactory,
+  createAgentSessionFromServices,
+  createAgentSessionRuntime,
+  createAgentSessionServices,
+  createCodemodeExtension,
+  createMcpExtension,
+  createToolSearchExtension,
+  type ExtensionContext,
+  type ExtensionUIContext,
+  type InlineExtension,
+  type LoadedMcpConfig,
+  type McpExposure,
+  type McpServerConfig,
+  type RpcSessionState,
+  type SessionInfo,
+  SessionManager,
+  SettingsManager,
+  type Skill,
+  type ToolInfo,
+} from "maverick";
+
+import {
+  createMvryksContextExtension,
+  type MvryksContextProvider,
+} from "./extensions/mvryks-context.js";
+import { createMvryksGuardExtension } from "./extensions/mvryks-guard.js";
+import { resolveBundledSkillsDir, resolveMcpServerEntrypoint } from "./resources.js";
+
+export interface MaverickSessionHostOptions {
+  /** Human actor handle (e.g., "owner", "asha") */
+  actorHandle: string;
+  /** Actor role */
+  actorRole: "owner" | "staff";
+  /** Path to the mvryks SQLite database */
+  dbPath: string;
+  /** Matter folder or workspace root (CWD for resource discovery) */
+  workspaceCwd: string;
+  /** Active Matter ID, if any */
+  matterId?: string | undefined;
+  /**
+   * Agent config directory. Defaults to `~/.maverick/agent` or `MAVERICK_CODING_AGENT_DIR`.
+   * Never inside a Matter folder.
+   */
+  agentDir?: string | undefined;
+  /** Existing session ID or file path to resume */
+  sessionId?: string | undefined;
+  /** Disable on-disk extensions (keep inline factories) */
+  noExtensions?: boolean | undefined;
+  /** Use in-memory session (no JSONL persistence) */
+  noSession?: boolean | undefined;
+  /** MCP tool exposure mode */
+  mcpExposure?: McpExposure | undefined;
+  /** How long to wait for MCP servers with direct tools at startup (ms) */
+  mcpStartupWaitMs?: number | undefined;
+  /** Explicit override for the mvryks MCP server entrypoint path */
+  mcpServerEntrypoint?: string | undefined;
+}
+
+export interface MaverickSessionHost {
+  readonly runtime: AgentSessionRuntime;
+  readonly session: AgentSession;
+  readonly actorHandle: string;
+  readonly actorRole: "owner" | "staff";
+  readonly matterId: string | undefined;
+  readonly workspaceCwd: string;
+  readonly agentDir: string;
+  subscribe: (listener: AgentSessionEventListener) => () => void;
+  listSessions: () => Promise<SessionInfo[]>;
+  getSessionDetails: () => {
+    id: string;
+    file: string | undefined;
+    cwd: string;
+    messageCount: number;
+  };
+  getSessionState: () => RpcSessionState;
+  newSession: () => Promise<{ cancelled: boolean }>;
+  forkSession: (entryId?: string) => Promise<{
+    id: string;
+    file: string | undefined;
+    cwd: string;
+    cancelled: boolean;
+  }>;
+  dispose: () => Promise<void>;
+  getLoadedExtensionNames: () => string[];
+  getActiveToolNames: () => string[];
+  getRegisteredTools: () => ToolInfo[];
+  getContextFiles: () => Array<{ path: string; content: string }>;
+  getSkills: () => Skill[];
+}
+
+const createHeadlessUiContext = (): ExtensionUIContext => {
+  const noop = () => {};
+  return {
+    select: async () => undefined,
+    confirm: async () => false,
+    input: async () => undefined,
+    notify: noop,
+    onTerminalInput: () => noop,
+    setStatus: noop,
+    setWorkingMessage: noop,
+    setWorkingVisible: noop,
+    setWorkingIndicator: noop,
+    setHiddenThinkingLabel: noop,
+    setWidget: noop,
+    setFooter: noop,
+    setHeader: noop,
+    setTitle: noop,
+    custom: async () => undefined as never,
+    pasteToEditor: noop,
+    setEditorText: noop,
+    getEditorText: () => "",
+    editor: async () => undefined,
+    setEditorComponent: noop,
+    getEditorComponent: () => undefined,
+    addAutocompleteProvider: noop,
+    get theme(): ExtensionUIContext["theme"] {
+      return undefined as unknown as ExtensionUIContext["theme"];
+    },
+    getAllThemes: () => [],
+    getTheme: () => undefined,
+    setTheme: () => ({ success: false, error: "Headless Maverick runtime has no TUI" }),
+    getToolsExpanded: () => false,
+    setToolsExpanded: noop,
+  };
+};
+
+export function resolveDefaultAgentDir(): string {
+  if (process.env.MAVERICK_CODING_AGENT_DIR) {
+    return resolve(process.env.MAVERICK_CODING_AGENT_DIR);
+  }
+  return join(homedir(), ".maverick", "agent");
+}
+
+function buildMcpConfig(
+  mcpEntrypoint: string,
+  dbPath: string,
+  actorHandle: string,
+  exposure: McpExposure,
+): (ctx: ExtensionContext) => LoadedMcpConfig {
+  return () => ({
+    servers: [
+      {
+        name: "mvryks",
+        config: {
+          command: process.execPath,
+          args: [mcpEntrypoint],
+          env: {
+            MVRYKS_DB: dbPath,
+            MVRYKS_ACTOR: actorHandle,
+          },
+          exposure,
+        } as McpServerConfig,
+        source: "maverick-runtime",
+        scope: "extension" as const,
+      },
+    ],
+    autoEnableCodemode: exposure === "codemode",
+    errors: [],
+  });
+}
+
+async function resolveSessionManager(options: {
+  cwd: string;
+  agentDir: string;
+  sessionId?: string | undefined;
+  noSession?: boolean | undefined;
+}): Promise<SessionManager> {
+  if (options.noSession) {
+    return SessionManager.inMemory(options.cwd);
+  }
+
+  const sessionDir = join(options.agentDir, "sessions");
+  const sessionId = options.sessionId?.trim();
+  if (!sessionId) {
+    return SessionManager.create(options.cwd, sessionDir);
+  }
+
+  if (sessionId.endsWith(".jsonl") && existsSync(sessionId)) {
+    return SessionManager.open(sessionId, sessionDir, options.cwd);
+  }
+
+  const exactPath = SessionManager.findById(options.cwd, sessionId, sessionDir);
+  if (exactPath) {
+    return SessionManager.open(exactPath, sessionDir, options.cwd);
+  }
+
+  const all = await SessionManager.listAll(sessionDir);
+  const match =
+    all.find((item) => item.id === sessionId) ??
+    all.find((item) => item.id.startsWith(sessionId));
+  if (!match) {
+    throw new Error(`Session "${sessionId}" not found in ${sessionDir}`);
+  }
+  return SessionManager.open(match.path, sessionDir, options.cwd);
+}
+
+/**
+ * Creates an in-process Maverick session host backed by the Pi SDK.
+ *
+ * No Pi CLI child process is spawned. The session runs entirely in-process
+ * with `AgentSessionRuntime`, `DefaultResourceLoader`, `SessionManager`, and
+ * all five extensions (`codemode`, `tool_search`, `mcp`, `mvryks-context`,
+ * `mvryks-guard`).
+ */
+export async function createMaverickSessionHost(
+  options: MaverickSessionHostOptions,
+): Promise<MaverickSessionHost> {
+  const cwd = resolve(options.workspaceCwd);
+  const agentDir = options.agentDir
+    ? resolve(options.agentDir)
+    : resolveDefaultAgentDir();
+  const mcpEntrypoint = resolveMcpServerEntrypoint(options.mcpServerEntrypoint);
+  const mcpExposure = options.mcpExposure ?? "codemode";
+  const headlessUiContext = createHeadlessUiContext();
+
+  const contextProvider: MvryksContextProvider = {
+    actorHandle: options.actorHandle,
+    actorRole: options.actorRole,
+    matterId: options.matterId,
+  };
+
+  const extensionFactories: InlineExtension[] = [
+    { name: "codemode", factory: createCodemodeExtension() },
+    { name: "tool-search", factory: createToolSearchExtension() },
+    {
+      name: "mcp",
+      factory: createMcpExtension({
+        loadConfig: buildMcpConfig(
+          mcpEntrypoint,
+          options.dbPath,
+          options.actorHandle,
+          mcpExposure,
+        ),
+        startupWaitMs: options.mcpStartupWaitMs ?? 10_000,
+      }),
+    },
+    { name: "mvryks-context", factory: createMvryksContextExtension(() => contextProvider) },
+    { name: "mvryks-guard", factory: createMvryksGuardExtension() },
+  ];
+
+  const bundledSkillsDir = resolveBundledSkillsDir();
+  const initialSettingsManager = SettingsManager.create(cwd, agentDir);
+  const initialSessionManager = await resolveSessionManager({
+    cwd,
+    agentDir,
+    sessionId: options.sessionId,
+    noSession: options.noSession,
+  });
+
+  const listeners = new Set<AgentSessionEventListener>();
+  let currentUnsub: (() => void) | undefined;
+
+  const bindAndSubscribe = async (session: AgentSession): Promise<void> => {
+    currentUnsub?.();
+    currentUnsub = session.subscribe((event: AgentSessionEvent) => {
+      for (const listener of listeners) {
+        listener(event);
+      }
+    });
+    await session.bindExtensions({
+      uiContext: headlessUiContext,
+      onError: (error) => {
+        console.error("[maverick-runtime] extension error:", error);
+      },
+    });
+  };
+
+  const createRuntime: CreateAgentSessionRuntimeFactory = async ({
+    cwd: targetCwd,
+    agentDir: targetAgentDir,
+    sessionManager,
+    sessionStartEvent,
+  }) => {
+    const settingsManager =
+      targetCwd === cwd && targetAgentDir === agentDir
+        ? initialSettingsManager
+        : SettingsManager.create(targetCwd, targetAgentDir);
+    const services = await createAgentSessionServices({
+      cwd: targetCwd,
+      agentDir: targetAgentDir,
+      settingsManager,
+      resourceLoaderOptions: {
+        extensionFactories,
+        additionalSkillPaths: [bundledSkillsDir],
+        noExtensions: options.noExtensions ?? false,
+      },
+    });
+    const sessionResult = await createAgentSessionFromServices({
+      services,
+      sessionManager,
+      ...(sessionStartEvent !== undefined ? { sessionStartEvent } : {}),
+      noTools: "builtin",
+    });
+    return {
+      ...sessionResult,
+      services,
+      diagnostics: services.diagnostics,
+    };
+  };
+
+  const runtime = await createAgentSessionRuntime(createRuntime, {
+    cwd,
+    agentDir,
+    sessionManager: initialSessionManager,
+  });
+
+  runtime.setRebindSession(bindAndSubscribe);
+  await bindAndSubscribe(runtime.session);
+
+  const subscribe = (listener: AgentSessionEventListener): (() => void) => {
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  };
+
+  const listSessions = async (): Promise<SessionInfo[]> => {
+    const sessionDir = join(agentDir, "sessions");
+    return SessionManager.listAll(sessionDir);
+  };
+
+  const getSessionDetails = () => ({
+    id: runtime.session.sessionId,
+    file: runtime.session.sessionFile,
+    cwd: runtime.cwd,
+    messageCount: runtime.session.messages.length,
+  });
+
+  const getSessionState = (): RpcSessionState => ({
+    ...(runtime.session.model !== undefined ? { model: runtime.session.model } : {}),
+    thinkingLevel: runtime.session.thinkingLevel,
+    isStreaming: runtime.session.isStreaming,
+    isCompacting: runtime.session.isCompacting,
+    steeringMode: runtime.session.steeringMode,
+    followUpMode: runtime.session.followUpMode,
+    ...(runtime.session.sessionFile !== undefined ? { sessionFile: runtime.session.sessionFile } : {}),
+    sessionId: runtime.session.sessionId,
+    ...(runtime.session.sessionName !== undefined ? { sessionName: runtime.session.sessionName } : {}),
+    autoCompactionEnabled: runtime.session.autoCompactionEnabled,
+    messageCount: runtime.session.messages.length,
+    pendingMessageCount: runtime.session.pendingMessageCount,
+  });
+
+  const newSession = async (): Promise<{ cancelled: boolean }> => {
+    return runtime.newSession();
+  };
+
+  const forkSession = async (
+    entryId?: string,
+  ): Promise<{
+    id: string;
+    file: string | undefined;
+    cwd: string;
+    cancelled: boolean;
+  }> => {
+    if (entryId) {
+      const result = await runtime.fork(entryId);
+      return {
+        id: runtime.session.sessionId,
+        file: runtime.session.sessionFile,
+        cwd: runtime.cwd,
+        cancelled: result.cancelled,
+      };
+    }
+
+    const sessionFile = runtime.session.sessionFile;
+    if (sessionFile && existsSync(sessionFile)) {
+      const forked = SessionManager.forkFrom(
+        sessionFile,
+        runtime.cwd,
+        join(agentDir, "sessions"),
+      );
+      return {
+        id: forked.getSessionId(),
+        file: forked.getSessionFile(),
+        cwd: forked.getCwd(),
+        cancelled: false,
+      };
+    }
+
+    const forked = SessionManager.create(runtime.cwd, join(agentDir, "sessions"));
+    return {
+      id: forked.getSessionId(),
+      file: forked.getSessionFile(),
+      cwd: forked.getCwd(),
+      cancelled: false,
+    };
+  };
+
+  const dispose = async (): Promise<void> => {
+    currentUnsub?.();
+    currentUnsub = undefined;
+    listeners.clear();
+    await runtime.dispose();
+  };
+
+  const getLoadedExtensionNames = (): string[] => {
+    const result = runtime.services.resourceLoader.getExtensions();
+    return result.extensions.map((ext) => ext.path);
+  };
+
+  const getActiveToolNames = (): string[] => {
+    return runtime.session.getActiveToolNames();
+  };
+
+  const getRegisteredTools = (): ToolInfo[] => {
+    return runtime.session.getAllTools();
+  };
+
+  const getContextFiles = (): Array<{ path: string; content: string }> => {
+    return runtime.services.resourceLoader.getAgentsFiles().agentsFiles;
+  };
+
+  const getSkills = (): Skill[] => {
+    return runtime.services.resourceLoader.getSkills().skills;
+  };
+
+  return {
+    get runtime() {
+      return runtime;
+    },
+    get session() {
+      return runtime.session;
+    },
+    actorHandle: options.actorHandle,
+    actorRole: options.actorRole,
+    matterId: options.matterId,
+    workspaceCwd: cwd,
+    agentDir,
+    subscribe,
+    listSessions,
+    getSessionDetails,
+    getSessionState,
+    newSession,
+    forkSession,
+    dispose,
+    getLoadedExtensionNames,
+    getActiveToolNames,
+    getRegisteredTools,
+    getContextFiles,
+    getSkills,
+  };
+}

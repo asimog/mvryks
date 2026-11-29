@@ -3,22 +3,15 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Result from "effect/Result"
 import { Argument, Command, Flag } from "effect/cli"
-import { NotFound, ValidationFailed } from "../domain/errors.ts"
+import {
+  describeCapabilityEffect,
+  executeCapability as executeCanonicalCapability,
+  listCapabilities,
+  searchCapabilities
+} from "../capabilities/catalogue.ts"
+import { ValidationFailed } from "../domain/errors.ts"
 import { JobStatus, TaskStatus } from "../domain/models.ts"
-import { ActorService } from "../services/ActorService.ts"
-import { AuditService } from "../services/AuditService.ts"
-import { requireOwner } from "../services/Authorization.ts"
-import { ClientService } from "../services/ClientService.ts"
-import { DocumentService } from "../services/DocumentService.ts"
-import { HearingService } from "../services/HearingService.ts"
-import { JobService } from "../services/JobService.ts"
-import { MatterContextService } from "../services/MatterContextService.ts"
-import { MatterService } from "../services/MatterService.ts"
 import { MaverickSupervisor } from "../services/MaverickSupervisor.ts"
-import { NoteService } from "../services/NoteService.ts"
-import { TaskService } from "../services/TaskService.ts"
-import { WorkspaceService } from "../services/WorkspaceService.ts"
-import { CAPABILITY_REGISTRY } from "./capabilities.ts"
 import { emitErrorSync, emitSuccess, makeJsonSafePresenterLayer } from "./format.ts"
 import {
   allCliGlobalFlags,
@@ -30,8 +23,11 @@ import {
   pickFinite,
   pickString,
   readCliContext,
+  requestServiceJson,
   requireActorInput,
   requireString,
+  resolveCliActor,
+  resolveLiveService,
   runStandaloneApp,
   startServiceDaemonProcess,
   stopServiceDaemonProcess
@@ -56,7 +52,7 @@ const statusCmd = Command.make("status", {}, Effect.fn("cli.status")(function*()
     const wsRes = yield* Effect.result(
       runStandaloneApp(
         ctx.dbPath,
-        WorkspaceService.use((s) => s.getWorkspace)
+        executeCanonicalCapability("workspace.status", undefined, {})
       )
     )
     workspace = Result.isSuccess(wsRes) ? wsRes.success : null
@@ -85,11 +81,7 @@ const statusCmd = Command.make("status", {}, Effect.fn("cli.status")(function*()
 })).pipe(Command.withDescription("Show workspace, database, and service health status"))
 
 const todayCmd = Command.make("today", {}, Effect.fn("cli.today")(function*() {
-  yield* executeCapability({
-    capability: "today.queue",
-    requireActor: true,
-    local: (actor) => MatterContextService.use((s) => s.getTodayQueue(actor!))
-  })
+  yield* executeCapability({ capability: "today.queue" })
 })).pipe(Command.withDescription("Show combined upcoming calendar and open tasks queue"))
 
 // ---------------------------------------------------------------------------
@@ -154,29 +146,21 @@ const workspaceInit = Command.make(
     const ownerDisplayName = yield* requireString(opts.ownerName, ctx.inputData, "ownerDisplayName", "--owner-name")
     const ownerEmail = pickString(opts.ownerEmail, ctx.inputData, "ownerEmail")
 
-    const payload = {
-      firmName,
-      rootPath,
-      ownerHandle,
-      ownerDisplayName,
-      ...(ownerEmail !== undefined ? { ownerEmail } : {})
-    }
-
     yield* executeCapability({
       capability: "workspace.init",
-      requireActor: false,
-      payload,
-      local: () => WorkspaceService.use((s) => s.initWorkspace(payload))
+      payload: {
+        firmName,
+        rootPath,
+        ownerHandle,
+        ownerDisplayName,
+        ...(ownerEmail !== undefined ? { ownerEmail } : {})
+      }
     })
   })
 ).pipe(Command.withDescription("Initialize a new mvryks workspace and owner identity"))
 
 const workspaceStatus = Command.make("status", {}, Effect.fn("cli.workspace.status")(function*() {
-  yield* executeCapability({
-    capability: "workspace.status",
-    requireActor: false,
-    local: () => WorkspaceService.use((s) => s.getWorkspace)
-  })
+  yield* executeCapability({ capability: "workspace.status" })
 })).pipe(Command.withDescription("Show workspace metadata"))
 
 const workspaceCmd = Command.make("workspace").pipe(
@@ -200,23 +184,15 @@ const staffAdd = Command.make(
     const handle = yield* requireString(opts.handle, ctx.inputData, "handle", "--handle")
     const displayName = yield* requireString(opts.name, ctx.inputData, "displayName", "--name")
     const email = pickString(opts.email, ctx.inputData, "email")
-    const payload = { handle, displayName, ...(email !== undefined ? { email } : {}) }
-
     yield* executeCapability({
       capability: "actor.createStaff",
-      requireActor: true,
-      payload,
-      local: (actor) => ActorService.use((s) => s.createStaffUser(actor!, payload))
+      payload: { handle, displayName, ...(email !== undefined ? { email } : {}) }
     })
   })
 ).pipe(Command.withDescription("Add a staff user (owner only)"))
 
 const staffList = Command.make("list", {}, Effect.fn("cli.staff.list")(function*() {
-  yield* executeCapability({
-    capability: "actor.list",
-    requireActor: true,
-    local: (actor) => ActorService.use((s) => s.listUsers(actor!))
-  })
+  yield* executeCapability({ capability: "actor.list" })
 })).pipe(Command.withDescription("List workspace users"))
 
 const makeStaffActiveCmd = (active: boolean) =>
@@ -231,9 +207,7 @@ const makeStaffActiveCmd = (active: boolean) =>
       const userIdOrHandle = yield* requireString(opts.userId, ctx.inputData, "userId", "--user-id", opts.idArg)
       yield* executeCapability({
         capability: "actor.setUserActive",
-        requireActor: true,
-        payload: { userIdOrHandle, active },
-        local: (actor) => ActorService.use((s) => s.setUserActive(actor!, userIdOrHandle, active))
+        payload: { userIdOrHandle, active }
       })
     })
   ).pipe(Command.withDescription(active ? "Activate a staff user (owner only)" : "Deactivate a staff user (owner only)"))
@@ -271,19 +245,15 @@ const clientCreate = Command.make(
     const phone = pickString(opts.phone, ctx.inputData, "phone")
     const referenceCode = pickString(opts.ref, ctx.inputData, "referenceCode")
 
-    const payload = {
-      kind,
-      name,
-      ...(email !== undefined ? { email } : {}),
-      ...(phone !== undefined ? { phone } : {}),
-      ...(referenceCode !== undefined ? { referenceCode } : {})
-    }
-
     yield* executeCapability({
       capability: "client.create",
-      requireActor: true,
-      payload,
-      local: (actor) => ClientService.use((s) => s.createClient(actor!, payload))
+      payload: {
+        kind,
+        name,
+        ...(email !== undefined ? { email } : {}),
+        ...(phone !== undefined ? { phone } : {}),
+        ...(referenceCode !== undefined ? { referenceCode } : {})
+      }
     })
   })
 ).pipe(Command.withDescription("Create a contact and client record"))
@@ -299,19 +269,13 @@ const clientGet = Command.make(
     const clientId = yield* requireString(opts.clientId, ctx.inputData, "clientId", "--client-id", opts.idArg)
     yield* executeCapability({
       capability: "client.get",
-      requireActor: true,
-      payload: { clientId },
-      local: (actor) => ClientService.use((s) => s.getClient(actor!, clientId))
+      payload: { clientId }
     })
   })
 ).pipe(Command.withDescription("Get a client record by ID"))
 
 const clientList = Command.make("list", {}, Effect.fn("cli.client.list")(function*() {
-  yield* executeCapability({
-    capability: "client.list",
-    requireActor: true,
-    local: (actor) => ClientService.use((s) => s.listClients(actor!))
-  })
+  yield* executeCapability({ capability: "client.list" })
 })).pipe(Command.withDescription("List clients"))
 
 const clientCmd = Command.make("client").pipe(
@@ -335,16 +299,13 @@ const matterOpen = Command.make(
     const title = yield* requireString(opts.title, ctx.inputData, "title", "--title")
     const clientId = pickString(opts.clientId, ctx.inputData, "clientId")
     const summary = pickString(opts.summary, ctx.inputData, "summary")
-    const payload = {
-      title,
-      ...(clientId !== undefined ? { clientId } : {}),
-      ...(summary !== undefined ? { summary } : {})
-    }
     yield* executeCapability({
       capability: "matter.open",
-      requireActor: true,
-      payload,
-      local: (actor) => MatterService.use((s) => s.openMatter(actor!, payload))
+      payload: {
+        title,
+        ...(clientId !== undefined ? { clientId } : {}),
+        ...(summary !== undefined ? { summary } : {})
+      }
     })
   })
 ).pipe(Command.withDescription("Open a new Matter"))
@@ -360,19 +321,13 @@ const matterGet = Command.make(
     const matterId = yield* requireString(opts.matterId, ctx.inputData, "matterId", "--matter-id", opts.idArg)
     yield* executeCapability({
       capability: "matter.get",
-      requireActor: true,
-      payload: { matterId },
-      local: (actor) => MatterService.use((s) => s.getMatter(actor!, matterId))
+      payload: { matterId }
     })
   })
 ).pipe(Command.withDescription("Get an authorized Matter by ID or slug"))
 
 const matterList = Command.make("list", {}, Effect.fn("cli.matter.list")(function*() {
-  yield* executeCapability({
-    capability: "matter.list",
-    requireActor: true,
-    local: (actor) => MatterService.use((s) => s.listMatters(actor!))
-  })
+  yield* executeCapability({ capability: "matter.list" })
 })).pipe(Command.withDescription("List Matters visible to actor"))
 
 const matterContext = Command.make(
@@ -386,9 +341,7 @@ const matterContext = Command.make(
     const matterId = yield* requireString(opts.matterId, ctx.inputData, "matterId", "--matter-id", opts.idArg)
     yield* executeCapability({
       capability: "matter.context",
-      requireActor: true,
-      payload: { matterId },
-      local: (actor) => MatterContextService.use((s) => s.getMatterContext(actor!, matterId))
+      payload: { matterId }
     })
   })
 ).pipe(Command.withDescription("Get full structured context for a Matter"))
@@ -404,9 +357,7 @@ const matterSummarize = Command.make(
     const matterId = yield* requireString(opts.matterId, ctx.inputData, "matterId", "--matter-id", opts.idArg)
     yield* executeCapability({
       capability: "matter.summarize",
-      requireActor: true,
-      payload: { matterId },
-      local: (actor) => MatterContextService.use((s) => s.summarizeMatter(actor!, matterId))
+      payload: { matterId }
     })
   })
 ).pipe(Command.withDescription("Summarize an authorized Matter"))
@@ -423,9 +374,7 @@ const matterAssign = Command.make(
     const user = yield* requireString(opts.user, ctx.inputData, "user", "--user")
     yield* executeCapability({
       capability: "matter.assign",
-      requireActor: true,
-      payload: { matterId, user },
-      local: (actor) => MatterService.use((s) => s.assignStaff(actor!, matterId, user))
+      payload: { matterId, user }
     })
   })
 ).pipe(Command.withDescription("Assign staff to a Matter (owner only)"))
@@ -442,12 +391,7 @@ const matterUnassign = Command.make(
     const user = yield* requireString(opts.user, ctx.inputData, "user", "--user")
     yield* executeCapability({
       capability: "matter.unassign",
-      requireActor: true,
-      payload: { matterId, user },
-      local: (actor) =>
-        MatterService.use((s) => s.unassignStaff(actor!, matterId, user)).pipe(
-          Effect.as({ unassigned: true, matterId, user })
-        )
+      payload: { matterId, user }
     })
   })
 ).pipe(Command.withDescription("Unassign staff from a Matter (owner only)"))
@@ -463,9 +407,7 @@ const matterAssignments = Command.make(
     const matterId = yield* requireString(opts.matterId, ctx.inputData, "matterId", "--matter-id", opts.idArg)
     yield* executeCapability({
       capability: "matter.assignments",
-      requireActor: true,
-      payload: { matterId },
-      local: (actor) => MatterService.use((s) => s.listAssignments(actor!, matterId))
+      payload: { matterId }
     })
   })
 ).pipe(Command.withDescription("List staff assignments on a Matter"))
@@ -483,9 +425,7 @@ const matterClose = Command.make(
     const disposition = pickString(opts.disposition, ctx.inputData, "disposition")
     yield* executeCapability({
       capability: "matter.close",
-      requireActor: true,
-      payload: { matterId, ...(disposition !== undefined ? { disposition } : {}) },
-      local: (actor) => MatterService.use((s) => s.closeMatter(actor!, matterId, disposition))
+      payload: { matterId, ...(disposition !== undefined ? { disposition } : {}) }
     })
   })
 ).pipe(Command.withDescription("Close a Matter (owner only)"))
@@ -501,9 +441,7 @@ const matterArchive = Command.make(
     const matterId = yield* requireString(opts.matterId, ctx.inputData, "matterId", "--matter-id", opts.idArg)
     yield* executeCapability({
       capability: "matter.archive",
-      requireActor: true,
-      payload: { matterId },
-      local: (actor) => MatterService.use((s) => s.archiveMatter(actor!, matterId))
+      payload: { matterId }
     })
   })
 ).pipe(Command.withDescription("Archive a Matter (owner only)"))
@@ -519,9 +457,7 @@ const matterFolder = Command.make(
     const matterId = yield* requireString(opts.matterId, ctx.inputData, "matterId", "--matter-id", opts.idArg)
     yield* executeCapability({
       capability: "matter.folder",
-      requireActor: true,
-      payload: { matterId },
-      local: (actor) => MatterService.use((s) => s.resolveMatterFolder(actor!, matterId))
+      payload: { matterId }
     })
   })
 ).pipe(Command.withDescription("Resolve local folder path for a Matter"))
@@ -561,9 +497,7 @@ const noteAdd = Command.make(
     const body = pickString(opts.body, ctx.inputData, "body") ?? ""
     yield* executeCapability({
       capability: "note.add",
-      requireActor: true,
-      payload: { matterId, title, body },
-      local: (actor) => NoteService.use((s) => s.addNote(actor!, { matterId, title, body }))
+      payload: { matterId, title, body }
     })
   })
 ).pipe(Command.withDescription("Add a note to a Matter"))
@@ -579,9 +513,7 @@ const noteList = Command.make(
     const matterId = yield* requireString(opts.matterId, ctx.inputData, "matterId", "--matter-id", opts.idArg)
     yield* executeCapability({
       capability: "note.list",
-      requireActor: true,
-      payload: { matterId },
-      local: (actor) => NoteService.use((s) => s.listNotes(actor!, matterId))
+      payload: { matterId }
     })
   })
 ).pipe(Command.withDescription("List Matter notes"))
@@ -614,24 +546,13 @@ const taskAssign = Command.make(
 
     yield* executeCapability({
       capability: "task.assign",
-      requireActor: true,
       payload: {
         matterId,
         title,
         ...(description !== undefined ? { description } : {}),
         ...(assignee !== undefined ? { assignee } : {}),
         ...(dueAt !== undefined ? { dueAt } : {})
-      },
-      local: (actor) =>
-        TaskService.use((s) =>
-          s.assignTask(actor!, {
-            matterId,
-            title,
-            ...(description !== undefined ? { description } : {}),
-            ...(assignee !== undefined ? { assigneeIdOrHandle: assignee } : {}),
-            ...(dueAt !== undefined ? { dueAt } : {})
-          })
-        )
+      }
     })
   })
 ).pipe(Command.withDescription("Assign a Matter task"))
@@ -647,9 +568,7 @@ const taskList = Command.make(
     const matterId = yield* requireString(opts.matterId, ctx.inputData, "matterId", "--matter-id", opts.idArg)
     yield* executeCapability({
       capability: "task.list",
-      requireActor: true,
-      payload: { matterId },
-      local: (actor) => TaskService.use((s) => s.listTasks(actor!, matterId))
+      payload: { matterId }
     })
   })
 ).pipe(Command.withDescription("List tasks on a Matter"))
@@ -674,9 +593,7 @@ const taskStatus = Command.make(
     const status: TaskStatus = statusRaw
     yield* executeCapability({
       capability: "task.status",
-      requireActor: true,
-      payload: { taskId, status },
-      local: (actor) => TaskService.use((s) => s.updateTaskStatus(actor!, taskId, status))
+      payload: { taskId, status }
     })
   })
 ).pipe(Command.withDescription("Update task status"))
@@ -701,19 +618,13 @@ const taskReschedule = Command.make(
     }
     yield* executeCapability({
       capability: "task.reschedule",
-      requireActor: true,
-      payload: { taskId, dueAt },
-      local: (actor) => TaskService.use((s) => s.rescheduleTask(actor!, taskId, dueAt))
+      payload: { taskId, dueAt }
     })
   })
 ).pipe(Command.withDescription("Reschedule or clear a task due date"))
 
 const taskToday = Command.make("today", {}, Effect.fn("cli.task.today")(function*() {
-  yield* executeCapability({
-    capability: "task.today",
-    requireActor: true,
-    local: (actor) => TaskService.use((s) => s.getTodayQueue(actor!))
-  })
+  yield* executeCapability({ capability: "task.today" })
 })).pipe(Command.withDescription("List open and in-progress tasks visible to actor"))
 
 const taskCmd = Command.make("task").pipe(
@@ -744,19 +655,16 @@ const hearingAdd = Command.make(
     const caseNumber = pickString(opts.caseNumber, ctx.inputData, "caseNumber")
     const outcome = pickString(opts.outcome, ctx.inputData, "outcome")
 
-    const payload = {
-      matterId,
-      forum,
-      scheduledAt,
-      purpose,
-      ...(caseNumber !== undefined ? { caseNumber } : {}),
-      ...(outcome !== undefined ? { outcome } : {})
-    }
     yield* executeCapability({
       capability: "hearing.upsert",
-      requireActor: true,
-      payload,
-      local: (actor) => HearingService.use((s) => s.upsertHearing(actor!, payload))
+      payload: {
+        matterId,
+        forum,
+        scheduledAt,
+        purpose,
+        ...(caseNumber !== undefined ? { caseNumber } : {}),
+        ...(outcome !== undefined ? { outcome } : {})
+      }
     })
   })
 ).pipe(Command.withDescription("Schedule a Matter hearing"))
@@ -787,20 +695,17 @@ const hearingUpdate = Command.make(
     const caseNumber = pickString(opts.caseNumber, ctx.inputData, "caseNumber")
     const outcome = pickString(opts.outcome, ctx.inputData, "outcome")
 
-    const payload = {
-      id,
-      matterId,
-      forum,
-      scheduledAt,
-      purpose,
-      ...(caseNumber !== undefined ? { caseNumber } : {}),
-      ...(outcome !== undefined ? { outcome } : {})
-    }
     yield* executeCapability({
       capability: "hearing.upsert",
-      requireActor: true,
-      payload,
-      local: (actor) => HearingService.use((s) => s.upsertHearing(actor!, payload))
+      payload: {
+        id,
+        matterId,
+        forum,
+        scheduledAt,
+        purpose,
+        ...(caseNumber !== undefined ? { caseNumber } : {}),
+        ...(outcome !== undefined ? { outcome } : {})
+      }
     })
   })
 ).pipe(Command.withDescription("Update an existing Matter hearing"))
@@ -816,9 +721,7 @@ const hearingList = Command.make(
     const matterId = yield* requireString(opts.matterId, ctx.inputData, "matterId", "--matter-id", opts.idArg)
     yield* executeCapability({
       capability: "hearing.list",
-      requireActor: true,
-      payload: { matterId },
-      local: (actor) => HearingService.use((s) => s.listHearings(actor!, matterId))
+      payload: { matterId }
     })
   })
 ).pipe(Command.withDescription("List Matter hearings"))
@@ -836,9 +739,7 @@ const hearingOutcome = Command.make(
     const outcome = yield* requireString(opts.outcome, ctx.inputData, "outcome", "--outcome")
     yield* executeCapability({
       capability: "hearing.recordOutcome",
-      requireActor: true,
-      payload: { hearingId, outcome },
-      local: (actor) => HearingService.use((s) => s.recordOutcome(actor!, hearingId, outcome))
+      payload: { hearingId, outcome }
     })
   })
 ).pipe(Command.withDescription("Record outcome of a hearing"))
@@ -849,11 +750,7 @@ const hearingCmd = Command.make("hearing").pipe(
 )
 
 const calendarUpcoming = Command.make("upcoming", {}, Effect.fn("cli.calendar.upcoming")(function*() {
-  yield* executeCapability({
-    capability: "calendar.upcoming",
-    requireActor: true,
-    local: (actor) => HearingService.use((s) => s.getUpcomingCalendar(actor!))
-  })
+  yield* executeCapability({ capability: "calendar.upcoming" })
 })).pipe(Command.withDescription("Show upcoming hearings and task due dates"))
 
 const calendarCmd = Command.make("calendar").pipe(
@@ -896,20 +793,17 @@ const documentRegister = Command.make(
       template = templateRaw
     }
 
-    const payload = {
-      matterId,
-      relativePath,
-      title,
-      docType,
-      ...(sourcePath !== undefined ? { sourcePath } : {}),
-      ...(content !== undefined ? { content } : {}),
-      ...(template !== undefined ? { template } : {})
-    }
     yield* executeCapability({
       capability: "document.register",
-      requireActor: true,
-      payload,
-      local: (actor) => DocumentService.use((s) => s.registerDocument(actor!, payload))
+      payload: {
+        matterId,
+        relativePath,
+        title,
+        docType,
+        ...(sourcePath !== undefined ? { sourcePath } : {}),
+        ...(content !== undefined ? { content } : {}),
+        ...(template !== undefined ? { template } : {})
+      }
     })
   })
 ).pipe(Command.withDescription("Register, import, or create a document into a Matter"))
@@ -925,9 +819,7 @@ const documentList = Command.make(
     const matterId = yield* requireString(opts.matterId, ctx.inputData, "matterId", "--matter-id", opts.idArg)
     yield* executeCapability({
       capability: "document.list",
-      requireActor: true,
-      payload: { matterId },
-      local: (actor) => DocumentService.use((s) => s.listDocuments(actor!, matterId))
+      payload: { matterId }
     })
   })
 ).pipe(Command.withDescription("List tracked documents on a Matter"))
@@ -943,9 +835,7 @@ const documentHistory = Command.make(
     const documentId = yield* requireString(opts.documentId, ctx.inputData, "documentId", "--document-id", opts.idArg)
     yield* executeCapability({
       capability: "document.history",
-      requireActor: true,
-      payload: { documentId },
-      local: (actor) => DocumentService.use((s) => s.getDocumentHistory(actor!, documentId))
+      payload: { documentId }
     })
   })
 ).pipe(Command.withDescription("Show version history of a document"))
@@ -961,9 +851,7 @@ const documentSync = Command.make(
     const documentId = yield* requireString(opts.documentId, ctx.inputData, "documentId", "--document-id", opts.idArg)
     yield* executeCapability({
       capability: "document.sync",
-      requireActor: true,
-      payload: { documentId },
-      local: (actor) => DocumentService.use((s) => s.syncDocumentFromDisk(actor!, documentId))
+      payload: { documentId }
     })
   })
 ).pipe(Command.withDescription("Sync document SHA-256 from disk"))
@@ -979,9 +867,7 @@ const documentPath = Command.make(
     const documentId = yield* requireString(opts.documentId, ctx.inputData, "documentId", "--document-id", opts.idArg)
     yield* executeCapability({
       capability: "document.resolvePath",
-      requireActor: true,
-      payload: { documentId },
-      local: (actor) => DocumentService.use((s) => s.resolveDocumentAbsolutePath(actor!, documentId))
+      payload: { documentId }
     })
   })
 ).pipe(Command.withDescription("Resolve absolute file path for a document"))
@@ -1001,29 +887,23 @@ const documentExportPdf = Command.make(
     const isAsync = pickBoolean(opts.async, ctx.inputData, "async", false)
 
     if (isAsync) {
-      const jobInput = {
-        kind: "document.exportPdf" as const,
-        documentId,
-        ...(targetRelativePath !== undefined ? { targetRelativePath } : {})
-      }
       yield* executeCapability({
         capability: "jobs.submit",
-        requireActor: true,
-        payload: jobInput,
-        local: (actor) => JobService.use((s) => s.submit(actor!, jobInput))
+        payload: {
+          kind: "document.exportPdf",
+          documentId,
+          ...(targetRelativePath !== undefined ? { targetRelativePath } : {})
+        }
       })
       return
     }
 
-    const payload = {
-      documentId,
-      ...(targetRelativePath !== undefined ? { targetRelativePath } : {})
-    }
     yield* executeCapability({
       capability: "document.exportPdf",
-      requireActor: true,
-      payload,
-      local: (actor) => DocumentService.use((s) => s.exportDocumentPdf(actor!, payload))
+      payload: {
+        documentId,
+        ...(targetRelativePath !== undefined ? { targetRelativePath } : {})
+      }
     })
   })
 ).pipe(Command.withDescription("Export a tracked document to PDF"))
@@ -1047,14 +927,7 @@ const auditList = Command.make(
     const limit = pickFinite(opts.limit, ctx.inputData, "limit")
     yield* executeCapability({
       capability: "audit.listRecent",
-      requireActor: true,
-      payload: limit !== undefined ? { limit } : {},
-      local: (actor) =>
-        Effect.gen(function*() {
-          yield* requireOwner(actor!, "audit.listRecent")
-          const audit = yield* AuditService
-          return yield* audit.listRecent(limit)
-        })
+      payload: limit !== undefined ? { limit } : {}
     })
   })
 ).pipe(Command.withDescription("List recent global audit events (owner only)"))
@@ -1096,16 +969,13 @@ const jobsList = Command.make(
       status = statusRaw
     }
     const limit = pickFinite(opts.limit, ctx.inputData, "limit")
-    const filter = {
-      ...(matterId !== undefined ? { matterId } : {}),
-      ...(status !== undefined ? { status } : {}),
-      ...(limit !== undefined ? { limit } : {})
-    }
     yield* executeCapability({
       capability: "jobs.list",
-      requireActor: true,
-      payload: filter,
-      local: (actor) => JobService.use((s) => s.listJobs(actor!, filter))
+      payload: {
+        ...(matterId !== undefined ? { matterId } : {}),
+        ...(status !== undefined ? { status } : {}),
+        ...(limit !== undefined ? { limit } : {})
+      }
     })
   })
 ).pipe(Command.withDescription("List background jobs"))
@@ -1121,9 +991,7 @@ const jobsGet = Command.make(
     const jobId = yield* requireString(opts.jobId, ctx.inputData, "jobId", "--job-id", opts.idArg)
     yield* executeCapability({
       capability: "jobs.get",
-      requireActor: true,
-      payload: { jobId },
-      local: (actor) => JobService.use((s) => s.getJob(actor!, jobId))
+      payload: { jobId }
     })
   })
 ).pipe(Command.withDescription("Inspect a background job"))
@@ -1139,9 +1007,7 @@ const jobsCancel = Command.make(
     const jobId = yield* requireString(opts.jobId, ctx.inputData, "jobId", "--job-id", opts.idArg)
     yield* executeCapability({
       capability: "jobs.cancel",
-      requireActor: true,
-      payload: { jobId },
-      local: (actor) => JobService.use((s) => s.cancelJob(actor!, jobId))
+      payload: { jobId }
     })
   })
 ).pipe(Command.withDescription("Cancel a background job"))
@@ -1157,9 +1023,7 @@ const jobsResult = Command.make(
     const jobId = yield* requireString(opts.jobId, ctx.inputData, "jobId", "--job-id", opts.idArg)
     yield* executeCapability({
       capability: "jobs.result",
-      requireActor: true,
-      payload: { jobId },
-      local: (actor) => JobService.use((s) => s.getJobResult(actor!, jobId))
+      payload: { jobId }
     })
   })
 ).pipe(Command.withDescription("Get the result of a succeeded background job"))
@@ -1180,10 +1044,22 @@ const capabilitiesList = Command.make(
   },
   Effect.fn("cli.capabilities.list")(function*(opts) {
     const ctx = yield* readCliContext
-    const category = pickString(opts.category, ctx.inputData, "category")?.trim().toLowerCase()
-    const items = category
-      ? CAPABILITY_REGISTRY.filter((c) => c.category.toLowerCase() === category)
-      : CAPABILITY_REGISTRY
+    const category = pickString(opts.category, ctx.inputData, "category")?.trim()
+    const live = yield* resolveLiveService(ctx)
+    if (live) {
+      const sp = new URLSearchParams()
+      if (category) sp.set("category", category)
+      if (ctx.actorInput) sp.set("actor", ctx.actorInput)
+      const qs = sp.toString()
+      const items = yield* requestServiceJson(live, "GET", `/capabilities${qs ? `?${qs}` : ""}`)
+      yield* emitSuccess(items, ctx.json)
+      return
+    }
+    const actor = yield* resolveCliActor(ctx)
+    const items = listCapabilities({
+      ...(category !== undefined ? { category } : {}),
+      ...(actor ? { actorRole: actor.role } : {})
+    })
     yield* emitSuccess(items, ctx.json)
   })
 ).pipe(Command.withDescription("List available mvryks capabilities"))
@@ -1196,16 +1072,17 @@ const capabilitiesSearch = Command.make(
   },
   Effect.fn("cli.capabilities.search")(function*(opts) {
     const ctx = yield* readCliContext
-    const query = (yield* requireString(opts.queryFlag, ctx.inputData, "query", "<query>", opts.queryArg))
-      .trim()
-      .toLowerCase()
-    const matches = CAPABILITY_REGISTRY.filter(
-      (c) =>
-        c.name.toLowerCase().includes(query) ||
-        c.cliCommand.toLowerCase().includes(query) ||
-        c.description.toLowerCase().includes(query) ||
-        c.category.toLowerCase().includes(query)
-    )
+    const query = (yield* requireString(opts.queryFlag, ctx.inputData, "query", "<query>", opts.queryArg)).trim()
+    const live = yield* resolveLiveService(ctx)
+    if (live) {
+      const sp = new URLSearchParams({ query })
+      if (ctx.actorInput) sp.set("actor", ctx.actorInput)
+      const matches = yield* requestServiceJson(live, "GET", `/capabilities?${sp.toString()}`)
+      yield* emitSuccess(matches, ctx.json)
+      return
+    }
+    const actor = yield* resolveCliActor(ctx)
+    const matches = searchCapabilities(query, actor ? { actorRole: actor.role } : undefined)
     yield* emitSuccess(matches, ctx.json)
   })
 ).pipe(Command.withDescription("Search capabilities by keyword"))
@@ -1218,18 +1095,25 @@ const capabilitiesDescribe = Command.make(
   },
   Effect.fn("cli.capabilities.describe")(function*(opts) {
     const ctx = yield* readCliContext
-    const key = (yield* requireString(opts.nameFlag, ctx.inputData, "name", "<name>", opts.nameArg))
-      .trim()
-      .toLowerCase()
-    const found = CAPABILITY_REGISTRY.find(
-      (c) => c.name.toLowerCase() === key || c.cliCommand.toLowerCase() === key
-    )
-    if (!found) {
-      return yield* new NotFound({ entity: "Capability", id: key })
+    const key = (yield* requireString(opts.nameFlag, ctx.inputData, "name", "<name>", opts.nameArg)).trim()
+    const live = yield* resolveLiveService(ctx)
+    if (live) {
+      const sp = new URLSearchParams()
+      if (ctx.actorInput) sp.set("actor", ctx.actorInput)
+      const qs = sp.toString()
+      const desc = yield* requestServiceJson(
+        live,
+        "GET",
+        `/capabilities/${encodeURIComponent(key)}${qs ? `?${qs}` : ""}`
+      )
+      yield* emitSuccess(desc, ctx.json)
+      return
     }
-    yield* emitSuccess(found, ctx.json)
+    const actor = yield* resolveCliActor(ctx)
+    const desc = yield* describeCapabilityEffect(key, actor)
+    yield* emitSuccess(desc, ctx.json)
   })
-).pipe(Command.withDescription("Describe a specific capability"))
+).pipe(Command.withDescription("Describe a specific capability and export JSON Schemas"))
 
 const capabilitiesCmd = Command.make("capabilities").pipe(
   Command.withDescription("Discover mvryks capabilities and CLI commands"),
@@ -1301,17 +1185,55 @@ const agentNewSession = Command.make("new-session", {}, Effect.fn("cli.agent.new
   yield* emitSuccess(data, ctx.json)
 })).pipe(Command.withDescription("Start a new session inside active Maverick runtime"))
 
+const agentRunStatus = Command.make(
+  "status",
+  {
+    runIdArg: optStringArg("run-id", "Run ID"),
+    runId: optStringFlag("run-id", "Run ID")
+  },
+  Effect.fn("cli.agent.run.status")(function*(opts) {
+    const ctx = yield* readCliContext
+    const runId = yield* requireString(opts.runId, ctx.inputData, "runId", "<runId>", opts.runIdArg)
+    const data = yield* callLiveAgentEndpoint({
+      method: "GET",
+      endpoint: `/agent/runs/${encodeURIComponent(runId)}`
+    })
+    yield* emitSuccess(data, ctx.json)
+  })
+).pipe(Command.withDescription("Check status of a Maverick agent run"))
+
+const agentRunAbort = Command.make(
+  "abort",
+  {
+    runIdArg: optStringArg("run-id", "Run ID"),
+    runId: optStringFlag("run-id", "Run ID")
+  },
+  Effect.fn("cli.agent.run.abort")(function*(opts) {
+    const ctx = yield* readCliContext
+    const runId = yield* requireString(opts.runId, ctx.inputData, "runId", "<runId>", opts.runIdArg)
+    const data = yield* callLiveAgentEndpoint({
+      method: "POST",
+      endpoint: `/agent/runs/${encodeURIComponent(runId)}/abort`
+    })
+    yield* emitSuccess(data, ctx.json)
+  })
+).pipe(Command.withDescription("Abort a specific Maverick agent run"))
+
 const agentRun = Command.make(
   "run",
   {
     prompt: optStringFlag("prompt", "Prompt text to send to Maverick"),
     matter: optStringFlag("matter", "Optional Matter ID if starting session on demand"),
     cwd: optStringFlag("cwd", "Optional workspace working directory"),
-    agentDir: optStringFlag("agent-dir", "Optional Maverick agent directory")
+    agentDir: optStringFlag("agent-dir", "Optional Maverick agent directory"),
+    sessionId: optStringFlag("session-id", "Optional session ID"),
+    wait: Flag.Boolean("wait").pipe(Flag.withDescription("Wait for run completion"), Flag.optional)
   },
   Effect.fn("cli.agent.run")(function*(opts) {
     const ctx = yield* readCliContext
     const message = yield* requireString(opts.prompt, ctx.inputData, "prompt", "--prompt")
+    const sessionId = pickString(opts.sessionId, ctx.inputData, "sessionId")
+    const wait = pickBoolean(opts.wait, ctx.inputData, "wait", true)
     const current = (yield* callLiveAgentEndpoint({ method: "GET", endpoint: "/agent/status" })) as {
       readonly status?: string
     }
@@ -1336,12 +1258,57 @@ const agentRun = Command.make(
 
     const data = yield* callLiveAgentEndpoint({
       method: "POST",
-      endpoint: "/agent/prompt",
-      body: { message }
+      endpoint: "/agent/runs",
+      body: {
+        prompt: message,
+        wait,
+        ...(sessionId !== undefined ? { sessionId } : {})
+      }
     })
     yield* emitSuccess(data, ctx.json)
   })
-).pipe(Command.withDescription("Send a prompt to the supervised Maverick runtime"))
+).pipe(
+  Command.withDescription("Submit or inspect Maverick agent runs"),
+  Command.withSubcommands([agentRunStatus, agentRunAbort])
+)
+
+const agentSteer = Command.make(
+  "steer",
+  {
+    message: optStringFlag("message", "Steering message"),
+    sessionId: optStringFlag("session-id", "Optional session ID")
+  },
+  Effect.fn("cli.agent.steer")(function*(opts) {
+    const ctx = yield* readCliContext
+    const message = yield* requireString(opts.message, ctx.inputData, "message", "--message")
+    const sessionId = pickString(opts.sessionId, ctx.inputData, "sessionId")
+    const data = yield* callLiveAgentEndpoint({
+      method: "POST",
+      endpoint: "/agent/steer",
+      body: { message, ...(sessionId !== undefined ? { sessionId } : {}) }
+    })
+    yield* emitSuccess(data, ctx.json)
+  })
+).pipe(Command.withDescription("Send a steering message into an active Maverick session"))
+
+const agentFollowUp = Command.make(
+  "follow-up",
+  {
+    message: optStringFlag("message", "Follow-up message"),
+    sessionId: optStringFlag("session-id", "Optional session ID")
+  },
+  Effect.fn("cli.agent.followUp")(function*(opts) {
+    const ctx = yield* readCliContext
+    const message = yield* requireString(opts.message, ctx.inputData, "message", "--message")
+    const sessionId = pickString(opts.sessionId, ctx.inputData, "sessionId")
+    const data = yield* callLiveAgentEndpoint({
+      method: "POST",
+      endpoint: "/agent/follow-up",
+      body: { message, ...(sessionId !== undefined ? { sessionId } : {}) }
+    })
+    yield* emitSuccess(data, ctx.json)
+  })
+).pipe(Command.withDescription("Queue a follow-up message in an active Maverick session"))
 
 const agentAbort = Command.make("abort", {}, Effect.fn("cli.agent.abort")(function*() {
   const ctx = yield* readCliContext
@@ -1442,9 +1409,26 @@ const agentSessionFork = Command.make(
   })
 ).pipe(Command.withDescription("Fork a Maverick session into a new session file"))
 
+const agentSessionDispose = Command.make(
+  "dispose",
+  {
+    idArg: optStringArg("session-id", "Active session ID"),
+    sessionId: optStringFlag("session-id", "Active session ID")
+  },
+  Effect.fn("cli.agent.session.dispose")(function*(opts) {
+    const ctx = yield* readCliContext
+    const sessionId = yield* requireString(opts.sessionId, ctx.inputData, "sessionId", "<id>", opts.idArg)
+    const data = yield* callLiveAgentEndpoint({
+      method: "DELETE",
+      endpoint: `/agent/sessions/${encodeURIComponent(sessionId)}`
+    })
+    yield* emitSuccess(data, ctx.json)
+  })
+).pipe(Command.withDescription("Dispose an active Maverick session"))
+
 const agentSessionCmd = Command.make("session").pipe(
-  Command.withDescription("Inspect and fork Maverick sessions"),
-  Command.withSubcommands([agentSessionList, agentSessionShow, agentSessionFork])
+  Command.withDescription("Inspect, fork, and dispose Maverick sessions"),
+  Command.withSubcommands([agentSessionList, agentSessionShow, agentSessionFork, agentSessionDispose])
 )
 
 const agentCmd = Command.make("agent").pipe(
@@ -1455,6 +1439,8 @@ const agentCmd = Command.make("agent").pipe(
     agentStop,
     agentNewSession,
     agentRun,
+    agentSteer,
+    agentFollowUp,
     agentAbort,
     agentSessionCmd
   ])

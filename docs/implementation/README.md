@@ -25,7 +25,8 @@ Vertical-slice build order for `mvryks`. Architectural boundaries, domain entiti
 
 - [Maverick Mega Prompt](maverick-mega-prompt.md) — Target architecture and 15-stage specification.
 - [Phase 0 Audit](phase-0-audit.md) — Stage 0 codebase, Pi SDK, Effect 4.1.7, MCP, AG-UI/CopilotKit, and boundary audit.
-- [Stage 1 & 2 Plan](stage-1-and-2-plan.md) — Detailed slice-by-slice implementation plan for Stage 1 (`mvryks` application owner) and Stage 2 (one public `mvryks` CLI).
+- [Stage 1 & 2 Plan](stage-1-and-2-plan.md) — **Done** (`58cfe5f`): `mvryks` application owner, `JobService`, headless daemon, and single public `mvryks` CLI.
+- [Stage 3 to 6 Plan](stage-3-to-6-plan.md) — Detailed slice plan for Stage 3 (capability catalogue), Stage 4 (typed HTTP transport & Electron decoupling), Stage 5 (Pi SDK Maverick runtime), and Stage 6 (runtime control contract).
 
 ## Phase 2 — Euro-Office, LAN/SMB, Approvals & External Retrieval (Paused after Slice 7)
 

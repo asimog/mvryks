@@ -9,7 +9,8 @@
     "mvryks/no-repos-import": "error",
     "mvryks/no-throw-in-services": "error",
     "mvryks/thin-adapters-only": "error",
-    "mvryks/no-direct-agent-in-cli": "error"
+    "mvryks/no-direct-agent-in-cli": "error",
+    "mvryks/no-backend-in-desktop": "error"
   },
   "ignorePatterns": ["repos/**", "packages/maverick/**", "apps/desktop/dist-*/**", "node_modules/**", "dist/**", "out/**"]
 }

@@ -174,5 +174,48 @@ export default {
         }
       },
     },
+
+    "no-backend-in-desktop": {
+      meta: {
+        type: "problem",
+        docs: {
+          description: "Forbid apps/desktop/** from importing backend DB, AppLayer, or application service implementations",
+        },
+        schema: [],
+      },
+      create(context) {
+        const filename = normalizePath(context.filename)
+        if (!isUnder(filename, "apps/desktop")) return {}
+        const forbiddenFragments = [
+          "src/services/AppLayer",
+          "src/db/",
+          "src/db",
+          "src/services/MaverickSupervisor",
+          "src/services/ConverterService",
+          "src/services/DocumentService",
+          "src/services/EditorSessionService",
+          "src/services/ActorService",
+          "src/services/JobService",
+          "src/desktop/bridge",
+          "src/capabilities/catalogue",
+          "src/service/Server",
+        ]
+        return {
+          ImportDeclaration(node) {
+            const source = getImportSource(node).replaceAll("\\", "/")
+            if (!source) return
+            const matched = forbiddenFragments.find((fragment) =>
+              fragment.endsWith("/") ? source.includes(fragment) : source.includes(fragment)
+            )
+            if (matched) {
+              context.report({
+                node,
+                message: `Desktop code must not import backend module "${source}" (${matched}). Communicate over src/transport/Client.ts instead.`,
+              })
+            }
+          },
+        }
+      },
+    },
   },
 }

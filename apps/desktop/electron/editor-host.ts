@@ -2,16 +2,9 @@ import { protocol, net } from "electron"
 import { appendFile, mkdir, stat } from "node:fs/promises"
 import * as path from "node:path"
 import { pathToFileURL } from "node:url"
-import * as Effect from "effect/Effect"
-import type * as ManagedRuntime from "effect/ManagedRuntime"
-import type { DomainError } from "../../../src/domain/errors.ts"
 import type { Document, DocumentVersion } from "../../../src/domain/models.ts"
-import { ActorService } from "../../../src/services/ActorService.ts"
-import type { AppServices } from "../../../src/services/AppLayer.ts"
-import { ConverterService, type FontListInfo, normaliseFontPath } from "../../../src/services/ConverterService.ts"
-import { EditorSessionService } from "../../../src/services/EditorSessionService.ts"
 import { type EditorDocKind, euroOfficePaths } from "../../../src/services/EuroOfficePlatform.ts"
-import type { MaverickSupervisor } from "../../../src/services/MaverickSupervisor.ts"
+import type { MvryksTransportClient } from "../../../src/transport/Client.ts"
 
 export const EO_SCHEME = "mvryks-eo"
 export const EO_ORIGIN = `${EO_SCHEME}://app`
@@ -49,6 +42,17 @@ export interface EditorHostOptions {
   readonly logFile: string
 }
 
+interface FontCache {
+  readonly allFontsJsContent: string
+  readonly files: ReadonlySet<string>
+}
+
+const normaliseFontPath = (p: string, platform: string = process.platform): string => {
+  let s = p.replace(/\\/g, "/").replace(/^\/\?\//, "")
+  if (platform === "win32") s = s.toLowerCase()
+  return s
+}
+
 const within = (root: string, target: string): boolean => {
   const rel = path.relative(root, target)
   return rel !== "" && !rel.startsWith("..") && !path.isAbsolute(rel)
@@ -64,28 +68,28 @@ const isFile = async (p: string): Promise<boolean> => {
 
 const notFound = (): Response => new Response("not found", { status: 404 })
 
-export type EditorRuntime = ManagedRuntime.ManagedRuntime<AppServices | MaverickSupervisor, any>
-
 export class EditorHost {
   private readonly paths: ReturnType<typeof euroOfficePaths>
   private readonly options: EditorHostOptions
-  private fontListPromise: Promise<FontListInfo> | null = null
+  private fontListPromise: Promise<FontCache> | null = null
 
   constructor(options: EditorHostOptions) {
     this.options = options
     this.paths = euroOfficePaths(options.eoRoot)
   }
 
-  register(runtime: EditorRuntime): void {
-    protocol.handle(EO_SCHEME, (request) => this.handle(request, runtime))
+  register(client: MvryksTransportClient): void {
+    protocol.handle(EO_SCHEME, (request) => this.handle(request, client))
   }
 
-  private getFontList(runtime: EditorRuntime): Promise<FontListInfo> {
+  private getFontList(client: MvryksTransportClient): Promise<FontCache> {
     if (!this.fontListPromise) {
-      this.fontListPromise = runtime
-        .runPromise(
-          ConverterService.use((conv) => conv.ensureFontList(this.options.fontDataDir))
-        )
+      this.fontListPromise = client.promise
+        .ensureEditorFonts(this.options.fontDataDir)
+        .then((res) => ({
+          allFontsJsContent: res.allFontsJsContent,
+          files: new Set(res.files)
+        }))
         .catch((err) => {
           this.fontListPromise = null
           throw err
@@ -95,22 +99,11 @@ export class EditorHost {
   }
 
   async openDocument(
-    runtime: EditorRuntime,
+    client: MvryksTransportClient,
     input: { readonly actor: string; readonly documentId: string; readonly readOnly?: boolean }
   ): Promise<OpenEditorSessionResult> {
-    const session = await runtime.runPromise(
-      Effect.gen(function*() {
-        const actors = yield* ActorService
-        const editorSessions = yield* EditorSessionService
-        const actor = yield* actors.resolveActor(input.actor, "human")
-        return yield* editorSessions.openSession(actor, {
-          documentId: input.documentId,
-          ...(input.readOnly !== undefined ? { readOnly: input.readOnly } : {})
-        })
-      })
-    )
-
-    await this.getFontList(runtime)
+    const session = await client.promise.openEditor(input)
+    await this.getFontList(client)
     return {
       ...session,
       url: `${EO_ORIGIN}/host/host.html?doc=${session.token}`
@@ -118,7 +111,7 @@ export class EditorHost {
   }
 
   async saveSessionBytes(
-    runtime: EditorRuntime,
+    client: MvryksTransportClient,
     input: {
       readonly token: string
       readonly actor: string
@@ -127,25 +120,11 @@ export class EditorHost {
       readonly bytes: Uint8Array
     }
   ): Promise<DocumentVersion> {
-    return await runtime.runPromise(
-      Effect.gen(function*() {
-        const actors = yield* ActorService
-        const editorSessions = yield* EditorSessionService
-        const actor = yield* actors.resolveActor(input.actor, "human")
-        return yield* editorSessions.saveSessionBytes(actor, {
-          token: input.token,
-          documentId: input.documentId,
-          expectedSha256: input.expectedSha256,
-          bytes: input.bytes
-        })
-      })
-    )
+    return await client.promise.saveEditor(input)
   }
 
-  async closeSession(runtime: EditorRuntime, token: string): Promise<void> {
-    await runtime.runPromise(
-      EditorSessionService.use((editorSessions) => editorSessions.closeSession(token))
-    )
+  async closeSession(client: MvryksTransportClient, token: string): Promise<void> {
+    await client.promise.closeEditor(token)
   }
 
   private async serveFile(root: string, rel: string): Promise<Response> {
@@ -156,7 +135,7 @@ export class EditorHost {
 
   private async handle(
     request: Request,
-    runtime: EditorRuntime
+    client: MvryksTransportClient
   ): Promise<Response> {
     const url = new URL(request.url)
     if (url.host !== "app") return notFound()
@@ -164,8 +143,11 @@ export class EditorHost {
 
     try {
       if (p === "/eo/sdkjs/common/AllFonts.js") {
-        const list = await this.getFontList(runtime)
-        return net.fetch(pathToFileURL(list.allFontsJs).toString())
+        const list = await this.getFontList(client)
+        return new Response(list.allFontsJsContent, {
+          status: 200,
+          headers: { "Content-Type": "application/javascript; charset=utf-8" }
+        })
       }
       if (p.startsWith("/eo/")) {
         return this.serveFile(this.paths.editors, p.slice(4))
@@ -178,36 +160,38 @@ export class EditorHost {
       }
       if (p === "/font") {
         const wanted = url.searchParams.get("path") ?? ""
-        const list = await this.getFontList(runtime)
+        const list = await this.getFontList(client)
         if (!list.files.has(normaliseFontPath(wanted))) return notFound()
         return net.fetch(pathToFileURL(wanted.replace(/^\/\?\//, "")).toString())
       }
       if (p === "/api/info") {
         const token = url.searchParams.get("doc") ?? ""
-        const info = await runtime.runPromiseExit(
-          EditorSessionService.use((svc) => svc.getSessionInfo(token))
-        )
-        if (info._tag === "Failure") return notFound()
-        return Response.json({
-          name: info.value.name,
-          kind: info.value.kind,
-          fileType: info.value.fileType,
-          readOnly: info.value.readOnly,
-          documentId: info.value.documentId,
-          actorHandle: info.value.actorHandle,
-          actorName: info.value.actorName
-        })
+        try {
+          const info = await client.promise.getEditorInfo(token)
+          return Response.json({
+            name: info.name,
+            kind: info.kind,
+            fileType: info.fileType,
+            readOnly: info.readOnly,
+            documentId: info.documentId,
+            actorHandle: info.actorHandle,
+            actorName: info.actorName
+          })
+        } catch {
+          return notFound()
+        }
       }
       if (p === "/api/bin") {
         const token = url.searchParams.get("doc") ?? ""
-        const bin = await runtime.runPromiseExit(
-          EditorSessionService.use((svc) => svc.getSessionBinary(token))
-        )
-        if (bin._tag === "Failure") return notFound()
-        return new Response(Buffer.from(bin.value), {
-          status: 200,
-          headers: { "Content-Type": "application/octet-stream" }
-        })
+        try {
+          const bin = await client.promise.downloadEditorBinary(token)
+          return new Response(Buffer.from(bin), {
+            status: 200,
+            headers: { "Content-Type": "application/octet-stream" }
+          })
+        } catch {
+          return notFound()
+        }
       }
       if (p === "/api/log" && request.method === "POST") {
         const line = (await request.text()).slice(0, 2000)
@@ -222,5 +206,3 @@ export class EditorHost {
     }
   }
 }
-
-export const formatBridgeError = (err: DomainError): string => `${err._tag}: ${JSON.stringify(err)}`

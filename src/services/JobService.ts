@@ -91,6 +91,7 @@ export class JobService extends Context.Service<
       actor: ActorContext,
       jobId: string
     ) => Effect.Effect<JobRecord, NotFound | Unauthorized | ValidationFailed | StorageError>
+    readonly subscribe: (listener: (job: JobRecord) => void) => () => void
   }
 >()("mvryks/JobService") {
   static readonly layer: Layer.Layer<
@@ -105,6 +106,17 @@ export class JobService extends Context.Service<
       const docs = yield* DocumentService
       const scope = yield* Effect.scope
       const activeFibers = new Map<string, Fiber.Fiber<void, never>>()
+      const listeners = new Set<(job: JobRecord) => void>()
+
+      const emitJob = (job: JobRecord) => {
+        for (const listener of listeners) {
+          try {
+            listener(job)
+          } catch {
+            // Listener failures must never disrupt job coordination
+          }
+        }
+      }
 
       const findJobRow = (jobId: string) =>
         Effect.gen(function*() {
@@ -208,7 +220,25 @@ export class JobService extends Context.Service<
               UPDATE jobs
               SET status = 'running', progress = 10, updated_at = ${startNow}
               WHERE id = ${jobId} AND status = 'queued'
-            `.pipe(Effect.ignore)
+            `.pipe(
+              Effect.andThen(
+                Effect.sync(() =>
+                  emitJob({
+                    id: asJobId(jobId),
+                    kind,
+                    matterId: matterId === null ? null : asMatterId(matterId),
+                    actorUserId: actor.userId,
+                    status: "running",
+                    progress: 10,
+                    resultJson: null,
+                    errorMessage: null,
+                    createdAt: now,
+                    updatedAt: startNow
+                  })
+                )
+              ),
+              Effect.ignore
+            )
 
             const exit = yield* Effect.exit(restore(work))
             const endNow = new Date().toISOString()
@@ -236,6 +266,18 @@ export class JobService extends Context.Service<
                       subjectId: jobId,
                       detail: { kind }
                     })
+                    emitJob({
+                      id: asJobId(jobId),
+                      kind,
+                      matterId: matterId === null ? null : asMatterId(matterId),
+                      actorUserId: actor.userId,
+                      status: "succeeded",
+                      progress: 100,
+                      resultJson,
+                      errorMessage: null,
+                      createdAt: now,
+                      updatedAt: endNow
+                    })
                   })
                 )
                 .pipe(Effect.ignore)
@@ -260,6 +302,18 @@ export class JobService extends Context.Service<
                       subjectKind: "Job",
                       subjectId: jobId,
                       detail: { kind }
+                    })
+                    emitJob({
+                      id: asJobId(jobId),
+                      kind,
+                      matterId: matterId === null ? null : asMatterId(matterId),
+                      actorUserId: actor.userId,
+                      status: "cancelled",
+                      progress: 10,
+                      resultJson: null,
+                      errorMessage: "Job cancelled",
+                      createdAt: now,
+                      updatedAt: endNow
                     })
                   })
                 )
@@ -292,6 +346,18 @@ export class JobService extends Context.Service<
                       subjectId: jobId,
                       detail: { kind, error: errMsg }
                     })
+                    emitJob({
+                      id: asJobId(jobId),
+                      kind,
+                      matterId: matterId === null ? null : asMatterId(matterId),
+                      actorUserId: actor.userId,
+                      status: "failed",
+                      progress: 10,
+                      resultJson: null,
+                      errorMessage: errMsg,
+                      createdAt: now,
+                      updatedAt: endNow
+                    })
                   })
                 )
                 .pipe(Effect.ignore)
@@ -305,10 +371,7 @@ export class JobService extends Context.Service<
           )
         )
 
-        const fiber = yield* Effect.forkIn(fiberEffect, scope)
-        activeFibers.set(jobId, fiber)
-
-        return {
+        const queuedJob: JobRecord = {
           id: asJobId(jobId),
           kind,
           matterId: matterId === null ? null : asMatterId(matterId),
@@ -320,6 +383,12 @@ export class JobService extends Context.Service<
           createdAt: now,
           updatedAt: now
         }
+        emitJob(queuedJob)
+
+        const fiber = yield* Effect.forkIn(fiberEffect, scope)
+        activeFibers.set(jobId, fiber)
+
+        return queuedJob
       })
 
       const getJob = Effect.fn("JobService.getJob")(function*(actor: ActorContext, jobId: string) {
@@ -485,8 +554,19 @@ export class JobService extends Context.Service<
             )
         }
 
-        return yield* getJob(actor, jobId)
+        const updatedJob = yield* getJob(actor, jobId)
+        if (!fiber) {
+          emitJob(updatedJob)
+        }
+        return updatedJob
       })
+
+      const subscribe = (listener: (job: JobRecord) => void) => {
+        listeners.add(listener)
+        return () => {
+          listeners.delete(listener)
+        }
+      }
 
       return JobService.of({
         submit,
@@ -494,7 +574,8 @@ export class JobService extends Context.Service<
         listJobs,
         getJobResult,
         awaitJob,
-        cancelJob
+        cancelJob,
+        subscribe
       })
     })
   )

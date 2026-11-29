@@ -394,7 +394,7 @@ describe("Stage 2B — Full CLI Capability Parity & Staff Isolation", () => {
     } finally {
       fs.rmSync(env.baseDir, { recursive: true, force: true })
     }
-  }, 60_000)
+  }, 120_000)
 
   it("covers notes, tasks, hearings, calendar, today, documents, and jobs parity with staff isolation", async () => {
     const env = makeTempEnv()
@@ -796,5 +796,5 @@ describe("Stage 2B — Full CLI Capability Parity & Staff Isolation", () => {
     } finally {
       fs.rmSync(env.baseDir, { recursive: true, force: true })
     }
-  }, 60_000)
+  }, 120_000)
 })

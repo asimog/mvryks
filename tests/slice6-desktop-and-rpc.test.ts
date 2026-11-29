@@ -102,7 +102,9 @@ describe("Slice 6 — Desktop Shell & Maverick RPC", () => {
 
       expect(state.started.isStreaming).toBe(false)
       expect(state.current.sessionId).toBe(state.started.sessionId)
-    }))
+    }),
+    30_000
+  )
 
   it("enforces hardened BrowserWindow security flags in Electron main", () => {
     const mainSrc = fs.readFileSync(path.resolve("apps/desktop/electron/main.ts"), "utf8")

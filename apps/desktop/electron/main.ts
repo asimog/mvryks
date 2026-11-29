@@ -1,15 +1,25 @@
 import { app, BrowserWindow, dialog, ipcMain, shell } from "electron"
-import * as Layer from "effect/Layer"
-import * as ManagedRuntime from "effect/ManagedRuntime"
-import * as Effect from "effect/Effect"
+import { spawn } from "node:child_process"
 import * as fs from "node:fs"
 import * as os from "node:os"
 import * as path from "node:path"
 import { fileURLToPath } from "node:url"
-import { desktopChannels, invokeDesktopChannel } from "../../../src/desktop/bridge.ts"
-import { makeAppLayer } from "../../../src/services/AppLayer.ts"
 import { resolveEuroOfficeRoot } from "../../../src/services/EuroOfficePlatform.ts"
-import { MaverickSupervisor } from "../../../src/services/MaverickSupervisor.ts"
+import {
+  makeMvryksTransportClient,
+  type MvryksTransportClient
+} from "../../../src/transport/Client.ts"
+import {
+  CAPABILITY_CHANNEL_MAP,
+  type DesktopChannel,
+  desktopChannels,
+  isCapabilityDesktopChannel
+} from "../../../src/transport/DesktopChannels.ts"
+import {
+  pathsMatch,
+  readRuntimeDiscovery,
+  resolveRuntimeFilePath
+} from "../../../src/transport/Discovery.ts"
 import { EditorHost, registerEditorScheme } from "./editor-host.ts"
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -17,7 +27,165 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 registerEditorScheme()
 
 const resolveDbPath = (): string =>
-  process.env.MVRYKS_DB || path.join(os.homedir(), ".mvryks", "mvryks.db")
+  path.resolve(process.env.MVRYKS_DB?.trim() || path.join(os.homedir(), ".mvryks", "mvryks.db"))
+
+const resolveServiceBinPath = (): string => {
+  const override = process.env.MVRYKS_SERVICE_BIN?.trim()
+  if (override) return path.resolve(override)
+  const candidates = [
+    path.resolve(__dirname, "../../../../../../src/service/bin.ts"),
+    path.resolve(__dirname, "../../../../src/service/bin.ts"),
+    path.resolve(process.cwd(), "src/service/bin.ts")
+  ]
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate)) {
+      return candidate
+    }
+  }
+  return candidates[0]!
+}
+
+const probeHealth = async (baseUrl: string, token?: string): Promise<boolean> => {
+  try {
+    const client = makeMvryksTransportClient({ baseUrl, ...(token ? { token } : {}) })
+    const health = await client.promise.health()
+    return health.ok === true
+  } catch {
+    return false
+  }
+}
+
+export interface EnsuredMvryksService {
+  readonly client: MvryksTransportClient
+  readonly baseUrl: string
+  readonly spawnedByElectron: boolean
+}
+
+export const ensureMvryksService = async (options: {
+  readonly dbPath: string
+  readonly runtimeFile?: string
+}): Promise<EnsuredMvryksService> => {
+  const runtimeFile = resolveRuntimeFilePath(options.runtimeFile)
+  const existing = readRuntimeDiscovery(runtimeFile)
+
+  if (existing && pathsMatch(existing.dbPath, options.dbPath)) {
+    const baseUrl = `http://127.0.0.1:${existing.port}`
+    if (await probeHealth(baseUrl, existing.token)) {
+      return {
+        client: makeMvryksTransportClient({ baseUrl, token: existing.token }),
+        baseUrl,
+        spawnedByElectron: false
+      }
+    }
+  }
+
+  fs.mkdirSync(path.dirname(options.dbPath), { recursive: true })
+  const serviceBinPath = resolveServiceBinPath()
+  const nodeBin = process.env.MVRYKS_NODE_BIN?.trim() || "node"
+
+  const child = spawn(nodeBin, [serviceBinPath], {
+    cwd: path.dirname(path.dirname(path.dirname(serviceBinPath))),
+    env: {
+      ...process.env,
+      MVRYKS_DB: options.dbPath,
+      MVRYKS_RUNTIME_FILE: runtimeFile,
+      MVRYKS_PORT: "0"
+    },
+    detached: true,
+    stdio: "ignore",
+    windowsHide: true
+  })
+  child.unref()
+
+  const deadline = Date.now() + 15_000
+  while (Date.now() < deadline) {
+    if (child.exitCode !== null) {
+      throw new Error(`mvryks service exited prematurely with code ${child.exitCode}`)
+    }
+    const discovery = readRuntimeDiscovery(runtimeFile)
+    if (discovery && pathsMatch(discovery.dbPath, options.dbPath)) {
+      const baseUrl = `http://127.0.0.1:${discovery.port}`
+      if (await probeHealth(baseUrl, discovery.token)) {
+        return {
+          client: makeMvryksTransportClient({ baseUrl, token: discovery.token }),
+          baseUrl,
+          spawnedByElectron: true
+        }
+      }
+    }
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  }
+
+  throw new Error(`Timed out waiting for mvryks service runtime file "${runtimeFile}"`)
+}
+
+const isRecord = (u: unknown): u is Record<string, unknown> =>
+  typeof u === "object" && u !== null && !Array.isArray(u)
+
+const invokeDesktopChannelViaTransport = async (
+  client: MvryksTransportClient,
+  dbPath: string,
+  channel: DesktopChannel,
+  rawPayload: unknown
+): Promise<unknown> => {
+  if (isCapabilityDesktopChannel(channel)) {
+    const mapping = CAPABILITY_CHANNEL_MAP[channel]
+    const obj = isRecord(rawPayload) ? rawPayload : {}
+    const actorInput =
+      mapping.actorRequired && typeof obj.actor === "string"
+        ? obj.actor
+        : undefined
+    if (mapping.actorRequired && (!actorInput || actorInput.trim().length === 0)) {
+      throw new Error(`ValidationFailed: missing actor for channel "${channel}"`)
+    }
+    return await client.promise.executeCapability({
+      capability: mapping.capability,
+      ...(actorInput !== undefined ? { actor: actorInput } : {}),
+      payload: mapping.emptyPayload ? {} : rawPayload
+    })
+  }
+
+  const obj = isRecord(rawPayload) ? rawPayload : {}
+  switch (channel) {
+    case "mvryks:maverick:start": {
+      const actor = typeof obj.actor === "string" ? obj.actor : ""
+      const workspaceCwd = typeof obj.workspaceCwd === "string" ? obj.workspaceCwd : ""
+      const resolvedDb =
+        typeof obj.dbPath === "string" && obj.dbPath.trim().length > 0 ? obj.dbPath : dbPath
+      return await client.promise.agentStart({
+        actor,
+        workspaceCwd,
+        dbPath: resolvedDb,
+        ...(typeof obj.matterId === "string" ? { matterId: obj.matterId } : {}),
+        ...(typeof obj.agentDir === "string" ? { agentDir: obj.agentDir } : {}),
+        ...(typeof obj.noExtensions === "boolean" ? { noExtensions: obj.noExtensions } : {}),
+        ...(typeof obj.noSession === "boolean" ? { noSession: obj.noSession } : {})
+      })
+    }
+
+    case "mvryks:maverick:prompt": {
+      const message = typeof obj.message === "string" ? obj.message : ""
+      const res = await client.promise.agentPrompt(message)
+      return res.disposition
+    }
+
+    case "mvryks:maverick:abort":
+      return await client.promise.agentAbort()
+
+    case "mvryks:maverick:newSession": {
+      const res = await client.promise.agentNewSession()
+      return res.started
+    }
+
+    case "mvryks:maverick:state": {
+      const status = await client.promise.agentStatus()
+      return status.session
+    }
+
+    case "mvryks:maverick:stop":
+      return await client.promise.agentStop()
+  }
+}
 
 let mainWindow: BrowserWindow | null = null
 
@@ -46,11 +214,12 @@ const createMainWindow = (preloadPath: string): BrowserWindow => {
 
 void app.whenReady().then(async () => {
   const dbPath = resolveDbPath()
-  fs.mkdirSync(path.dirname(dbPath), { recursive: true })
-
-  const appLayer = makeAppLayer(dbPath)
-  const runtimeLayer = Layer.mergeAll(appLayer, MaverickSupervisor.layer())
-  const runtime = ManagedRuntime.make(runtimeLayer)
+  const runtimeFile = process.env.MVRYKS_RUNTIME_FILE?.trim()
+  const service = await ensureMvryksService({
+    dbPath,
+    ...(runtimeFile ? { runtimeFile } : {})
+  })
+  const { client, spawnedByElectron } = service
 
   const editorHost = new EditorHost({
     eoRoot: resolveEuroOfficeRoot(),
@@ -58,25 +227,24 @@ void app.whenReady().then(async () => {
     fontDataDir: path.join(app.getPath("userData"), "euro-office-fonts"),
     logFile: path.join(app.getPath("userData"), "logs", "euro-office.log")
   })
-  editorHost.register(runtime)
+  editorHost.register(client)
 
-  const supervisor = await runtime.runPromise(MaverickSupervisor)
-  const unsub = supervisor.subscribe((event) => {
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send("mvryks:maverick:event", event)
+  const unsubEvents = client.subscribeEvents((serverEvent) => {
+    if (serverEvent.channel === "maverick" && mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send("mvryks:maverick:event", serverEvent.event)
     }
   })
 
   for (const channel of desktopChannels) {
     ipcMain.handle(channel, async (_event, payload: unknown) =>
-      runtime.runPromise(invokeDesktopChannel(channel, payload))
+      invokeDesktopChannelViaTransport(client, dbPath, channel, payload)
     )
   }
 
   ipcMain.handle(
     "mvryks:editor:open",
     async (_event, payload: { actor: string; documentId: string; readOnly?: boolean }) =>
-      editorHost.openDocument(runtime, payload)
+      editorHost.openDocument(client, payload)
   )
 
   ipcMain.handle(
@@ -90,11 +258,11 @@ void app.whenReady().then(async () => {
         expectedSha256: string
         bytes: Uint8Array
       }
-    ) => editorHost.saveSessionBytes(runtime, payload)
+    ) => editorHost.saveSessionBytes(client, payload)
   )
 
   ipcMain.handle("mvryks:editor:close", async (_event, payload: { token: string }) => {
-    await editorHost.closeSession(runtime, payload.token)
+    await editorHost.closeSession(client, payload.token)
   })
 
   ipcMain.handle("mvryks:dialog:pickFile", async () => {
@@ -109,8 +277,8 @@ void app.whenReady().then(async () => {
   })
 
   ipcMain.handle("mvryks:document:openOs", async (_event, payload: { actor: string; documentId: string }) => {
-    const absPath = await runtime.runPromise(
-      invokeDesktopChannel("mvryks:document:resolvePath", payload).pipe(Effect.map((v) => String(v)))
+    const absPath = String(
+      await invokeDesktopChannelViaTransport(client, dbPath, "mvryks:document:resolvePath", payload)
     )
     const err = await shell.openPath(absPath)
     return { absPath, error: err || null }
@@ -119,9 +287,19 @@ void app.whenReady().then(async () => {
   const preloadPath = path.resolve(__dirname, "../../../../dist-electron/preload.cjs")
   mainWindow = createMainWindow(preloadPath)
 
-  app.on("before-quit", () => {
-    unsub()
-    void runtime.dispose()
+  let shuttingDown = false
+  app.on("before-quit", (event) => {
+    unsubEvents()
+    if (spawnedByElectron && !shuttingDown) {
+      shuttingDown = true
+      event.preventDefault()
+      void client.promise
+        .shutdown()
+        .catch(() => undefined)
+        .finally(() => {
+          app.quit()
+        })
+    }
   })
 
   app.on("window-all-closed", () => {

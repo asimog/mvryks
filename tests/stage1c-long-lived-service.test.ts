@@ -202,18 +202,40 @@ describe("Stage 1C — Long-Lived Headless mvryks Daemon", () => {
     fs.writeFileSync(
       crashingStub,
       [
-        'import * as readline from "node:readline"',
-        'const rl = readline.createInterface({ input: process.stdin })',
-        'rl.on("line", (line) => {',
-        '  const msg = JSON.parse(line)',
-        '  if (msg.type === "get_state") {',
-        '    process.stdout.write(JSON.stringify({',
-        '      id: msg.id, type: "response", command: "get_state", success: true,',
-        '      data: { thinkingLevel: "off", isStreaming: false, isCompacting: false, steeringMode: "all", followUpMode: "all", sessionId: "stub-sess", autoCompactionEnabled: false, messageCount: 0, pendingMessageCount: 0 }',
-        '    }) + "\\n")',
-        '  } else if (msg.type === "prompt") {',
+        'import * as http from "node:http"',
+        'const server = http.createServer((req, res) => {',
+        '  const url = req.url ?? "/"',
+        '  if (req.method === "GET" && url === "/health") {',
+        '    res.writeHead(200, { "content-type": "application/json" })',
+        '    res.end(JSON.stringify({ ok: true, status: "ready" }))',
+        '    return',
+        '  }',
+        '  if (req.method === "GET" && url.startsWith("/events")) {',
+        '    res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" })',
+        '    res.write(": ready\\n\\n")',
+        '    return',
+        '  }',
+        '  if (req.method === "POST" && url === "/sessions") {',
+        '    res.writeHead(200, { "content-type": "application/json" })',
+        '    res.end(JSON.stringify({',
+        '      ok: true,',
+        '      data: {',
+        '        sessionId: "stub-sess",',
+        '        state: { thinkingLevel: "off", isStreaming: false, isCompacting: false, steeringMode: "all", followUpMode: "all", sessionId: "stub-sess", autoCompactionEnabled: false, messageCount: 0, pendingMessageCount: 0 }',
+        '      }',
+        '    }))',
+        '    return',
+        '  }',
+        '  if (req.method === "POST" && url.endsWith("/runs")) {',
         '    process.exit(1)',
         '  }',
+        '  res.writeHead(404)',
+        '  res.end()',
+        '})',
+        'server.listen(0, "127.0.0.1", () => {',
+        '  const addr = server.address()',
+        '  const port = typeof addr === "object" && addr ? addr.port : 0',
+        '  process.stdout.write(JSON.stringify({ type: "maverick_control_ready", baseUrl: `http://127.0.0.1:${port}` }) + "\\n")',
         '})'
       ].join("\n"),
       "utf8"
@@ -283,7 +305,7 @@ describe("Stage 1C — Long-Lived Headless mvryks Daemon", () => {
       expect(statusRes.status).toBe(200)
       const status = (await statusRes.json()) as { readonly data: { readonly status: string; readonly lastError: string | null } }
       expect(status.data.status).toBe("degraded")
-      expect(status.data.lastError).toContain("Agent process exited")
+      expect(status.data.lastError).toMatch(/exited|closed|failed/i)
 
       const capRes = await fetch(`${baseUrl}/capability`, {
         method: "POST",

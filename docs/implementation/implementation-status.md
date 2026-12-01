@@ -1,7 +1,9 @@
 # mvryks Implementation Status, Gaps, Bugs, and Deferred Scope
 
 **Status date:** 2026-12-01  
-**Commit:** `5246c59` (`master`)  
+**Implementation commit:** `5246c59` (`master`)  
+**Status-document commit:** `e5495bc` (`master`)  
+**Working tree:** clean after the implementation and status-document commits.  
 **Verification:** `npm run check` — typecheck, lint, 6 test files / 26 tests passing. `@mvryks/maverick-runtime` and `mvryks-desktop` builds pass.  
 **Stage:** Phase 0, end of Stage 18 vertical-slice scope. Stage 18B (real LAN/SMB verification) remains deferred.
 
@@ -74,12 +76,15 @@ The three reports describe different moments:
 - MCP HTTP requires an assignment; `x-mvryks-actor` is rejected.
 - MCP stdio requires an explicit actor; unscoped restriction defaults to true.
 - `mcpExposedByDefault` enforced in discovery and invocation.
+- Removed dead `src/desktop/bridge.ts`, stale `contact.list`, and correct assignment audit policy versions/classifications.
 
 ### 2.4 Runtime host
 
 - Pi SDK embedded in a separate `maverick-runtime` process.
 - Worker processes per assignment for legal/admin/creator.
 - OS isolation enforced by policy for legal/admin; creator isolation now fail-safe by default.
+- Legacy `startSession` now applies the same isolation rule as assignment workers.
+- Creator SDK docs/examples/schemas are copied into the staging workspace.
 - Progressive-disclosure skills via `skill_read`.
 - Context document reader via `context_doc_read`.
 - Structured prompt sections instead of a forced opaque system prompt.
@@ -94,6 +99,7 @@ The three reports describe different moments:
 
 - `App.tsx` split into `types.ts`, `lib/`, `components/`, and `features/`.
 - Per-scope chat routing and assignment IDs.
+- Desktop start payload forwards `matterIds`, `profileId`, `purpose`, `threadId`, and isolation settings.
 - Workspace session persistence for per-matter view, right-pane tab, and browser URL.
 - Editor closes on matter switch.
 - Document create/import/history/export.
@@ -123,6 +129,36 @@ The three reports describe different moments:
   - Private allows unsigned, but a present signature must verify.
 - Extension install/activate/disable transactions include lockfile updates.
 - Seed failure compensates by rolling back to the previous active version or disabling the extension.
+
+### 2.7 Coverage check against the session summary
+
+Every item in the session summary is represented in this document:
+
+| Summary item | Covered in |
+|---|---|
+| Pushed `5246c59`, working tree clean | Metadata above; §1 |
+| Phase 0, end of Stage 18; acceptance doc stale at 29/54 vs 6/26 | §1, §4.3, §7 |
+| Generated per-capability MCP/CLI tools still missing | R4, §4.1, §4.3 |
+| Auth UX, token rotation, full route enforcement missing | R1, §4.1, §4.4, B3, B15 |
+| Extension key UI, runtime materialization, true seed diff missing | R7, §4.1, §4.2, B6, B18 |
+| Document extraction still UTF-8; no converter/provider chunk config | R3, §4.2, B4, B11 |
+| Packaging: TS copy, production deps, native paths, signed installer | R8, §4.4, B7 |
+| Test coverage restoration; no UI/E2E/visual tests | R15, R16, §4.3 |
+| Desktop gaps: PDF viewer, editor refs, multi-window, thread chat, agenda, CRM, contacts, voice, extension builder, right pane | R9, §6 |
+| LAN/SMB verification and LAN binding deferred | R14, §6 |
+| Structured-memory supersession/voice deferred | R10, §4.2, §6, B12 |
+| Custom-field nullable/uniqueness edge semantics | §4.2 |
+| First-class lawyer practice areas | R11, §6, B14 |
+| RPC only script, not transport | R13, §4.1, §6 |
+| MCP rate limits and SSE filtering | R12, §4.1, B15 |
+| Extension trust keys only environment-based | §4.4, B18 |
+| Deferred list: LAN, installer, visual acceptance, engagements/conflicts, memory, contact merge, RPC, auth UI, seed diffing, typed MCP/CLI | §6 |
+| Phase 1: desktop payload forwarding, per-scope chat, assignment-tagged events, default isolation, creator SDK paths | §2.4, §2.5, §2.6 |
+| Phase 2: firm-policy slug/specificity, custom-field ID/slug migration, legal/SDK docs, dynamic `skill_read`, seed ordering | §2.1, §2.2, §2.4, §2.6 |
+| Phase 3: dead bridge removed, MCP actor rejection, `mcpExposedByDefault` enforcement, explicit stdio actor, stale `contact.list` removed, audit policy version, matter titles removed | §2.3, §2.6 |
+| Phase 4: `thread_matters`, UNC/install-tree guards, custom-field agent permissions, creator SDK staging, legacy `startSession` isolation | §2.1, §2.4, §2.6 |
+| Requested hardening: 26-domain split, generic MCP/CLI parity, per-turn context, per-user auth, signature/trust/atomic activation | §2.2, §2.3, §2.4, §2.6 |
+| Verification: typecheck, lint, 26 tests, both builds | Metadata above; §9 |
 
 ---
 

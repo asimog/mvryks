@@ -29,9 +29,10 @@ import {
 import type { Role } from "../domain/models.ts"
 import { ActorService } from "./ActorService.ts"
 import { AuditService } from "./AuditService.ts"
-import { requireOwner } from "./Authorization.ts"
+import { requireMatterAccess, requireOwner } from "./Authorization.ts"
 import { ContextAssembler } from "./ContextAssembler.ts"
 import { type ManagedWorkerSnapshot, MaverickSupervisor } from "./MaverickSupervisor.ts"
+import { resolveAppRoot, resolveMaverickPackageRoot, resolveMaverickRuntimeRoot } from "./RuntimePaths.ts"
 import { WorkerWorkspaceService } from "./WorkerWorkspaceService.ts"
 import { WorkspaceService } from "./WorkspaceService.ts"
 
@@ -488,13 +489,10 @@ export class AssignmentProfileService extends Context.Service<
           })
         }
 
+        const verifiedMatterIds: Array<string> = []
         for (const mId of rawMatterIds) {
-          const rows = yield* sql<{ readonly id: string }>`SELECT id FROM matters WHERE id = ${mId}`.pipe(
-            Effect.mapError(toStorageError("AssignmentProfileService.assignWorker.checkMatter"))
-          )
-          if (rows.length === 0) {
-            return yield* new NotFound({ entity: "Matter", id: mId })
-          }
+          const matter = yield* requireMatterAccess(sql, actor, mId, "agent.assign")
+          verifiedMatterIds.push(matter.id)
         }
 
         const requestedCaps = input.capabilities?.length
@@ -510,7 +508,7 @@ export class AssignmentProfileService extends Context.Service<
         const workerId = asWorkerId(makeId("wrk"))
         const correlationId = `cor_${randomBytes(8).toString("hex")}`
         const issuedAt = new Date().toISOString()
-        const matterIds = rawMatterIds.map(asMatterId)
+        const matterIds = verifiedMatterIds.map(asMatterId)
 
         const context: TrustedAssignmentContext = {
           actorId: asUserId(actor.userId),
@@ -562,12 +560,15 @@ export class AssignmentProfileService extends Context.Service<
             profile.workspaceMode === "matter"
               ? collectMatterDenyPaths(maverickDataRoot, matterIds)
               : collectMatterDenyPaths(maverickDataRoot, [])
+          const appRoot = resolveAppRoot()
+          const maverickRuntimeRoot = resolveMaverickRuntimeRoot()
+          const maverickPkgRoot = resolveMaverickPackageRoot()
           const profileDenyPaths: Array<string> = [
             ...forbiddenMatterDirs,
-            nodePath.resolve("src"),
-            nodePath.resolve("apps"),
+            nodePath.join(appRoot, "src"),
+            nodePath.join(appRoot, "apps"),
             ...(profile.workspaceMode === "matter" || profile.workspaceMode === "firm-crm"
-              ? [nodePath.resolve("packages/maverick-runtime/src"), nodePath.resolve("packages/maverick/src")]
+              ? [nodePath.join(maverickRuntimeRoot, "src"), nodePath.join(maverickPkgRoot, "src")]
               : [])
           ]
           const dbPath = input.dbPath ?? nodePath.join(nodePath.dirname(maverickDataRoot), "mvryks.sqlite")
@@ -722,6 +723,13 @@ export class AssignmentProfileService extends Context.Service<
       }) {
         const actor = yield* actorService.resolveActor(input.actorHandle, "human")
         const existing = yield* getAssignment(input.assignmentId)
+        if (actor.role !== "owner" && existing.actorId !== actor.userId) {
+          return yield* new Unauthorized({
+            actorId: actor.userId,
+            action: "agent.worker.stop",
+            reason: "Staff may only stop their own worker assignments"
+          })
+        }
 
         let stopped = false
         if (Option.isSome(supervisorOpt)) {

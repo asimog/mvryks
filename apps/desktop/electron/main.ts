@@ -259,21 +259,30 @@ void app.whenReady().then(async () => {
     fontDataDir: path.join(app.getPath("userData"), "euro-office-fonts"),
     logFile: path.join(app.getPath("userData"), "logs", "euro-office.log")
   })
-  editorHost.register(resolveAuthClient(client, dbPath))
+  editorHost.register(() => resolveAuthClient(client, dbPath))
 
-  const unsubEvents = client.subscribeEvents((serverEvent) => {
-    if (serverEvent.channel === "maverick" && mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send("mvryks:maverick:event", serverEvent.event)
-    }
-    if (serverEvent.channel === "agui" && mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send("mvryks:agui:event", serverEvent.event)
-    }
-  })
+  let unsubEvents: (() => void) | null = null
+  const reconnectEventStream = () => {
+    unsubEvents?.()
+    unsubEvents = null
+    if (!resolveUserToken(dbPath)) return
+    const authClient = resolveAuthClient(client, dbPath)
+    unsubEvents = authClient.subscribeEvents((serverEvent) => {
+      if (serverEvent.channel === "agui" && mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send("mvryks:agui:event", serverEvent.event)
+      }
+    })
+  }
+  reconnectEventStream()
 
   for (const channel of desktopChannels) {
-    ipcMain.handle(channel, async (_event, payload: unknown) =>
-      invokeDesktopChannelViaTransport(client, dbPath, channel, payload)
-    )
+    ipcMain.handle(channel, async (_event, payload: unknown) => {
+      const result = await invokeDesktopChannelViaTransport(client, dbPath, channel, payload)
+      if (channel === "mvryks:workspace:init") {
+        reconnectEventStream()
+      }
+      return result
+    })
   }
 
   ipcMain.handle(
@@ -308,7 +317,13 @@ void app.whenReady().then(async () => {
         { name: "All Files", extensions: ["*"] }
       ]
     })
-    return res.canceled ? null : (res.filePaths[0] ?? null)
+    const chosen = res.canceled ? undefined : res.filePaths[0]
+    if (!chosen) return null
+    const bytes = fs.readFileSync(chosen)
+    return {
+      fileName: path.basename(chosen),
+      bytesBase64: bytes.toString("base64")
+    }
   })
 
   ipcMain.handle("mvryks:document:openOs", async (_event, payload: { actor: string; documentId: string }) => {
@@ -324,7 +339,8 @@ void app.whenReady().then(async () => {
 
   let shuttingDown = false
   app.on("before-quit", (event) => {
-    unsubEvents()
+    unsubEvents?.()
+    unsubEvents = null
     if (spawnedByElectron && !shuttingDown) {
       shuttingDown = true
       event.preventDefault()

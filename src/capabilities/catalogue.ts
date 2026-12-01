@@ -115,7 +115,7 @@ export const executeCapability = Effect.fn("CapabilityCatalogue.executeCapabilit
     })
   }
 
-  const { definition, handler } = entry
+  const { definition, rawCheck, handler } = entry
   if (definition.executionType === "runtime" || !handler) {
     return yield* new ValidationFailed({
       field: "capability",
@@ -150,7 +150,9 @@ export const executeCapability = Effect.fn("CapabilityCatalogue.executeCapabilit
     yield* requireOwner(requireActor(actor, name), definition.name)
   }
 
-  const decodedInput = yield* decodeCapabilityInput(definition.inputSchema, rawPayload ?? {})
+  const decodedInput = yield* (rawCheck ? rawCheck(rawPayload ?? {}) : Effect.void).pipe(
+    Effect.andThen(decodeCapabilityInput(definition.inputSchema, rawPayload ?? {}))
+  )
 
   if (actor) {
     const payloadObj =

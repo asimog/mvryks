@@ -2,9 +2,12 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as SqlClient from "effect/sql/SqlClient"
+import * as fs from "node:fs"
+import * as path from "node:path"
 import { toStorageError } from "../db/errors.ts"
 import { NotFound, StorageError, ValidationFailed } from "../domain/errors.ts"
 import { makeId } from "../domain/ids.ts"
+import type { ActorContext } from "../domain/models.ts"
 import { hashDirectory, readManifestText, sha256Hex } from "../extensions/artifact.ts"
 import {
   contributionEntries,
@@ -132,7 +135,7 @@ const PROVIDER_ROUTING_EXTENSION = "mvryks.core"
 const PROVIDER_ROUTING_COLLECTION = "providerRouting"
 
 export interface InstallVersionInput {
-  readonly actorUserId: string
+  readonly actor: ActorContext
   readonly manifest: ExtensionManifest
   readonly manifestHash: string
   readonly artifactHash: string
@@ -151,6 +154,7 @@ export class ExtensionRegistryService extends Context.Service<
     readonly validatePath: (input: {
       readonly path: string
       readonly format?: "yaml" | "json"
+      readonly allowedRoots?: ReadonlyArray<string>
     }) => Effect.Effect<ValidatePathResult, ValidationFailed | StorageError>
     readonly resolveInstallPlan: (
       manifest: ExtensionManifest
@@ -164,7 +168,7 @@ export class ExtensionRegistryService extends Context.Service<
     ) => Effect.Effect<InstalledExtensionRecord, NotFound | ValidationFailed | StorageError>
     readonly disable: (
       extensionId: string,
-      actorUserId: string
+      actor: ActorContext
     ) => Effect.Effect<InstalledExtensionRecord, NotFound | StorageError>
     readonly enable: (
       extensionId: string
@@ -172,7 +176,7 @@ export class ExtensionRegistryService extends Context.Service<
     readonly rollback: (
       extensionId: string,
       version: string,
-      actorUserId: string
+      actor: ActorContext
     ) => Effect.Effect<InstalledExtensionRecord, NotFound | ValidationFailed | StorageError>
     readonly contributions: (
       contract?: string
@@ -183,7 +187,7 @@ export class ExtensionRegistryService extends Context.Service<
     readonly setProviderRouting: (input: {
       readonly contract: string
       readonly providerId: string
-      readonly actorUserId: string
+      readonly actor: ActorContext
     }) => Effect.Effect<void, ValidationFailed | StorageError>
     readonly lockfile: Effect.Effect<ReadonlyArray<Record<string, unknown>>, StorageError>
     readonly verifyLockfile: Effect.Effect<boolean, StorageError>
@@ -267,8 +271,27 @@ export class ExtensionRegistryService extends Context.Service<
       const validatePath = Effect.fn("ExtensionRegistryService.validatePath")(function*(input: {
         readonly path: string
         readonly format?: "yaml" | "json"
+        readonly allowedRoots?: ReadonlyArray<string>
       }) {
         const resolved = yield* readManifestText(input.path)
+        if (input.allowedRoots !== undefined) {
+          const canonicalDir = fs.realpathSync.native(resolved.directory)
+          const contained = input.allowedRoots.some((root) => {
+            const resolvedRoot = path.resolve(root)
+            if (!fs.existsSync(resolvedRoot)) return false
+            const canonicalRoot = fs.realpathSync.native(resolvedRoot)
+            const normRoot = process.platform === "win32" ? canonicalRoot.toLowerCase() : canonicalRoot
+            const normDir = process.platform === "win32" ? canonicalDir.toLowerCase() : canonicalDir
+            const rel = path.relative(normRoot, normDir)
+            return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel))
+          })
+          if (!contained) {
+            return yield* new ValidationFailed({
+              field: "path",
+              reason: `Extension path "${input.path}" is outside allowed extension roots`
+            })
+          }
+        }
         const manifest = yield* parseExtensionManifest(resolved.text, input.format ?? resolved.format)
         for (const dep of manifest.requires ?? []) {
           if (!isSupportedRange(dep.range)) {
@@ -448,7 +471,7 @@ export class ExtensionRegistryService extends Context.Service<
                 ) VALUES (
                   ${versionId}, ${manifest.id}, ${manifest.version}, ${JSON.stringify(manifest)}, ${input.manifestHash},
                   ${input.artifactHash}, ${input.testReportHash ?? null}, ${input.installPath},
-                  ${JSON.stringify(manifest.signature ?? null)}, ${input.actorUserId}, ${now}, 'installed',
+                  ${JSON.stringify(manifest.signature ?? null)}, ${input.actor.userId}, ${now}, 'installed',
                   ${JSON.stringify(manifest.legalScope ?? {})}
                 )
                 ON CONFLICT(extension_id, version) DO UPDATE SET
@@ -482,8 +505,8 @@ export class ExtensionRegistryService extends Context.Service<
                 `
               }
               yield* audit.append({
-                actorUserId: input.actorUserId,
-                performerKind: "human",
+                actorUserId: input.actor.userId,
+                performerKind: input.actor.performerKind,
                 action: "extension.installed",
                 subjectKind: "Extension",
                 subjectId: manifest.id,
@@ -538,7 +561,7 @@ export class ExtensionRegistryService extends Context.Service<
         return yield* inspect(extensionId)
       })
 
-      const disable = Effect.fn("ExtensionRegistryService.disable")(function*(extensionId: string, actorUserId: string) {
+      const disable = Effect.fn("ExtensionRegistryService.disable")(function*(extensionId: string, actor: ActorContext) {
         const now = new Date().toISOString()
         yield* sql
           .withTransaction(
@@ -554,8 +577,8 @@ export class ExtensionRegistryService extends Context.Service<
                 UPDATE extension_contributions SET active = 0 WHERE extension_id = ${extensionId}
               `
               yield* audit.append({
-                actorUserId,
-                performerKind: "human",
+                actorUserId: actor.userId,
+                performerKind: actor.performerKind,
                 action: "extension.disabled",
                 subjectKind: "Extension",
                 subjectId: extensionId,
@@ -588,7 +611,7 @@ export class ExtensionRegistryService extends Context.Service<
       const rollback = Effect.fn("ExtensionRegistryService.rollback")(function*(
         extensionId: string,
         version: string,
-        actorUserId: string
+        actor: ActorContext
       ) {
         const record = yield* inspect(extensionId)
         if (!record.versions.some((candidate) => candidate.version === version)) {
@@ -602,8 +625,8 @@ export class ExtensionRegistryService extends Context.Service<
         }
         const activated = yield* activate(extensionId, version)
         yield* audit.append({
-          actorUserId,
-          performerKind: "human",
+          actorUserId: actor.userId,
+          performerKind: actor.performerKind,
           action: "extension.rolled_back",
           subjectKind: "Extension",
           subjectId: extensionId,
@@ -668,7 +691,7 @@ export class ExtensionRegistryService extends Context.Service<
         input: {
           readonly contract: string
           readonly providerId: string
-          readonly actorUserId: string
+          readonly actor: ActorContext
         }
       ) {
         const active = yield* contributions(input.contract)
@@ -689,8 +712,8 @@ export class ExtensionRegistryService extends Context.Service<
             updated_at = excluded.updated_at
         `.pipe(Effect.mapError(toStorageError("ExtensionRegistry.setProviderRouting")))
         yield* audit.append({
-          actorUserId: input.actorUserId,
-          performerKind: "human",
+          actorUserId: input.actor.userId,
+          performerKind: input.actor.performerKind,
           action: "extension.provider_routed",
           subjectKind: "ExtensionContract",
           subjectId: input.contract,

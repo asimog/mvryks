@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import type { TrustedAssignmentContext, WorkerWorkspaceLayout } from "../domain/assignment.ts"
 import { StorageError, ValidationFailed } from "../domain/errors.ts"
+import { resolveMaverickRuntimeRoot } from "./RuntimePaths.ts"
 
 export const DEFAULT_MODEL_API_HOSTS = [
   "api.openai.com",
@@ -24,6 +25,10 @@ export const DEFAULT_MODEL_API_HOSTS = [
 
 const SENSITIVE_ENV_PREFIXES = [
   "MVRYKS_SERVICE_TOKEN",
+  "MVRYKS_USER_TOKEN",
+  "MVRYKS_MCP_TOKEN",
+  "MVRYKS_TOKEN",
+  "MAVERICK_CONTROL_TOKEN",
   "OPENAI_API_KEY",
   "ANTHROPIC_API_KEY",
   "GEMINI_API_KEY",
@@ -95,10 +100,10 @@ export const deriveWorkerSid = (workerId: string): string => {
 }
 
 const resolveIsolateExePath = (): string =>
-  path.resolve("packages/maverick-runtime/bin/mvryks-win-isolate.exe")
+  path.join(resolveMaverickRuntimeRoot(), "bin", "mvryks-win-isolate.exe")
 
 const resolveNetGuardPath = (): string | null => {
-  const distPath = path.resolve("packages/maverick-runtime/dist/net-guard.js")
+  const distPath = path.join(resolveMaverickRuntimeRoot(), "dist", "net-guard.js")
   if (fs.existsSync(distPath)) return distPath
   return null
 }

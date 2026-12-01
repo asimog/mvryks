@@ -241,17 +241,13 @@ export function App() {
   }, [activeMatterId, actor])
 
   useEffect(() => {
-    const unsubMaverick = window.mvryks.onMaverickEvent((event) => {
+    const unsubAgui = window.mvryks.onAguiEvent((event) => {
       const item = asRecord(event)
       const assignmentId = typeof item.assignmentId === "string" ? item.assignmentId : undefined
-      if (item.type === "message_update" && typeof item.delta === "string") appendAssistant(item.delta, assignmentId)
-      if (item.type === "agent_start") setAgentStatus("running")
-      if (item.type === "agent_end") setAgentStatus("idle")
-    })
-    const unsubAgui = window.mvryks.onAguiEvent?.((event) => {
-      const item = asRecord(event)
-      const assignmentId = typeof item.assignmentId === "string" ? item.assignmentId : undefined
-      if (item.type === "TEXT_MESSAGE_CONTENT" && typeof item.delta === "string") appendAssistant(item.delta, assignmentId)
+      if (item.type === "RUN_STARTED") setAgentStatus("running")
+      if (item.type === "TEXT_MESSAGE_CONTENT" && typeof item.delta === "string") {
+        appendAssistant(item.delta, assignmentId)
+      }
       if (item.type === "TOOL_CALL_START" && typeof item.toolName === "string") {
         appendSystem(`tool: ${item.toolName}`, assignmentId)
       }
@@ -262,8 +258,7 @@ export function App() {
       }
     })
     return () => {
-      unsubMaverick()
-      unsubAgui?.()
+      unsubAgui()
     }
   }, [])
 
@@ -593,8 +588,7 @@ export function App() {
     try {
       const picked = await window.mvryks.pickDocumentFile()
       if (!picked) return
-      const parts = picked.split(/[\\/]/)
-      const fileName = parts[parts.length - 1] || "document.docx"
+      const fileName = picked.fileName || "document.docx"
       const isPdf = fileName.toLowerCase().endsWith(".pdf")
       const result = await invoke<{ document: DocItem }>("mvryks:document:register", {
         actor,
@@ -602,7 +596,7 @@ export function App() {
         relativePath: `${isPdf ? "Orders" : "Drafts"}/${fileName}`,
         title: fileName,
         docType: isPdf ? "order" : "pleading",
-        sourcePath: picked
+        bytesBase64: picked.bytesBase64
       })
       await refreshMatter(actor, activeMatterId)
       await openDocument(result.document.id, isPdf)

@@ -7,6 +7,7 @@ import { NotFound, StorageError, Unauthorized, ValidationFailed } from "../domai
 import { asUserId, makeId } from "../domain/ids.ts"
 import type { ActorContext, PerformerKind, Role, User } from "../domain/models.ts"
 import { AuditService } from "./AuditService.ts"
+import { requireOwner } from "./Authorization.ts"
 
 export interface CreateStaffInput {
   readonly handle: string
@@ -110,13 +111,7 @@ export class ActorService extends Context.Service<
         actor: ActorContext,
         input: CreateStaffInput
       ) {
-        if (actor.role !== "owner") {
-          return yield* new Unauthorized({
-            actorId: actor.userId,
-            action: "staff.create",
-            reason: "Only the owner can create staff identities"
-          })
-        }
+        yield* requireOwner(actor, "staff.create")
 
         const handle = input.handle.trim().toLowerCase()
         const displayName = input.displayName.trim()
@@ -179,13 +174,7 @@ export class ActorService extends Context.Service<
         userId: string,
         active: boolean
       ) {
-        if (actor.role !== "owner") {
-          return yield* new Unauthorized({
-            actorId: actor.userId,
-            action: "staff.setActive",
-            reason: "Only the owner can activate or deactivate users"
-          })
-        }
+        yield* requireOwner(actor, "staff.setActive")
 
         const rows = yield* sql<UserRow>`
           SELECT id, handle, display_name, email, role, active, created_at, updated_at

@@ -1,6 +1,6 @@
 /** Shared capability types and entry constructors. */
 import { Schema, JsonSchema } from "effect";
-import { DomainError } from "../domain/errors.ts";
+import { DomainError, ValidationFailed } from "../domain/errors.ts";
 import { PerformerKind, ActorContext, ExecutionChannel } from "../domain/models.ts";
 import { TrustedAssignmentContext } from "../domain/assignment.ts";
 import * as Effect from "effect/Effect";
@@ -110,6 +110,7 @@ export type CapabilityHandler = (
 
 export interface CapabilityEntry {
   readonly definition: CapabilityDefinition
+  readonly rawCheck?: (rawInput: unknown) => Effect.Effect<void, ValidationFailed>
   readonly handler?: CapabilityHandler
 }
 
@@ -119,9 +120,13 @@ export const defineExecutable = <I extends CapabilitySchema, O extends Schema.To
     readonly input: I["Type"]
     readonly actor: ActorContext | undefined
     readonly assignment: TrustedAssignmentContext | undefined
-  }) => Effect.Effect<O["Type"], DomainError, AppServices>
+  }) => Effect.Effect<O["Type"], DomainError, AppServices>,
+  options?: {
+    readonly rawCheck?: (rawInput: unknown) => Effect.Effect<void, ValidationFailed>
+  }
 ): CapabilityEntry => ({
   definition,
+  ...(options?.rawCheck !== undefined ? { rawCheck: options.rawCheck } : {}),
   handler: (decodedInput, actor, assignment) =>
     handler({ input: decodedInput as I["Type"], actor, assignment })
 })

@@ -3,7 +3,22 @@ import { defineExecutable, requireActor, CapabilityEntry } from "../catalogue-co
 import { EmptyInputSchema, GenericArrayOutputSchema, ExtensionIdInputSchema, GenericRecordOutputSchema, ExtensionValidateInputSchema, ExtensionCandidateInputSchema, ExtensionStagingInputSchema, ExtensionProposeInputSchema, ExtensionInstallInputSchema, ExtensionVersionInputSchema } from "../schemas.ts";
 import { ExtensionRegistryService } from "../../services/ExtensionRegistryService.ts";
 import * as Effect from "effect/Effect";
+import * as path from "node:path";
 import { ExtensionLifecycleService } from "../../services/ExtensionLifecycleService.ts";
+import { WorkspaceService } from "../../services/WorkspaceService.ts";
+import { WorkerWorkspaceService } from "../../services/WorkerWorkspaceService.ts";
+import { resolveAppRoot } from "../../services/RuntimePaths.ts";
+
+const resolveExtensionAllowedRoots = (assignmentId?: string) =>
+  Effect.gen(function*() {
+    const ws = yield* WorkspaceService.use((w) => w.getWorkspace);
+    const maverickDataRoot = yield* WorkerWorkspaceService.use((w) => w.getMaverickDataRoot());
+    const bundledRoot = path.join(resolveAppRoot(), "packages", "extensions");
+    if (assignmentId) {
+      return [path.join(maverickDataRoot, "creator", assignmentId), path.join(ws.rootPath, "Extensions"), bundledRoot];
+    }
+    return [ws.rootPath, path.join(maverickDataRoot, "creator"), bundledRoot];
+  });
 
 export const entries: ReadonlyArray<CapabilityEntry> = [
 
@@ -58,15 +73,19 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       cliCommand: "mvryks extension validate",
       mcpExposedByDefault: false
     },
-    ({ input }) =>
-      ExtensionRegistryService.use((s) =>
-        s
-          .validatePath({
-            path: input.path,
-            ...(input.format !== undefined ? { format: input.format } : {})
-          })
-          .pipe(Effect.map((result) => ({ ...result })))
-      )
+    ({ input, assignment }) =>
+      Effect.gen(function*() {
+        const allowedRoots = yield* resolveExtensionAllowedRoots(assignment?.assignmentId);
+        return yield* ExtensionRegistryService.use((s) =>
+          s
+            .validatePath({
+              path: input.path,
+              allowedRoots,
+              ...(input.format !== undefined ? { format: input.format } : {})
+            })
+            .pipe(Effect.map((result) => ({ ...result })))
+        );
+      })
   ),
   defineExecutable(
     {
@@ -82,16 +101,20 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       cliCommand: "mvryks extension candidate",
       mcpExposedByDefault: false
     },
-    ({ input, actor }) =>
-      ExtensionLifecycleService.use((s) =>
-        s
-          .createCandidate({
-            actor: requireActor(actor, "extension.candidate.create"),
-            path: input.path,
-            ...(input.format !== undefined ? { format: input.format } : {})
-          })
-          .pipe(Effect.map((record) => ({ ...record })))
-      )
+    ({ input, actor, assignment }) =>
+      Effect.gen(function*() {
+        const allowedRoots = yield* resolveExtensionAllowedRoots(assignment?.assignmentId);
+        return yield* ExtensionLifecycleService.use((s) =>
+          s
+            .createCandidate({
+              actor: requireActor(actor, "extension.candidate.create"),
+              path: input.path,
+              allowedRoots,
+              ...(input.format !== undefined ? { format: input.format } : {})
+            })
+            .pipe(Effect.map((record) => ({ ...record })))
+        );
+      })
   ),
   defineExecutable(
     {

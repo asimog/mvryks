@@ -8,6 +8,14 @@ export type AuthPrincipal =
       readonly tokenId: string
     }
   | {
+      readonly kind: "worker_assignment"
+      readonly assignmentId: string
+      readonly workerId: string
+      readonly profileId: string
+      readonly actor: ActorContext
+      readonly tokenId: string
+    }
+  | {
       readonly kind: "service"
     }
 

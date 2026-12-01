@@ -250,7 +250,7 @@ export const RegisterDocumentInputSchema = Schema.Struct({
   relativePath: Schema.String,
   title: Schema.String,
   docType: Schema.String,
-  sourcePath: Schema.optional(Schema.String),
+  bytesBase64: Schema.optional(Schema.String),
   content: Schema.optional(Schema.String),
   template: Schema.optional(DocumentTemplateKindSchema),
   lifecycleState: Schema.optional(DocumentLifecycleState)
@@ -364,7 +364,18 @@ export const BrokerReadFileOutputSchema = Schema.Struct({
 export const BrokerExtractTextOutputSchema = Schema.Struct({
   documentId: Schema.String,
   sha256: Schema.String,
-  extractedText: Schema.String
+  extractedText: Schema.String,
+  format: Schema.optional(Schema.String),
+  pages: Schema.optional(
+    Schema.Array(
+      Schema.Struct({
+        pageNumber: Schema.Finite,
+        text: Schema.String,
+        startOffset: Schema.Finite,
+        endOffset: Schema.Finite
+      })
+    )
+  )
 })
 
 export const ApprovalRequestInputSchema = Schema.Struct({

@@ -16,11 +16,6 @@ contextBridge.exposeInMainWorld("mvryks", {
   }) => ipcRenderer.invoke("mvryks:editor:save", payload),
   closeEditor: (payload: { token: string }) =>
     ipcRenderer.invoke("mvryks:editor:close", payload),
-  onMaverickEvent: (listener: (event: unknown) => void) => {
-    const handler = (_event: unknown, data: unknown) => listener(data)
-    ipcRenderer.on("mvryks:maverick:event", handler)
-    return () => ipcRenderer.removeListener("mvryks:maverick:event", handler)
-  },
   onAguiEvent: (listener: (event: unknown) => void) => {
     const handler = (_event: unknown, data: unknown) => listener(data)
     ipcRenderer.on("mvryks:agui:event", handler)

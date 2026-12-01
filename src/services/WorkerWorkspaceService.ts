@@ -5,6 +5,7 @@ import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
 import * as Result from "effect/Result"
 import * as SqlClient from "effect/sql/SqlClient"
+import { createHash } from "node:crypto"
 import * as fs from "node:fs"
 import * as nodePath from "node:path"
 import { toStorageError } from "../db/errors.ts"
@@ -15,6 +16,7 @@ import type {
 } from "../domain/assignment.ts"
 import { StorageError, Unauthorized, ValidationFailed } from "../domain/errors.ts"
 import { AuditService } from "./AuditService.ts"
+import { resolveMaverickPackageRoot } from "./RuntimePaths.ts"
 import { WorkspaceService } from "./WorkspaceService.ts"
 
 export interface ProvisionWorkspaceInput {
@@ -211,21 +213,23 @@ export class WorkerWorkspaceService extends Context.Service<
             readonly relative_path: string
             readonly doc_type: string
             readonly status: string
+            readonly expected_sha256: string | null
           }>`
-            SELECT relative_path, doc_type, status
-            FROM documents
-            WHERE matter_id = ${options.matterId}
+            SELECT d.relative_path,
+                   d.doc_type,
+                   d.status,
+                   (
+                     SELECT v.sha256
+                     FROM document_versions v
+                     WHERE v.document_id = d.id
+                     ORDER BY v.version_no DESC
+                     LIMIT 1
+                   ) AS expected_sha256
+            FROM documents d
+            WHERE d.matter_id = ${options.matterId}
           `.pipe(Effect.mapError(toStorageError("WorkerWorkspaceService.listMatterDocs")))
 
           for (const doc of docRows) {
-            const srcFile = path.resolve(sourceMatterDir, doc.relative_path)
-            if (!isPathWithin(sourceMatterDir, srcFile) || !fs.existsSync(srcFile)) {
-              continue
-            }
-            const stat = fs.lstatSync(srcFile)
-            if (stat.isSymbolicLink() || !stat.isFile()) {
-              continue
-            }
             const isEvidence =
               doc.doc_type === "evidence" ||
               doc.doc_type === "order" ||
@@ -238,12 +242,81 @@ export class WorkerWorkspaceService extends Context.Service<
                 : null
             if (!destBase) continue
 
+            const srcFile = path.resolve(sourceMatterDir, doc.relative_path)
+            if (!isPathWithin(sourceMatterDir, srcFile)) {
+              return yield* new StorageError({
+                operation: "WorkerWorkspaceService.copyArtifact.containment",
+                detail: `Document path "${doc.relative_path}" escapes matter directory`
+              })
+            }
+            const srcReparseCheck = checkNoReparsePointsSync(sourceMatterDir, srcFile)
+            if (!srcReparseCheck.ok) {
+              return yield* new StorageError({
+                operation: "WorkerWorkspaceService.copyArtifact.reparse",
+                detail: srcReparseCheck.reason
+              })
+            }
+            if (!fs.existsSync(srcFile)) {
+              if (isEvidence && doc.expected_sha256) {
+                return yield* new StorageError({
+                  operation: "WorkerWorkspaceService.copyArtifact.missing",
+                  detail: `Recorded evidence file missing: "${doc.relative_path}"`
+                })
+              }
+              continue
+            }
+            const stat = fs.lstatSync(srcFile)
+            if (stat.isSymbolicLink() || !stat.isFile()) {
+              return yield* new StorageError({
+                operation: "WorkerWorkspaceService.copyArtifact.type",
+                detail: `Document "${doc.relative_path}" is not a regular file`
+              })
+            }
+            const srcBytes = yield* Effect.try({
+              try: () => fs.readFileSync(srcFile),
+              catch: (err) =>
+                new StorageError({
+                  operation: "WorkerWorkspaceService.copyArtifact.read",
+                  detail: err instanceof Error ? err.message : String(err)
+                })
+            })
+            const actualSha256 = createHash("sha256").update(srcBytes).digest("hex")
+            if (doc.expected_sha256 && actualSha256 !== doc.expected_sha256) {
+              return yield* new StorageError({
+                operation: "WorkerWorkspaceService.copyArtifact.sha256Mismatch",
+                detail: `SHA-256 mismatch for "${doc.relative_path}": expected ${doc.expected_sha256}, actual ${actualSha256}`
+              })
+            }
+
             const destFile = path.resolve(destBase, doc.relative_path)
-            if (!isPathWithin(destBase, destFile)) continue
+            const destReparseCheck = checkNoReparsePointsSync(destBase, destFile)
+            if (!destReparseCheck.ok) {
+              return yield* new StorageError({
+                operation: "WorkerWorkspaceService.copyArtifact.destContainment",
+                detail: destReparseCheck.reason
+              })
+            }
             yield* ensureDir(path.dirname(destFile), "WorkerWorkspaceService.copyArtifact.mkdir")
             yield* effFs
               .copyFile(srcFile, destFile)
               .pipe(Effect.mapError(toStorageError("WorkerWorkspaceService.copyArtifact")))
+
+            const copiedBytes = yield* Effect.try({
+              try: () => fs.readFileSync(destFile),
+              catch: (err) =>
+                new StorageError({
+                  operation: "WorkerWorkspaceService.copyArtifact.verifyDestRead",
+                  detail: err instanceof Error ? err.message : String(err)
+                })
+            })
+            const copiedSha256 = createHash("sha256").update(copiedBytes).digest("hex")
+            if (copiedSha256 !== actualSha256 || (doc.expected_sha256 && copiedSha256 !== doc.expected_sha256)) {
+              fs.rmSync(destFile, { force: true })
+              return yield* new StorageError({
+                operation: "WorkerWorkspaceService.copyArtifact.destSha256Mismatch",
+                detail: `Copied SHA-256 verification failed for "${doc.relative_path}"`
+              })
+            }
           }
         })
 
@@ -359,8 +432,9 @@ export class WorkerWorkspaceService extends Context.Service<
             yield* ensureDir(sdkDir, "WorkerWorkspaceService.mkdirCreatorSdk")
             yield* Effect.try({
               try: () => {
+                const maverickPkgRoot = resolveMaverickPackageRoot()
                 for (const entry of ["docs", "examples", "schemas"]) {
-                  const source = nodePath.resolve("packages/maverick", entry)
+                  const source = nodePath.join(maverickPkgRoot, entry)
                   if (fs.existsSync(source)) {
                     fs.cpSync(source, path.join(sdkDir, entry), { recursive: true })
                   }

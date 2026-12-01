@@ -1,6 +1,8 @@
+import { timingSafeEqual } from "node:crypto"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Option from "effect/Option"
 import { Schema } from "effect"
 import * as McpProtocol from "effect/ai/McpProtocol"
 import * as McpSchema from "effect/ai/McpSchema"
@@ -48,7 +50,7 @@ import {
   UpsertHearingInputSchema
 } from "../capabilities/schemas.ts"
 import type { TrustedAssignmentContext } from "../domain/assignment.ts"
-import type { DomainError } from "../domain/errors.ts"
+import { type DomainError, ValidationFailed } from "../domain/errors.ts"
 import {
   type ActorContext,
   Approval,
@@ -63,6 +65,7 @@ import {
 } from "../domain/models.ts"
 import { ActorService } from "../services/ActorService.ts"
 import { ApprovalService } from "../services/ApprovalService.ts"
+import { AuthService } from "../services/AuthService.ts"
 import { ClientService } from "../services/ClientService.ts"
 import { DocumentService } from "../services/DocumentService.ts"
 import { FileBrokerService } from "../services/FileBrokerService.ts"
@@ -472,7 +475,15 @@ export const MvryksToolkit = Toolkit.make(
 export interface MvryksMcpRegistrationOptions {
   readonly envAssignmentId?: string | undefined
   readonly expectedBearerToken?: string | undefined
+  readonly requireWorkerToken?: boolean | undefined
   readonly restrictUnscopedByDefault?: boolean | undefined
+}
+
+const constantTimeEqual = (a: string, b: string): boolean => {
+  const bufA = Buffer.from(a, "utf8")
+  const bufB = Buffer.from(b, "utf8")
+  if (bufA.byteLength !== bufB.byteLength) return false
+  return timingSafeEqual(bufA, bufB)
 }
 
 const MCP_TOOL_META: Readonly<Record<string, { readonly capability: string; readonly ownerOnly?: boolean; readonly unscopedSafe?: boolean }>> = {
@@ -534,20 +545,68 @@ export const makeMvryksMcpRegistrations = (
     Effect.gen(function*() {
       const actors = yield* ActorService
       const policy = yield* PolicyService
+      const authOpt = yield* Effect.serviceOption(AuthService)
 
       return (effect, { headers }) =>
         Effect.gen(function*() {
+          const authHeader = getHeader(headers as Record<string, string | undefined>, "authorization")
+          const rawBearer =
+            authHeader && /^Bearer\s+/i.test(authHeader)
+              ? authHeader.replace(/^Bearer\s+/i, "").trim()
+              : undefined
+
+          const headerAssignmentId = getHeader(headers as Record<string, string | undefined>, "x-mvryks-assignment")
+          const headerActor = getHeader(headers as Record<string, string | undefined>, "x-mvryks-actor")
+          if (headerActor !== undefined) {
+            return yield* new McpSchema.InvalidRequest({
+              message: "x-mvryks-actor is not accepted; the assignment actor is authoritative"
+            })
+          }
+
+          if (options?.requireWorkerToken) {
+            if (!rawBearer) {
+              return yield* new McpSchema.InvalidRequest({
+                message: "Unauthorized: missing Bearer worker token for /mcp"
+              })
+            }
+            if (Option.isNone(authOpt)) {
+              return yield* new McpSchema.InvalidRequest({
+                message: "Unauthorized: AuthService unavailable to validate worker token for /mcp"
+              })
+            }
+            const workerToken = yield* authOpt.value.resolveWorkerToken(rawBearer)
+            if (!workerToken) {
+              return yield* new McpSchema.InvalidRequest({
+                message: "Unauthorized: invalid, expired, or revoked worker bearer token for /mcp"
+              })
+            }
+            if (!headerAssignmentId || headerAssignmentId !== workerToken.assignmentId) {
+              return yield* new McpSchema.InvalidRequest({
+                message: "Unauthorized: x-mvryks-assignment must match the authenticated worker assignment"
+              })
+            }
+            const resolvedAssignment = yield* policy.resolveTrustedAssignment(workerToken.assignmentId).pipe(
+              Effect.mapError((err) => new McpSchema.InvalidRequest({ message: formatDomainError(err) }))
+            )
+            if (resolvedAssignment.actorId !== workerToken.actor.userId) {
+              return yield* new McpSchema.InvalidRequest({
+                message: "Unauthorized: assignment actor mismatch for /mcp worker token"
+              })
+            }
+            return yield* Effect.provideService(effect, CurrentMcpCaller, {
+              actor: workerToken.actor,
+              assignment: resolvedAssignment
+            })
+          }
+
           if (options?.expectedBearerToken) {
-            const authHeader = getHeader(headers as Record<string, string | undefined>, "authorization")
-            const expected = `Bearer ${options.expectedBearerToken}`
-            if (authHeader !== expected) {
+            if (!rawBearer || !constantTimeEqual(options.expectedBearerToken, rawBearer)) {
               return yield* new McpSchema.InvalidRequest({
                 message: "Unauthorized: missing or invalid Bearer token for /mcp"
               })
             }
           }
 
-          const headerAssignmentId = getHeader(headers as Record<string, string | undefined>, "x-mvryks-assignment")
           const targetAssignmentId = headerAssignmentId ?? options?.envAssignmentId
 
           const resolvedAssignment = targetAssignmentId
@@ -562,12 +621,6 @@ export const makeMvryksMcpRegistrations = (
             })
           }
 
-          const headerActor = getHeader(headers as Record<string, string | undefined>, "x-mvryks-actor")
-          if (headerActor !== undefined) {
-            return yield* new McpSchema.InvalidRequest({
-              message: "x-mvryks-actor is not accepted; the assignment actor is authoritative"
-            })
-          }
           const effectiveActorHandle = resolvedAssignment?.actorHandle ?? actorHandle
 
           const resolvedActor = yield* actors.resolveActor(effectiveActorHandle, "agent").pipe(
@@ -777,17 +830,26 @@ export const makeMvryksMcpRegistrations = (
           withPolicy("calendar.upcoming", undefined, (actor) => schedule.agenda(actor, { days: 365 })),
         document_register: (params) =>
           withPolicy("document.register", params.matterId, (actor, activeAssignment) =>
-            documents.registerDocument(actor, {
-              matterId: params.matterId,
-              relativePath: params.relativePath,
-              title: params.title,
-              docType: params.docType,
-              ...(params.sourcePath !== undefined ? { sourcePath: params.sourcePath } : {}),
-              ...(params.content !== undefined ? { content: params.content } : {}),
-              ...(params.template !== undefined ? { template: params.template } : {}),
-              ...(params.lifecycleState !== undefined ? { lifecycleState: params.lifecycleState } : {}),
-              ...(activeAssignment !== undefined ? { assignment: activeAssignment } : {})
-            })
+            "sourcePath" in (params as Record<string, unknown>)
+              ? Effect.fail(
+                  new ValidationFailed({
+                    field: "sourcePath",
+                    reason: "Host file path imports are disabled; upload bytesBase64 instead"
+                  })
+                )
+              : documents.registerDocument(actor, {
+                  matterId: params.matterId,
+                  relativePath: params.relativePath,
+                  title: params.title,
+                  docType: params.docType,
+                  ...(params.bytesBase64 !== undefined
+                    ? { bytes: Uint8Array.from(Buffer.from(params.bytesBase64, "base64")) }
+                    : {}),
+                  ...(params.content !== undefined ? { content: params.content } : {}),
+                  ...(params.template !== undefined ? { template: params.template } : {}),
+                  ...(params.lifecycleState !== undefined ? { lifecycleState: params.lifecycleState } : {}),
+                  ...(activeAssignment !== undefined ? { assignment: activeAssignment } : {})
+                })
           ),
         document_list: (params) =>
           withPolicy("document.list", params.matterId, (actor) =>

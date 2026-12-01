@@ -28,6 +28,7 @@ import { ApprovalService } from "./ApprovalService.ts"
 import { AuditService } from "./AuditService.ts"
 import { requireMatterAccess } from "./Authorization.ts"
 import { ConverterService } from "./ConverterService.ts"
+import { type ExtractedTextPage, extractTextFromDocumentBytes } from "./DocumentExtraction.ts"
 import { PolicyService } from "./PolicyService.ts"
 import { WorkspaceService } from "./WorkspaceService.ts"
 
@@ -38,7 +39,6 @@ export interface RegisterDocumentInput {
   readonly relativePath: string
   readonly title: string
   readonly docType: string
-  readonly sourcePath?: string
   readonly content?: string
   readonly bytes?: Uint8Array
   readonly template?: DocumentTemplateKind
@@ -81,6 +81,16 @@ export interface DocumentBytesSnapshot {
   readonly latestVersion: DocumentVersion
   readonly absPath: string
   readonly bytes: Uint8Array
+}
+
+export interface DocumentExtractedTextSnapshot {
+  readonly document: Document
+  readonly latestVersion: DocumentVersion
+  readonly absPath: string
+  readonly sha256: string
+  readonly text: string
+  readonly format: string
+  readonly pages?: ReadonlyArray<ExtractedTextPage>
 }
 
 interface DocumentRow {
@@ -188,6 +198,11 @@ export class DocumentService extends Context.Service<
       actor: ActorContext,
       documentId: string
     ) => Effect.Effect<DocumentBytesSnapshot, NotFound | Unauthorized | StorageError>
+    readonly extractDocumentText: (
+      actor: ActorContext,
+      documentId: string,
+      options?: { readonly verifyRecordedHash?: boolean }
+    ) => Effect.Effect<DocumentExtractedTextSnapshot, NotFound | Unauthorized | ValidationFailed | StorageError>
     readonly exportDocumentPdf: (
       actor: ActorContext,
       input: ExportDocumentPdfInput
@@ -316,19 +331,29 @@ export class DocumentService extends Context.Service<
           .makeDirectory(path.dirname(absPath), { recursive: true })
           .pipe(Effect.mapError(toStorageError("DocumentService.registerDocument.mkdir")))
 
-        let effectiveSourcePath = input.sourcePath
-        let usedTemplate = false
-        if (
-          effectiveSourcePath === undefined &&
-          input.content === undefined &&
-          input.bytes === undefined &&
-          input.template !== undefined
-        ) {
-          const eoRoot = yield* conv.getEuroOfficeRoot
-          effectiveSourcePath = path.join(eoRoot, "converter", "empty", "en-US", `new.${input.template}`)
-          usedTemplate = true
-        }
+        const readInternalTemplateBytes = (template: DocumentTemplateKind) =>
+          Effect.gen(function*() {
+            const eoRoot = yield* conv.getEuroOfficeRoot
+            const templateRoot = path.resolve(eoRoot, "converter", "empty", "en-US")
+            const templateFile = path.resolve(templateRoot, `new.${template}`)
+            if (!templateFile.startsWith(`${templateRoot}${path.sep}`)) {
+              return yield* new ValidationFailed({
+                field: "template",
+                reason: `Invalid document template "${template}"`
+              })
+            }
+            const exists = yield* fs
+              .exists(templateFile)
+              .pipe(Effect.mapError(toStorageError("DocumentService.registerDocument.templateExists")))
+            if (!exists) {
+              return yield* new NotFound({ entity: "DocumentTemplate", id: template })
+            }
+            return yield* fs
+              .readFile(templateFile)
+              .pipe(Effect.mapError(toStorageError("DocumentService.registerDocument.readTemplate")))
+          })
 
+        let usedTemplate = false
         if (input.bytes !== undefined) {
           yield* fs
             .writeFile(absPath, input.bytes)
@@ -337,26 +362,12 @@ export class DocumentService extends Context.Service<
           yield* fs
             .writeFileString(absPath, input.content)
             .pipe(Effect.mapError(toStorageError("DocumentService.registerDocument.writeContent")))
-        } else if (effectiveSourcePath !== undefined) {
-          if (input.assignment !== undefined || actor.performerKind === "agent") {
-            return yield* new Unauthorized({
-              actorId: actor.userId,
-              action: "document.register",
-              reason: "Agents may not import arbitrary host file paths; use brokered matter reads"
-            })
-          }
-          const srcExists = yield* fs
-            .exists(effectiveSourcePath)
-            .pipe(Effect.mapError(toStorageError("DocumentService.registerDocument.srcExists")))
-          if (!srcExists) {
-            return yield* new NotFound({ entity: "SourceFile", id: effectiveSourcePath })
-          }
-          const bytes = yield* fs
-            .readFile(effectiveSourcePath)
-            .pipe(Effect.mapError(toStorageError("DocumentService.registerDocument.readSrc")))
+        } else if (input.template !== undefined) {
+          const templateBytes = yield* readInternalTemplateBytes(input.template)
           yield* fs
-            .writeFile(absPath, bytes)
-            .pipe(Effect.mapError(toStorageError("DocumentService.registerDocument.copy")))
+            .writeFile(absPath, templateBytes)
+            .pipe(Effect.mapError(toStorageError("DocumentService.registerDocument.writeTemplate")))
+          usedTemplate = true
         }
 
         const meta = yield* statAndHash(absPath)
@@ -365,9 +376,9 @@ export class DocumentService extends Context.Service<
         const now = new Date().toISOString()
         const source = usedTemplate
           ? "template"
-          : input.sourcePath
+          : input.bytes !== undefined
             ? "import"
-            : input.bytes !== undefined || input.content !== undefined
+            : input.content !== undefined
               ? "created"
               : "registered"
         const lifecycleState: DocumentLifecycleState =
@@ -847,6 +858,37 @@ export class DocumentService extends Context.Service<
         }
       })
 
+      const extractDocumentText = Effect.fn("DocumentService.extractDocumentText")(function*(
+        actor: ActorContext,
+        documentId: string,
+        options?: { readonly verifyRecordedHash?: boolean }
+      ) {
+        const snap = yield* readDocumentBytes(actor, documentId)
+        if (options?.verifyRecordedHash || snap.document.lifecycleState === "original_evidence") {
+          const actualSha = sha256Hex(snap.bytes)
+          if (actualSha !== snap.latestVersion.sha256) {
+            return yield* new StorageError({
+              operation: "DocumentService.extractDocumentText.verifyHash",
+              detail: `Document "${snap.document.relativePath}" SHA-256 mismatch (expected ${snap.latestVersion.sha256}, actual ${actualSha})`
+            })
+          }
+        }
+        const extracted = yield* extractTextFromDocumentBytes({
+          relativePath: snap.document.relativePath,
+          bytes: snap.bytes,
+          convertLegacyToOoxml: (targetExt) => conv.convertToOoxmlBytes(snap.absPath, targetExt)
+        })
+        return {
+          document: snap.document,
+          latestVersion: snap.latestVersion,
+          absPath: snap.absPath,
+          sha256: snap.latestVersion.sha256,
+          text: extracted.text,
+          format: extracted.format,
+          ...(extracted.pages !== undefined ? { pages: extracted.pages } : {})
+        } satisfies DocumentExtractedTextSnapshot
+      })
+
       const exportDocumentPdf = Effect.fn("DocumentService.exportDocumentPdf")(function*(
         actor: ActorContext,
         input: ExportDocumentPdfInput
@@ -938,6 +980,7 @@ export class DocumentService extends Context.Service<
         getDocumentHistory,
         resolveDocumentAbsolutePath,
         readDocumentBytes,
+        extractDocumentText,
         exportDocumentPdf
       })
     })

@@ -112,6 +112,10 @@ export class ConverterService extends Context.Service<
       inputPath: string,
       outputPdfPath: string
     ) => Effect.Effect<void, StorageError>
+    readonly convertToOoxmlBytes: (
+      inputPath: string,
+      targetExt: ".docx" | ".xlsx"
+    ) => Effect.Effect<Uint8Array, ValidationFailed | StorageError>
   }
 >()("mvryks/ConverterService") {
   static readonly layer = (overrideRoot?: string): Layer.Layer<ConverterService> =>
@@ -347,6 +351,38 @@ export class ConverterService extends Context.Service<
           )
         })
 
+        const convertToOoxmlBytes = Effect.fn("ConverterService.convertToOoxmlBytes")(function*(
+          inputPath: string,
+          targetExt: ".docx" | ".xlsx"
+        ) {
+          const format = formatForExtension(targetExt)
+          if (format === null || format === FORMAT_PDF) {
+            return yield* new ValidationFailed({
+              field: "targetExt",
+              reason: `Unsupported OOXML extraction target "${targetExt}"`
+            })
+          }
+          return yield* withTempDir("mvryks-ooxml", (dir) =>
+            Effect.gen(function*() {
+              const outPath = path.join(dir, `converted${targetExt}`)
+              yield* convertFile({
+                from: inputPath,
+                to: outPath,
+                format,
+                tempDir: path.join(dir, "x2t")
+              })
+              return yield* Effect.tryPromise({
+                try: () => fsp.readFile(outPath),
+                catch: (err) =>
+                  new StorageError({
+                    operation: "ConverterService.convertToOoxmlBytes.read",
+                    detail: err instanceof Error ? err.message : String(err)
+                  })
+              })
+            })
+          )
+        })
+
         return ConverterService.of({
           isAvailable,
           getEuroOfficeRoot,
@@ -354,7 +390,8 @@ export class ConverterService extends Context.Service<
           convertFile,
           fileToEditorBin,
           editorBinToBytes,
-          exportToPdf
+          exportToPdf,
+          convertToOoxmlBytes
         })
       })
     )

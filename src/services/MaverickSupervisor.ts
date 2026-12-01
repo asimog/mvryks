@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto"
 import * as fs from "node:fs"
+import * as os from "node:os"
 import * as path from "node:path"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
@@ -12,7 +13,9 @@ import type { RpcSessionState } from "maverick/rpc-types"
 import type { TrustedAssignmentContext, WorkerWorkspaceLayout } from "../domain/assignment.ts"
 import { resolveEnforceOsIsolation } from "../domain/assignmentPolicy.ts"
 import { NotFound, StorageError } from "../domain/errors.ts"
+import { AuthService } from "./AuthService.ts"
 import type { AssembledContext } from "./ContextAssembler.ts"
+import { resolveAppRoot, resolveMaverickPackageRoot, resolveMaverickRuntimeRoot } from "./RuntimePaths.ts"
 import {
   deriveWorkerSid,
   type IsolatedWorkerHandle,
@@ -47,6 +50,7 @@ export interface ManagedWorkerSnapshot {
   readonly assignmentId: string
   readonly workerId: string
   readonly profileId: string
+  readonly actorId: string
   readonly actorHandle: string
   readonly matterIds: ReadonlyArray<string>
   readonly workspaceCwd: string
@@ -119,6 +123,7 @@ interface ActiveRuntimeProcess {
   readonly assignmentId: string
   readonly workerId: string
   readonly profileId: string
+  readonly actorId: string
   readonly actorHandle: string
   readonly matterIds: ReadonlyArray<string>
   readonly workspaceCwd: string
@@ -126,10 +131,42 @@ interface ActiveRuntimeProcess {
   readonly handle: IsolatedWorkerHandle
   readonly baseUrl: string
   readonly token: string
+  readonly mcpToken: string | null
   readonly sseAbort: AbortController
   status: MaverickHealthStatus
   lastError: string | null
   intentionallyStopping: boolean
+}
+
+const normalizeForCompare = (targetPath: string): string => {
+  const resolved = path.resolve(targetPath)
+  return process.platform === "win32" ? resolved.toLowerCase() : resolved
+}
+
+const canonicalizeExistingOrParent = (targetPath: string): string => {
+  const resolved = path.resolve(targetPath)
+  try {
+    return fs.realpathSync.native(resolved)
+  } catch {
+    const parent = path.dirname(resolved)
+    if (parent !== resolved) {
+      return path.join(canonicalizeExistingOrParent(parent), path.basename(resolved))
+    }
+    return resolved
+  }
+}
+
+const isPathInsideRoot = (candidatePath: string, rootPath: string): boolean => {
+  const candidate = normalizeForCompare(canonicalizeExistingOrParent(candidatePath))
+  const root = normalizeForCompare(canonicalizeExistingOrParent(rootPath))
+  const rel = path.relative(root, candidate)
+  return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel))
+}
+
+const resolveDefaultAgentSessionsRoot = (): string => {
+  const configured = process.env.MAVERICK_CODING_AGENT_DIR?.trim()
+  const baseDir = configured ? path.resolve(configured) : path.join(os.homedir(), ".maverick", "agent")
+  return path.join(baseDir, "sessions")
 }
 
 const encodeCwdDir = (cwd: string): string =>
@@ -182,6 +219,26 @@ export class MaverickSupervisor extends Context.Service<
     readonly stopWorker: (assignmentId: string) => Effect.Effect<{ readonly stopped: boolean; readonly assignmentId: string }, NotFound | StorageError>
     readonly listWorkers: Effect.Effect<ReadonlyArray<ManagedWorkerSnapshot>>
     readonly getWorkerStatus: (assignmentId: string) => Effect.Effect<ManagedWorkerSnapshot, NotFound>
+    readonly getWorkerOwner: (assignmentId: string) => Effect.Effect<{
+      readonly assignmentId: string
+      readonly actorId: string
+      readonly actorHandle: string
+      readonly matterIds: ReadonlyArray<string>
+    } | null>
+    readonly getRunOwner: (runId: string) => Effect.Effect<{
+      readonly assignmentId: string
+      readonly actorId: string
+      readonly sessionId: string
+    } | null>
+    readonly getSessionOwner: (sessionId: string) => Effect.Effect<{
+      readonly assignmentId: string
+      readonly actorId: string
+    } | null>
+    readonly getActiveWorkerOwner: Effect.Effect<{
+      readonly assignmentId: string
+      readonly actorId: string
+    } | null>
+    readonly isAssignmentOwnedBySync: (assignmentId: string, actorId: string) => boolean
     readonly prompt: (message: string) => Effect.Effect<string, StorageError>
     readonly submitRun: (options: {
       readonly assignmentId?: string
@@ -225,8 +282,15 @@ export class MaverickSupervisor extends Context.Service<
       Effect.gen(function*() {
         const isoOpt = yield* Effect.serviceOption(WorkerIsolationProvider)
         const isolation = Option.isSome(isoOpt) ? isoOpt.value : makeWorkerIsolationProvider()
+        const authOpt = yield* Effect.serviceOption(AuthService)
 
         const workers = new Map<string, ActiveRuntimeProcess>()
+        const runsById = new Map<
+          string,
+          { readonly assignmentId: string; readonly actorId: string; readonly sessionId: string }
+        >()
+        const sessionOwners = new Map<string, { readonly assignmentId: string; readonly actorId: string }>()
+        const knownAssignmentOwners = new Map<string, string>()
         let primaryAssignmentId: string | null = null
         let activeRuntime: ActiveRuntimeProcess | null = null
         let status: MaverickHealthStatus = "stopped"
@@ -238,7 +302,7 @@ export class MaverickSupervisor extends Context.Service<
         const listeners = new Set<RpcEventListener>()
 
         const resolveRuntimeBinPath = () =>
-          runtimeBinPath ?? path.resolve("packages/maverick-runtime/dist/bin.js")
+          runtimeBinPath ?? path.join(resolveMaverickRuntimeRoot(), "dist", "bin.js")
 
         const emitEvent = (event: unknown) => {
           for (const listener of listeners) {
@@ -386,38 +450,77 @@ export class MaverickSupervisor extends Context.Service<
             issuedAt: new Date().toISOString()
           }
 
+          const issuedWorker = Option.isSome(authOpt)
+            ? yield* authOpt.value
+                .issueWorkerToken({
+                  assignmentId,
+                  workerId,
+                  profileId,
+                  actorHandle: options.actorHandle
+                })
+                .pipe(
+                  Effect.mapError(
+                    (err) =>
+                      new StorageError({
+                        operation: "MaverickSupervisor.issueWorkerToken",
+                        detail:
+                          err._tag === "StorageError"
+                            ? err.detail
+                            : err._tag === "ValidationFailed" || err._tag === "Unauthorized"
+                              ? err.reason
+                              : `NotFound: ${err.entity} ${err.id}`
+                      })
+                  )
+                )
+            : null
+          const workerActorId = issuedWorker?.actor.userId ?? options.context?.actorId ?? options.actorHandle
+          const workerMcpToken = issuedWorker?.token ?? null
+          knownAssignmentOwners.set(assignmentId, workerActorId)
+
+          const appRoot = resolveAppRoot()
+          const maverickRuntimeRoot = resolveMaverickRuntimeRoot()
+          const maverickPkgRoot = resolveMaverickPackageRoot()
+
           if (enforceOsIsolation && options.layout) {
             const denyPaths = [
-              path.resolve("src"),
+              path.join(appRoot, "src"),
               options.dbPath,
               `${options.dbPath}-wal`,
               `${options.dbPath}-shm`,
               ...(options.denyPaths ?? [])
             ]
-            yield* isolation
-              .prepareWorkspaceAcls({
-                context: effectiveContext,
-                layout: options.layout,
-                workerSid,
-                ...(options.sharedAgentDir !== undefined ? { sharedAgentDir: options.sharedAgentDir } : {}),
-                runtimeReadPaths: [
-                  path.resolve("packages/maverick-runtime/dist"),
-                  path.resolve("packages/maverick-runtime/assets"),
-                  path.resolve("packages/maverick/dist"),
-                  path.resolve("packages/maverick/docs"),
-                  path.resolve("packages/maverick/examples"),
-                  path.resolve("packages/maverick/schemas"),
-                  path.resolve("node_modules")
-                ],
-                denyPaths
-              })
-              .pipe(
-                Effect.mapError((err) =>
-                  err._tag === "StorageError"
-                    ? err
-                    : new StorageError({ operation: "MaverickSupervisor.prepareWorkspaceAcls", detail: err.reason })
+            const aclRes = yield* Effect.result(
+              isolation
+                .prepareWorkspaceAcls({
+                  context: effectiveContext,
+                  layout: options.layout,
+                  workerSid,
+                  ...(options.sharedAgentDir !== undefined ? { sharedAgentDir: options.sharedAgentDir } : {}),
+                  runtimeReadPaths: [
+                    path.join(maverickRuntimeRoot, "dist"),
+                    path.join(maverickRuntimeRoot, "assets"),
+                    path.join(maverickPkgRoot, "dist"),
+                    path.join(maverickPkgRoot, "docs"),
+                    path.join(maverickPkgRoot, "examples"),
+                    path.join(maverickPkgRoot, "schemas"),
+                    path.join(appRoot, "node_modules")
+                  ],
+                  denyPaths
+                })
+                .pipe(
+                  Effect.mapError((err) =>
+                    err._tag === "StorageError"
+                      ? err
+                      : new StorageError({ operation: "MaverickSupervisor.prepareWorkspaceAcls", detail: err.reason })
+                  )
                 )
-              )
+            )
+            if (Result.isFailure(aclRes)) {
+              if (Option.isSome(authOpt)) {
+                yield* Effect.ignore(authOpt.value.revokeWorkerTokensForAssignment(assignmentId))
+              }
+              return yield* aclRes.failure
+            }
           }
 
           const envOverrides: Record<string, string> = {
@@ -431,32 +534,39 @@ export class MaverickSupervisor extends Context.Service<
               : process.env.MVRYKS_MCP_URL
                 ? { MVRYKS_ALLOWED_LOOPBACK_PORTS: new URL(process.env.MVRYKS_MCP_URL).port || "80" }
                 : {}),
-            ...(options.mcpServerHeaders?.Authorization
-              ? { MVRYKS_MCP_TOKEN: options.mcpServerHeaders.Authorization.replace(/^Bearer\s+/i, "") }
-              : {})
+            ...(workerMcpToken ? { MVRYKS_MCP_TOKEN: workerMcpToken } : {})
           }
 
-          const handle = yield* isolation
-            .spawnIsolatedWorker({
-              context: effectiveContext,
-              layout: effectiveLayout,
-              workerSid,
-              executablePath: process.execPath,
-              args: [binPath],
-              cwd: path.resolve(options.workspaceCwd),
-              env: envOverrides,
-              ...(options.sharedAgentDir !== undefined ? { sharedAgentDir: options.sharedAgentDir } : {}),
-              ...(options.allowedEgressHosts !== undefined ? { allowedEgressHosts: options.allowedEgressHosts } : {}),
-              networkStrict: enforceOsIsolation,
-              enforceOsIsolation
-            })
-            .pipe(
-              Effect.mapError((err) =>
-                err._tag === "StorageError"
-                  ? err
-                  : new StorageError({ operation: "MaverickSupervisor.spawnIsolatedWorker", detail: err.reason })
+          const spawnRes = yield* Effect.result(
+            isolation
+              .spawnIsolatedWorker({
+                context: effectiveContext,
+                layout: effectiveLayout,
+                workerSid,
+                executablePath: process.execPath,
+                args: [binPath],
+                cwd: path.resolve(options.workspaceCwd),
+                env: envOverrides,
+                ...(options.sharedAgentDir !== undefined ? { sharedAgentDir: options.sharedAgentDir } : {}),
+                ...(options.allowedEgressHosts !== undefined ? { allowedEgressHosts: options.allowedEgressHosts } : {}),
+                networkStrict: enforceOsIsolation,
+                enforceOsIsolation
+              })
+              .pipe(
+                Effect.mapError((err) =>
+                  err._tag === "StorageError"
+                    ? err
+                    : new StorageError({ operation: "MaverickSupervisor.spawnIsolatedWorker", detail: err.reason })
+                )
               )
-            )
+          )
+          if (Result.isFailure(spawnRes)) {
+            if (Option.isSome(authOpt)) {
+              yield* Effect.ignore(authOpt.value.revokeWorkerTokensForAssignment(assignmentId))
+            }
+            return yield* spawnRes.failure
+          }
+          const handle = spawnRes.success
 
           let stderrBuf = ""
           handle.stderr?.on("data", (chunk) => {
@@ -464,59 +574,69 @@ export class MaverickSupervisor extends Context.Service<
             if (stderrBuf.length > 4000) stderrBuf = stderrBuf.slice(-4000)
           })
 
-          const ready = yield* Effect.tryPromise({
-            try: () =>
-              new Promise<{ readonly baseUrl: string }>((resolveReady, rejectReady) => {
-                const timer = setTimeout(() => {
-                  unsubLine()
-                  unsubExit()
-                  unsubError()
-                  void handle.terminateTree()
-                  rejectReady(new Error(`Timed out waiting for maverick-runtime startup. stderr: ${stderrBuf}`))
-                }, 15_000)
+          const readyRes = yield* Effect.result(
+            Effect.tryPromise({
+              try: () =>
+                new Promise<{ readonly baseUrl: string }>((resolveReady, rejectReady) => {
+                  const timer = setTimeout(() => {
+                    unsubLine()
+                    unsubExit()
+                    unsubError()
+                    void handle.terminateTree()
+                    rejectReady(new Error(`Timed out waiting for maverick-runtime startup. stderr: ${stderrBuf}`))
+                  }, 15_000)
 
-                const unsubLine = handle.onLine((line) => {
-                  const trimmed = line.trim()
-                  if (!trimmed) return
-                  try {
-                    const msg = JSON.parse(trimmed) as { readonly type?: string; readonly baseUrl?: string }
-                    if (msg.type === "maverick_control_ready" && typeof msg.baseUrl === "string") {
-                      clearTimeout(timer)
-                      unsubLine()
-                      unsubExit()
-                      unsubError()
-                      resolveReady({ baseUrl: msg.baseUrl })
+                  const unsubLine = handle.onLine((line) => {
+                    const trimmed = line.trim()
+                    if (!trimmed) return
+                    try {
+                      const msg = JSON.parse(trimmed) as { readonly type?: string; readonly baseUrl?: string }
+                      if (msg.type === "maverick_control_ready" && typeof msg.baseUrl === "string") {
+                        clearTimeout(timer)
+                        unsubLine()
+                        unsubExit()
+                        unsubError()
+                        resolveReady({ baseUrl: msg.baseUrl })
+                      }
+                    } catch {
+                      // ignore non-json startup lines
                     }
-                  } catch {
-                    // ignore non-json startup lines
-                  }
-                })
+                  })
 
-                const unsubError = handle.onError((err) => {
-                  clearTimeout(timer)
-                  unsubLine()
-                  unsubExit()
-                  unsubError()
-                  rejectReady(err)
-                })
+                  const unsubError = handle.onError((err) => {
+                    clearTimeout(timer)
+                    unsubLine()
+                    unsubExit()
+                    unsubError()
+                    rejectReady(err)
+                  })
 
-                const unsubExit = handle.onExit((code, signal) => {
-                  clearTimeout(timer)
-                  unsubLine()
-                  unsubExit()
-                  unsubError()
-                  rejectReady(
-                    new Error(`maverick-runtime exited during startup (code=${code}, signal=${signal}): ${stderrBuf}`)
-                  )
-                })
-              }),
-            catch: mapRuntimeError("MaverickSupervisor.spawn")
-          })
+                  const unsubExit = handle.onExit((code, signal) => {
+                    clearTimeout(timer)
+                    unsubLine()
+                    unsubExit()
+                    unsubError()
+                    rejectReady(
+                      new Error(`maverick-runtime exited during startup (code=${code}, signal=${signal}): ${stderrBuf}`)
+                    )
+                  })
+                }),
+              catch: mapRuntimeError("MaverickSupervisor.spawn")
+            })
+          )
+          if (Result.isFailure(readyRes)) {
+            if (Option.isSome(authOpt)) {
+              yield* Effect.ignore(authOpt.value.revokeWorkerTokensForAssignment(assignmentId))
+            }
+            return yield* readyRes.failure
+          }
+          const ready = readyRes.success
 
           const rt: ActiveRuntimeProcess = {
             assignmentId,
             workerId,
             profileId,
+            actorId: workerActorId,
             actorHandle: options.actorHandle,
             matterIds,
             workspaceCwd: options.workspaceCwd,
@@ -524,6 +644,7 @@ export class MaverickSupervisor extends Context.Service<
             handle,
             baseUrl: ready.baseUrl,
             token: controlToken,
+            mcpToken: workerMcpToken,
             sseAbort: makeSseAbort(),
             status: "running",
             lastError: null,
@@ -554,6 +675,9 @@ export class MaverickSupervisor extends Context.Service<
             if (activeRuntime === rt) {
               activeRuntime = null
               primaryAssignmentId = null
+            }
+            if (Option.isSome(authOpt)) {
+              yield* Effect.ignore(authOpt.value.revokeWorkerTokensForAssignment(rt.assignmentId))
             }
             yield* Effect.tryPromise({
               try: async () => {
@@ -589,6 +713,9 @@ export class MaverickSupervisor extends Context.Service<
           for (const rt of all) {
             yield* Effect.ignore(stopSingleWorker(rt))
           }
+          if (Option.isSome(authOpt)) {
+            yield* Effect.ignore(authOpt.value.revokeAllWorkerTokens)
+          }
         })
 
         yield* Effect.addFinalizer(() => Effect.ignore(stopRuntime))
@@ -616,8 +743,18 @@ export class MaverickSupervisor extends Context.Service<
                   ...(options.noSession !== undefined ? { noSession: options.noSession } : {}),
                   ...(options.mcpExposure !== undefined ? { mcpExposure: options.mcpExposure } : {}),
                   ...(options.mcpServerUrl !== undefined ? { mcpServerUrl: options.mcpServerUrl } : {}),
-                  ...(options.mcpServerHeaders !== undefined ? { mcpServerHeaders: options.mcpServerHeaders } : {}),
+                  ...(rt.mcpToken
+                    ? {
+                        mcpServerHeaders: {
+                          Authorization: `Bearer ${rt.mcpToken}`,
+                          "x-mvryks-assignment": rt.assignmentId
+                        }
+                      }
+                    : {}),
                   ...(options.assembledContext !== undefined ? { assembledContext: options.assembledContext } : {}),
+                  ...(options.context?.capabilities !== undefined
+                    ? { allowedCapabilities: options.context.capabilities }
+                    : {}),
                   ...(options.sdkDocsDir !== undefined ? { sdkDocsDir: options.sdkDocsDir } : {}),
                   replacePrimary: true
                 }),
@@ -638,6 +775,12 @@ export class MaverickSupervisor extends Context.Service<
           if (Result.isFailure(createRes)) {
             markDegraded(createRes.failure.detail, rt)
             return yield* createRes.failure
+          }
+          if (createRes.success.sessionId) {
+            sessionOwners.set(createRes.success.sessionId, {
+              assignmentId: rt.assignmentId,
+              actorId: rt.actorId
+            })
           }
           return createRes.success
         })
@@ -671,6 +814,7 @@ export class MaverickSupervisor extends Context.Service<
           assignmentId: rt.assignmentId,
           workerId: rt.workerId,
           profileId: rt.profileId,
+          actorId: rt.actorId,
           actorHandle: rt.actorHandle,
           matterIds: rt.matterIds,
           workspaceCwd: rt.workspaceCwd,
@@ -726,7 +870,9 @@ export class MaverickSupervisor extends Context.Service<
         const getWorkerState = (rt: ActiveRuntimeProcess) =>
           Effect.tryPromise({
             try: async () => {
-              const res = await fetch(`${rt.baseUrl}/health`)
+              const res = await fetch(`${rt.baseUrl}/health`, {
+                headers: { Authorization: `Bearer ${rt.token}` }
+              })
               const json = (await res.json()) as { readonly ok: boolean; readonly session: RpcSessionState | null }
               return res.ok ? json.session : null
             },
@@ -837,8 +983,9 @@ export class MaverickSupervisor extends Context.Service<
           readonly streamingBehavior?: "steer" | "followUp"
           readonly wait?: boolean
         }) {
+          const targetRt = yield* requireRuntime(options.assignmentId)
           const target = options.sessionId?.trim() || "current"
-          return yield* callRuntime<AgentRunRecord>(
+          const run = yield* callRuntime<AgentRunRecord>(
             "MaverickSupervisor.submitRun",
             "POST",
             `/sessions/${encodeURIComponent(target)}/runs`,
@@ -847,8 +994,20 @@ export class MaverickSupervisor extends Context.Service<
               ...(options.streamingBehavior !== undefined ? { streamingBehavior: options.streamingBehavior } : {}),
               ...(options.wait !== undefined ? { wait: options.wait } : {})
             },
-            options.assignmentId
+            targetRt.assignmentId
           )
+          runsById.set(run.runId, {
+            assignmentId: targetRt.assignmentId,
+            actorId: targetRt.actorId,
+            sessionId: run.sessionId
+          })
+          if (run.sessionId) {
+            sessionOwners.set(run.sessionId, {
+              assignmentId: targetRt.assignmentId,
+              actorId: targetRt.actorId
+            })
+          }
+          return run
         })
 
         const prompt = Effect.fn("MaverickSupervisor.prompt")(function*(message: string) {
@@ -879,42 +1038,52 @@ export class MaverickSupervisor extends Context.Service<
         })
 
         const getRunStatus = Effect.fn("MaverickSupervisor.getRunStatus")(function*(runId: string) {
+          const known = runsById.get(runId)
           return yield* callRuntimeOrNotFound<AgentRunRecord>(
             "MaverickSupervisor.getRunStatus",
             "AgentRun",
             runId,
             "GET",
-            `/runs/${encodeURIComponent(runId)}`
+            `/runs/${encodeURIComponent(runId)}`,
+            undefined,
+            known?.assignmentId
           )
         })
 
         const abortRun = Effect.fn("MaverickSupervisor.abortRun")(function*(runId: string) {
+          const known = runsById.get(runId)
           return yield* callRuntimeOrNotFound<AgentRunRecord>(
             "MaverickSupervisor.abortRun",
             "AgentRun",
             runId,
             "POST",
-            `/runs/${encodeURIComponent(runId)}/abort`
+            `/runs/${encodeURIComponent(runId)}/abort`,
+            undefined,
+            known?.assignmentId
           )
         })
 
         const steer = Effect.fn("MaverickSupervisor.steer")(function*(message: string, sessionId?: string) {
           const target = sessionId?.trim() || "current"
+          const owner = sessionId?.trim() ? sessionOwners.get(sessionId.trim()) : undefined
           return yield* callRuntime<{ readonly disposition: string }>(
             "MaverickSupervisor.steer",
             "POST",
             `/sessions/${encodeURIComponent(target)}/steer`,
-            { message }
+            { message },
+            owner?.assignmentId
           )
         })
 
         const followUp = Effect.fn("MaverickSupervisor.followUp")(function*(message: string, sessionId?: string) {
           const target = sessionId?.trim() || "current"
+          const owner = sessionId?.trim() ? sessionOwners.get(sessionId.trim()) : undefined
           return yield* callRuntime<{ readonly disposition: string }>(
             "MaverickSupervisor.followUp",
             "POST",
             `/sessions/${encodeURIComponent(target)}/follow-up`,
-            { message }
+            { message },
+            owner?.assignmentId
           )
         })
 
@@ -931,12 +1100,15 @@ export class MaverickSupervisor extends Context.Service<
         ).pipe(Effect.map((res) => !res.cancelled))
 
         const disposeSession = Effect.fn("MaverickSupervisor.disposeSession")(function*(sessionId: string) {
+          const owner = sessionOwners.get(sessionId)
           return yield* callRuntimeOrNotFound<{ readonly disposed: boolean; readonly sessionId: string }>(
             "MaverickSupervisor.disposeSession",
             "AgentSession",
             sessionId,
             "DELETE",
-            `/sessions/${encodeURIComponent(sessionId)}`
+            `/sessions/${encodeURIComponent(sessionId)}`,
+            undefined,
+            owner?.assignmentId
           )
         })
 
@@ -944,7 +1116,9 @@ export class MaverickSupervisor extends Context.Service<
           const rt = yield* requireRuntime()
           const health = yield* Effect.tryPromise({
             try: async () => {
-              const res = await fetch(`${rt.baseUrl}/health`)
+              const res = await fetch(`${rt.baseUrl}/health`, {
+                headers: { Authorization: `Bearer ${rt.token}` }
+              })
               const json = (await res.json()) as { readonly ok: boolean; readonly session: RpcSessionState | null }
               return { ok: res.ok, session: json.session }
             },
@@ -1070,14 +1244,35 @@ export class MaverickSupervisor extends Context.Service<
         }) =>
           Effect.gen(function*() {
             const key = options.sessionIdOrPath.trim()
-            if (key && fs.existsSync(key) && key.endsWith(".jsonl")) {
-              return path.resolve(key)
-            }
             const effectiveAgentDir = options.agentDir ?? activeAgentDir ?? undefined
-            const { cwd, sessionDir } = resolveSessionDirs(
+            const { cwd, sessionDir, sessionsRoot } = resolveSessionDirs(
               options.cwd ?? workspaceCwd ?? undefined,
               effectiveAgentDir
             )
+            const allowedRoots = [
+              ...(sessionsRoot ? [sessionsRoot] : []),
+              ...(sessionDir ? [sessionDir] : []),
+              ...Array.from(workers.values())
+                .map((rt) => (rt.agentDir ? path.join(path.resolve(rt.agentDir), "sessions") : null))
+                .filter((v): v is string => v !== null)
+            ]
+            if (allowedRoots.length === 0) {
+              allowedRoots.push(resolveDefaultAgentSessionsRoot())
+            }
+            if (key && (key.endsWith(".jsonl") || key.includes("/") || key.includes("\\") || key.includes(".."))) {
+              const candidatePath = path.resolve(cwd, key)
+              const contained = allowedRoots.some((root) => isPathInsideRoot(candidatePath, root))
+              if (!contained) {
+                return yield* new StorageError({
+                  operation: "MaverickSupervisor.resolveSessionFile",
+                  detail: `Session path "${options.sessionIdOrPath}" escapes allowed agent sessions directory`
+                })
+              }
+              if (!fs.existsSync(candidatePath) || !candidatePath.endsWith(".jsonl")) {
+                return yield* new NotFound({ entity: "AgentSession", id: options.sessionIdOrPath })
+              }
+              return canonicalizeExistingOrParent(candidatePath)
+            }
             const direct = SessionManager.findById(cwd, key, sessionDir)
             if (direct) return direct
 
@@ -1202,6 +1397,35 @@ export class MaverickSupervisor extends Context.Service<
           } satisfies AgentSessionForkResult
         })
 
+        const getWorkerOwner = (assignmentId: string) =>
+          Effect.sync(() => {
+            const rt = workers.get(assignmentId)
+            if (!rt) return null
+            return {
+              assignmentId: rt.assignmentId,
+              actorId: rt.actorId,
+              actorHandle: rt.actorHandle,
+              matterIds: rt.matterIds
+            }
+          })
+
+        const getRunOwner = (runId: string) =>
+          Effect.sync(() => runsById.get(runId) ?? null)
+
+        const getSessionOwner = (sessionId: string) =>
+          Effect.sync(() => sessionOwners.get(sessionId) ?? null)
+
+        const getActiveWorkerOwner = Effect.sync(() => {
+          const rt = activeRuntime ?? (primaryAssignmentId ? workers.get(primaryAssignmentId) : undefined)
+          return rt ? { assignmentId: rt.assignmentId, actorId: rt.actorId } : null
+        })
+
+        const isAssignmentOwnedBySync = (assignmentId: string, actorId: string): boolean => {
+          const rt = workers.get(assignmentId)
+          if (rt) return rt.actorId === actorId
+          return knownAssignmentOwners.get(assignmentId) === actorId
+        }
+
         const subscribe = (listener: RpcEventListener) => {
           listeners.add(listener)
           return () => {
@@ -1215,6 +1439,11 @@ export class MaverickSupervisor extends Context.Service<
           stopWorker,
           listWorkers,
           getWorkerStatus,
+          getWorkerOwner,
+          getRunOwner,
+          getSessionOwner,
+          getActiveWorkerOwner,
+          isAssignmentOwnedBySync,
           prompt,
           submitRun,
           updateWorkerContext,

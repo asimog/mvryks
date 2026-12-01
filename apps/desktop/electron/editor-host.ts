@@ -78,8 +78,9 @@ export class EditorHost {
     this.paths = euroOfficePaths(options.eoRoot)
   }
 
-  register(client: MvryksTransportClient): void {
-    protocol.handle(EO_SCHEME, (request) => this.handle(request, client))
+  register(clientOrGetter: MvryksTransportClient | (() => MvryksTransportClient)): void {
+    const getClient = typeof clientOrGetter === "function" ? clientOrGetter : () => clientOrGetter
+    protocol.handle(EO_SCHEME, (request) => this.handle(request, getClient()))
   }
 
   private getFontList(client: MvryksTransportClient): Promise<FontCache> {

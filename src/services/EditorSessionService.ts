@@ -45,6 +45,7 @@ export interface SaveEditorSessionBytesInput {
 }
 
 interface EditorSessionEntry {
+  readonly actorUserId: string
   readonly info: EditorSessionInfo
   baseSha256: string
   payloadBytes: Uint8Array
@@ -61,9 +62,9 @@ export class EditorSessionService extends Context.Service<
       actor: ActorContext,
       input: SaveEditorSessionBytesInput
     ) => Effect.Effect<DocumentVersion, NotFound | Unauthorized | ApprovalRequired | ValidationFailed | FileConflict | StorageError>
-    readonly closeSession: (token: string) => Effect.Effect<void>
-    readonly getSessionInfo: (token: string) => Effect.Effect<EditorSessionInfo, NotFound>
-    readonly getSessionBinary: (token: string) => Effect.Effect<Uint8Array, NotFound>
+    readonly closeSession: (token: string, actor?: ActorContext) => Effect.Effect<void, Unauthorized>
+    readonly getSessionInfo: (token: string, actor?: ActorContext) => Effect.Effect<EditorSessionInfo, NotFound | Unauthorized>
+    readonly getSessionBinary: (token: string, actor?: ActorContext) => Effect.Effect<Uint8Array, NotFound | Unauthorized>
   }
 >()("mvryks/EditorSessionService") {
   static readonly layer: Layer.Layer<
@@ -120,6 +121,7 @@ export class EditorSessionService extends Context.Service<
         }
 
         sessions.set(token, {
+          actorUserId: actor.userId,
           info,
           baseSha256: snap.latestVersion.sha256,
           payloadBytes
@@ -136,6 +138,17 @@ export class EditorSessionService extends Context.Service<
         }
       })
 
+      const requireSessionOwner = (entry: EditorSessionEntry, actor: ActorContext | undefined, action: string) =>
+        actor && entry.actorUserId !== actor.userId
+          ? Effect.fail(
+              new Unauthorized({
+                actorId: actor.userId,
+                action,
+                reason: `Editor session belongs to "${entry.info.actorHandle}" and cannot be accessed by "${actor.handle}"`
+              })
+            )
+          : Effect.void
+
       const saveSessionBytes = Effect.fn("EditorSessionService.saveSessionBytes")(function*(
         actor: ActorContext,
         input: SaveEditorSessionBytesInput
@@ -144,6 +157,7 @@ export class EditorSessionService extends Context.Service<
         if (!entry || entry.info.documentId !== input.documentId) {
           return yield* new NotFound({ entity: "EditorSession", id: input.token })
         }
+        yield* requireSessionOwner(entry, actor, "editor.save")
         if (entry.info.readOnly) {
           return yield* new ValidationFailed({
             field: "readOnly",
@@ -178,24 +192,35 @@ export class EditorSessionService extends Context.Service<
         return version
       })
 
-      const closeSession = (token: string): Effect.Effect<void> =>
-        Effect.sync(() => {
+      const closeSession = (token: string, actor?: ActorContext): Effect.Effect<void, Unauthorized> =>
+        Effect.gen(function*() {
+          const entry = sessions.get(token)
+          if (!entry) return
+          yield* requireSessionOwner(entry, actor, "editor.close")
           sessions.delete(token)
         })
 
-      const getSessionInfo = Effect.fn("EditorSessionService.getSessionInfo")(function*(token: string) {
+      const getSessionInfo = Effect.fn("EditorSessionService.getSessionInfo")(function*(
+        token: string,
+        actor?: ActorContext
+      ) {
         const entry = sessions.get(token)
         if (!entry) {
           return yield* new NotFound({ entity: "EditorSession", id: token })
         }
+        yield* requireSessionOwner(entry, actor, "editor.info")
         return { ...entry.info, baseSha256: entry.baseSha256 }
       })
 
-      const getSessionBinary = Effect.fn("EditorSessionService.getSessionBinary")(function*(token: string) {
+      const getSessionBinary = Effect.fn("EditorSessionService.getSessionBinary")(function*(
+        token: string,
+        actor?: ActorContext
+      ) {
         const entry = sessions.get(token)
         if (!entry) {
           return yield* new NotFound({ entity: "EditorSession", id: token })
         }
+        yield* requireSessionOwner(entry, actor, "editor.bin")
         return entry.payloadBytes
       })
 

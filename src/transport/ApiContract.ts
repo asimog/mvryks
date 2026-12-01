@@ -301,7 +301,8 @@ export const SystemGroup = HttpApiGroup.make("system")
       success: SystemHealthOutputSchema
     }),
     HttpApiEndpoint.post("shutdown", "/shutdown", {
-      success: SystemShutdownOutputSchema
+      success: SystemShutdownOutputSchema,
+      error: [WireUnauthorized]
     }).middleware(BearerAuthMiddleware)
   )
 
@@ -340,12 +341,12 @@ export const EditorGroup = HttpApiGroup.make("editor")
     HttpApiEndpoint.get("info", "/editor/:token/info", {
       params: { token: Schema.String },
       success: EditorSessionInfoOutputSchema,
-      error: [WireNotFound, WireStorageError]
+      error: [WireUnauthorized, WireNotFound, WireStorageError]
     }),
     HttpApiEndpoint.get("bin", "/editor/:token/bin", {
       params: { token: Schema.String },
       success: Schema.Uint8Array.pipe(HttpApiSchema.asUint8Array()),
-      error: [WireNotFound, WireStorageError]
+      error: [WireUnauthorized, WireNotFound, WireStorageError]
     }),
     HttpApiEndpoint.post("save", "/editor/save", {
       payload: EditorSaveHttpInputSchema,
@@ -355,17 +356,17 @@ export const EditorGroup = HttpApiGroup.make("editor")
     HttpApiEndpoint.post("close", "/editor/close", {
       payload: EditorTokenInputSchema,
       success: EditorCloseOutputSchema,
-      error: [WireValidationFailed, WireStorageError]
+      error: [WireUnauthorized, WireNotFound, WireValidationFailed, WireStorageError]
     }),
     HttpApiEndpoint.post("ensureFonts", "/editor/fonts/ensure", {
       payload: EditorFontsEnsureInputSchema,
       success: EditorFontsEnsureOutputSchema,
-      error: [WireStorageError]
+      error: [WireUnauthorized, WireValidationFailed, WireStorageError]
     }),
     HttpApiEndpoint.get("allFontsJs", "/editor/fonts/all-fonts.js", {
       query: { outDir: Schema.optional(Schema.String) },
       success: Schema.String.pipe(HttpApiSchema.asText({ contentType: "application/javascript; charset=utf-8" })),
-      error: [WireStorageError]
+      error: [WireUnauthorized, WireValidationFailed, WireStorageError]
     })
   )
   .middleware(BearerAuthMiddleware)
@@ -374,7 +375,7 @@ export const AgentGroup = HttpApiGroup.make("agent")
   .add(
     HttpApiEndpoint.get("status", "/agent/status", {
       success: wireOkEnvelope(MaverickSupervisorStatusSchema),
-      error: [WireStorageError]
+      error: [WireUnauthorized, WireStorageError]
     }),
     HttpApiEndpoint.post("start", "/agent/start", {
       payload: AgentStartInputSchema,
@@ -383,20 +384,20 @@ export const AgentGroup = HttpApiGroup.make("agent")
     }),
     HttpApiEndpoint.post("stop", "/agent/stop", {
       success: wireOkEnvelope(Schema.Struct({ stopped: Schema.Boolean })),
-      error: [WireStorageError]
+      error: [WireUnauthorized, WireStorageError]
     }),
     HttpApiEndpoint.post("newSession", "/agent/new-session", {
       success: Schema.Struct({ started: Schema.Boolean }),
-      error: [WireStorageError]
+      error: [WireUnauthorized, WireStorageError]
     }),
     HttpApiEndpoint.post("prompt", "/agent/prompt", {
       payload: AgentPromptInputSchema,
       success: wireOkEnvelope(Schema.Struct({ disposition: Schema.String })),
-      error: [WireValidationFailed, WireStorageError]
+      error: [...DomainErrorWireSchemas]
     }),
     HttpApiEndpoint.post("abort", "/agent/abort", {
       success: wireOkEnvelope(Schema.Struct({ aborted: Schema.Boolean })),
-      error: [WireStorageError]
+      error: [WireUnauthorized, WireStorageError]
     }),
     HttpApiEndpoint.get("listSessions", "/agent/sessions", {
       query: {
@@ -405,7 +406,7 @@ export const AgentGroup = HttpApiGroup.make("agent")
         all: Schema.optional(Schema.Boolean)
       },
       success: Schema.Array(AgentSessionSummarySchema),
-      error: [WireStorageError]
+      error: [WireUnauthorized, WireValidationFailed, WireStorageError]
     }),
     HttpApiEndpoint.get("getSession", "/agent/sessions/:id", {
       params: { id: Schema.String },
@@ -414,47 +415,47 @@ export const AgentGroup = HttpApiGroup.make("agent")
         agentDir: Schema.optional(Schema.String)
       },
       success: AgentSessionDetailSchema,
-      error: [WireNotFound, WireStorageError]
+      error: [...DomainErrorWireSchemas]
     }),
     HttpApiEndpoint.post("forkSession", "/agent/sessions/:id/fork", {
       params: { id: Schema.String },
       payload: AgentSessionForkHttpInputSchema,
       success: AgentSessionForkResultSchema,
-      error: [WireNotFound, WireStorageError]
+      error: [...DomainErrorWireSchemas]
     }),
     HttpApiEndpoint.delete("disposeSession", "/agent/sessions/:id", {
       params: { id: Schema.String },
       success: Schema.Struct({ disposed: Schema.Boolean, sessionId: Schema.String }),
-      error: [WireNotFound, WireStorageError]
+      error: [...DomainErrorWireSchemas]
     }),
     HttpApiEndpoint.post("submitRun", "/agent/runs", {
       payload: AgentRunInputSchema,
       success: AgentRunRecordSchema,
-      error: [WireValidationFailed, WireStorageError]
+      error: [...DomainErrorWireSchemas]
     }),
     HttpApiEndpoint.get("getRunStatus", "/agent/runs/:runId", {
       params: { runId: Schema.String },
       success: AgentRunRecordSchema,
-      error: [WireNotFound, WireStorageError]
+      error: [...DomainErrorWireSchemas]
     }),
     HttpApiEndpoint.post("abortRun", "/agent/runs/:runId/abort", {
       params: { runId: Schema.String },
       success: AgentRunRecordSchema,
-      error: [WireNotFound, WireStorageError]
+      error: [...DomainErrorWireSchemas]
     }),
     HttpApiEndpoint.post("steer", "/agent/steer", {
       payload: AgentMessageInputSchema,
       success: Schema.Struct({ disposition: Schema.String }),
-      error: [WireValidationFailed, WireStorageError]
+      error: [...DomainErrorWireSchemas]
     }),
     HttpApiEndpoint.post("followUp", "/agent/follow-up", {
       payload: AgentMessageInputSchema,
       success: Schema.Struct({ disposition: Schema.String }),
-      error: [WireValidationFailed, WireStorageError]
+      error: [...DomainErrorWireSchemas]
     }),
     HttpApiEndpoint.get("listProfiles", "/agent/profiles", {
       success: GenericArrayOutputSchema,
-      error: [WireStorageError]
+      error: [WireUnauthorized, WireStorageError]
     }),
     HttpApiEndpoint.post("assignWorker", "/agent/assignments", {
       payload: Schema.Struct({
@@ -476,11 +477,11 @@ export const AgentGroup = HttpApiGroup.make("agent")
         status: Schema.optional(Schema.Literals(["pending", "running", "stopped", "failed", "terminated"]))
       },
       success: GenericArrayOutputSchema,
-      error: [WireStorageError]
+      error: [WireUnauthorized, WireStorageError]
     }),
     HttpApiEndpoint.get("listWorkers", "/agent/workers", {
       success: GenericArrayOutputSchema,
-      error: [WireStorageError]
+      error: [WireUnauthorized, WireStorageError]
     }),
     HttpApiEndpoint.post("stopWorker", "/agent/workers/:assignmentId/stop", {
       params: { assignmentId: Schema.String },
@@ -493,7 +494,7 @@ export const AgentGroup = HttpApiGroup.make("agent")
         sharedAgentDir: Schema.optional(Schema.String)
       },
       success: GenericRecordOutputSchema,
-      error: [WireStorageError]
+      error: [WireUnauthorized, WireValidationFailed, WireStorageError]
     }),
     HttpApiEndpoint.post("setProviderCredential", "/provider/credentials", {
       payload: Schema.Struct({

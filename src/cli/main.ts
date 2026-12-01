@@ -806,7 +806,26 @@ const documentRegister = Command.make(
     const relativePath = yield* requireString(opts.relativePath, ctx.inputData, "relativePath", "--path")
     const title = yield* requireString(opts.title, ctx.inputData, "title", "--title")
     const docType = pickString(opts.docType, ctx.inputData, "docType") ?? "pleading"
-    const sourcePath = pickString(opts.source, ctx.inputData, "sourcePath")
+    const cliSourceFile = pickString(opts.source, {}, "source")
+    if (ctx.inputData && "sourcePath" in ctx.inputData && ctx.inputData.sourcePath !== undefined) {
+      return yield* new ValidationFailed({
+        field: "sourcePath",
+        reason: "sourcePath has been removed; pass bytesBase64 or use --source for local file upload"
+      })
+    }
+    let bytesBase64: string | undefined =
+      typeof ctx.inputData?.bytesBase64 === "string" ? ctx.inputData.bytesBase64 : undefined
+    if (cliSourceFile !== undefined && bytesBase64 === undefined) {
+      const fileBytes = yield* Effect.try({
+        try: () => fs.readFileSync(cliSourceFile),
+        catch: (err) =>
+          new ValidationFailed({
+            field: "source",
+            reason: `Unable to read local file "${cliSourceFile}": ${err instanceof Error ? err.message : String(err)}`
+          })
+      })
+      bytesBase64 = Buffer.from(fileBytes).toString("base64")
+    }
     const content = pickString(opts.content, ctx.inputData, "content")
     const templateRaw = pickString(opts.template, ctx.inputData, "template")
     let template: "docx" | "xlsx" | undefined
@@ -824,7 +843,7 @@ const documentRegister = Command.make(
         relativePath,
         title,
         docType,
-        ...(sourcePath !== undefined ? { sourcePath } : {}),
+        ...(bytesBase64 !== undefined ? { bytesBase64 } : {}),
         ...(content !== undefined ? { content } : {}),
         ...(template !== undefined ? { template } : {})
       }

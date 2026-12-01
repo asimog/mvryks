@@ -34,13 +34,13 @@ export const mapMatterRow = (row: MatterRow): Matter => ({
 })
 
 export const requireOwner = (actor: ActorContext, action: string): Effect.Effect<void, Unauthorized> =>
-  actor.role === "owner"
+  actor.role === "owner" && actor.performerKind === "human"
     ? Effect.void
     : Effect.fail(
         new Unauthorized({
           actorId: actor.userId,
           action,
-          reason: `Action "${action}" requires owner authority`
+          reason: `Action "${action}" requires human owner authority`
         })
       )
 

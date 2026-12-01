@@ -11,6 +11,7 @@ import { sha256Hex } from "../extensions/artifact.ts"
 import { canonicalJson } from "../extensions/canonical.ts"
 import { AuditService } from "./AuditService.ts"
 import { ActorService } from "./ActorService.ts"
+import { requireOwner } from "./Authorization.ts"
 import { ExtensionRegistryService } from "./ExtensionRegistryService.ts"
 
 export const CONTEXT_TIERS = [
@@ -598,13 +599,7 @@ export class ContextAssembler extends Context.Service<
         readonly fields: ContextFields
         readonly active?: boolean
       }) {
-        if (actor.role !== "owner") {
-          return yield* new Unauthorized({
-            actorId: actor.userId,
-            action: "context.setFirmPolicy",
-            reason: "Only the workspace owner may set firm policy"
-          })
-        }
+        yield* requireOwner(actor, "context.setFirmPolicy")
         const name = input.name.trim()
         if (!name) return yield* new ValidationFailed({ field: "name", reason: "Policy name is required" })
         const id = input.id?.trim() || makeId("fpl")

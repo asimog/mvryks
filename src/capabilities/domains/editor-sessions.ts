@@ -65,15 +65,17 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       description: "Close an active Euro-Office editor session by token",
       inputSchema: EditorTokenInputSchema,
       outputSchema: EditorCloseOutputSchema,
-      errorTags: ["StorageError"],
-      permissions: { actorRequired: false, ownerOnly: false, approvalRequired: false },
+      errorTags: ["Unauthorized", "StorageError"],
+      permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
       cliCommand: "mvryks editor close",
       mcpExposedByDefault: false
     },
-    ({ input }) =>
-      EditorSessionService.use((s) => s.closeSession(input.token)).pipe(Effect.as({ closed: true }))
+    ({ input, actor }) =>
+      EditorSessionService.use((s) => s.closeSession(input.token, requireActor(actor, "editor.close"))).pipe(
+        Effect.as({ closed: true })
+      )
   ),
   defineExecutable(
     {
@@ -82,14 +84,14 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       description: "Get metadata for an active Euro-Office editor session by token",
       inputSchema: EditorTokenInputSchema,
       outputSchema: EditorSessionInfoOutputSchema,
-      errorTags: ["NotFound", "StorageError"],
-      permissions: { actorRequired: false, ownerOnly: false, approvalRequired: false },
+      errorTags: ["Unauthorized", "NotFound", "StorageError"],
+      permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
       cliCommand: "mvryks editor info",
       mcpExposedByDefault: false
     },
-    ({ input }) => EditorSessionService.use((s) => s.getSessionInfo(input.token))
+    ({ input, actor }) => EditorSessionService.use((s) => s.getSessionInfo(input.token, requireActor(actor, "editor.getInfo")))
   ),
 
 

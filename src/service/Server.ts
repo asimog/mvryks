@@ -14,7 +14,7 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import * as McpServer from "effect/ai/McpServer"
 import { HttpApiBuilder } from "effect/http-api"
-import { toAguiEvents } from "@mvryks/maverick-runtime"
+import { toAguiEvents } from "@mvryks/maverick-runtime/agui"
 import { randomBytes, timingSafeEqual } from "node:crypto"
 import * as fs from "node:fs"
 import * as fsp from "node:fs/promises"
@@ -165,15 +165,77 @@ const resolveOptionalActor = (_actorInput: string | undefined) =>
 
 const requireUserActor: Effect.Effect<ActorContext, Unauthorized, CurrentAuth> = Effect.gen(function*() {
   const auth = yield* CurrentAuth
-  if (auth.kind !== "user") {
+  if (auth.kind !== "user" || auth.actor.performerKind !== "human") {
     return yield* new Unauthorized({
-      actorId: "service",
+      actorId: auth.kind === "worker_assignment" ? auth.actor.userId : "service",
       action: "auth.user",
-      reason: "A per-user bearer token is required for this operation"
+      reason: "A per-user human bearer token is required for this operation"
     })
   }
   return auth.actor
 })
+
+const requireHumanOwner = (action: string): Effect.Effect<ActorContext, Unauthorized, CurrentAuth> =>
+  Effect.gen(function*() {
+    const actor = yield* requireUserActor
+    if (actor.role !== "owner") {
+      return yield* new Unauthorized({
+        actorId: actor.userId,
+        action,
+        reason: `Action "${action}" requires human owner authority`
+      })
+    }
+    return actor
+  })
+
+const requireWorkerAssignmentPrincipal = (
+  headerAssignmentId: string,
+  action: string
+): Effect.Effect<Extract<AuthPrincipal, { readonly kind: "worker_assignment" }>, Unauthorized, CurrentAuth> =>
+  Effect.gen(function*() {
+    const auth = yield* CurrentAuth
+    if (auth.kind !== "worker_assignment") {
+      return yield* new Unauthorized({
+        actorId: auth.kind === "user" ? auth.actor.userId : "service",
+        action,
+        reason: "A scoped per-worker assignment bearer token is required for /worker/* endpoints"
+      })
+    }
+    if (auth.assignmentId !== headerAssignmentId) {
+      return yield* new Unauthorized({
+        actorId: auth.actor.userId,
+        action,
+        reason: `Worker token is scoped to "${auth.assignmentId}", not "${headerAssignmentId}"`
+      })
+    }
+    return auth
+  })
+
+const resolveBearerPrincipal = (token: string, rawCredential: string) =>
+  Effect.gen(function*() {
+    const candidate = rawCredential.trim()
+    if (!candidate) return null as AuthPrincipal | null
+    const auth = yield* AuthService
+    if (candidate.startsWith("mvrkw_")) {
+      const worker = yield* auth.resolveWorkerToken(candidate)
+      if (!worker) return null as AuthPrincipal | null
+      return {
+        kind: "worker_assignment",
+        assignmentId: worker.assignmentId,
+        workerId: worker.workerId,
+        profileId: worker.profileId,
+        actor: worker.actor,
+        tokenId: worker.tokenId
+      } satisfies AuthPrincipal
+    }
+    if (verifyTokenConstantTime(token, candidate)) {
+      return { kind: "service" } satisfies AuthPrincipal
+    }
+    const principal = yield* auth.resolveToken(candidate)
+    return principal === null
+      ? null
+      : ({ kind: "user", actor: principal.actor, tokenId: principal.tokenId } satisfies AuthPrincipal)
+  })
 
 const formatSseEvent = (eventName: string, payload: MvryksServerEvent): string =>
   `event: ${eventName}\ndata: ${JSON.stringify(payload)}\n\n`
@@ -194,11 +256,8 @@ const makeApiLayer = (params: {
       return {
         bearer: (effect, { credential }) =>
           Effect.gen(function*() {
-            const candidate = Redacted.value(credential).trim()
-            if (verifyTokenConstantTime(token, candidate)) {
-              return yield* Effect.provideService(effect, CurrentAuth, { kind: "service" })
-            }
-            const principal = yield* auth.resolveToken(candidate).pipe(
+            const principal = yield* resolveBearerPrincipal(token, Redacted.value(credential)).pipe(
+              Effect.provideService(AuthService, auth),
               Effect.catchTag("StorageError", () =>
                 Effect.fail(new BearerUnauthorized({ reason: "Token lookup failed" }))
               )
@@ -206,11 +265,7 @@ const makeApiLayer = (params: {
             if (!principal) {
               return yield* new BearerUnauthorized({ reason: "Missing or invalid bearer token" })
             }
-            return yield* Effect.provideService(effect, CurrentAuth, {
-              kind: "user",
-              actor: principal.actor,
-              tokenId: principal.tokenId
-            })
+            return yield* Effect.provideService(effect, CurrentAuth, principal)
           })
       }
     })
@@ -240,6 +295,21 @@ const makeApiLayer = (params: {
       )
       .handle("shutdown", () =>
         Effect.gen(function*() {
+          const auth = yield* CurrentAuth
+          if (auth.kind === "worker_assignment") {
+            return yield* new Unauthorized({
+              actorId: auth.actor.userId,
+              action: "system.shutdown",
+              reason: "Worker assignments cannot shut down the daemon"
+            })
+          }
+          if (auth.kind === "user" && (auth.actor.role !== "owner" || auth.actor.performerKind !== "human")) {
+            return yield* new Unauthorized({
+              actorId: auth.actor.userId,
+              action: "system.shutdown",
+              reason: "Only a human owner or local daemon service may shut down the server"
+            })
+          }
           yield* Effect.forkDetach(Effect.sleep("15 millis").pipe(Effect.andThen(triggerShutdown())))
           return { ok: true as const, shuttingDown: true }
         })
@@ -250,6 +320,14 @@ const makeApiLayer = (params: {
     handlers
       .handle("list", ({ query }) =>
         Effect.gen(function*() {
+          const auth = yield* CurrentAuth
+          if (auth.kind === "worker_assignment") {
+            return yield* new Unauthorized({
+              actorId: auth.actor.userId,
+              action: "capabilities.list",
+              reason: "Worker tokens cannot call human capability endpoints"
+            })
+          }
           const category = query.category?.trim() || undefined
           const searchQuery = query.query?.trim() || undefined
           const actor = yield* resolveOptionalActor(query.actor)
@@ -262,6 +340,14 @@ const makeApiLayer = (params: {
       )
       .handle("describe", ({ params, query }) =>
         Effect.gen(function*() {
+          const auth = yield* CurrentAuth
+          if (auth.kind === "worker_assignment") {
+            return yield* new Unauthorized({
+              actorId: auth.actor.userId,
+              action: "capabilities.describe",
+              reason: "Worker tokens cannot call human capability endpoints"
+            })
+          }
           const rawName = safeDecodeParam(params.name)
           const actor = yield* resolveOptionalActor(query.actor)
           return yield* describeCapabilityEffect(rawName, actor)
@@ -270,6 +356,13 @@ const makeApiLayer = (params: {
       .handle("execute", ({ payload }) =>
         Effect.gen(function*() {
           const auth = yield* CurrentAuth
+          if (auth.kind === "worker_assignment") {
+            return yield* new Unauthorized({
+              actorId: auth.actor.userId,
+              action: "capability.execute",
+              reason: "Worker tokens must use /worker/capabilities/execute instead of /capabilities/execute"
+            })
+          }
           if (auth.kind !== "user") {
             const bootstrapCapabilities = new Set(["workspace.init", "workspace.status", "system.status"])
             if (!bootstrapCapabilities.has(payload.capability)) {
@@ -307,10 +400,18 @@ const makeApiLayer = (params: {
         })
       )
       .handle("info", ({ params }) =>
-        EditorSessionService.use((svc) => svc.getSessionInfo(safeDecodeParam(params.token)))
+        Effect.gen(function*() {
+          const actor = yield* requireUserActor
+          const editorSessions = yield* EditorSessionService
+          return yield* editorSessions.getSessionInfo(safeDecodeParam(params.token), actor)
+        })
       )
       .handle("bin", ({ params }) =>
-        EditorSessionService.use((svc) => svc.getSessionBinary(safeDecodeParam(params.token)))
+        Effect.gen(function*() {
+          const actor = yield* requireUserActor
+          const editorSessions = yield* EditorSessionService
+          return yield* editorSessions.getSessionBinary(safeDecodeParam(params.token), actor)
+        })
       )
       .handle("save", ({ payload }) =>
         Effect.gen(function*() {
@@ -326,12 +427,16 @@ const makeApiLayer = (params: {
         })
       )
       .handle("close", ({ payload }) =>
-        EditorSessionService.use((svc) => svc.closeSession(payload.token)).pipe(
-          Effect.as({ closed: true })
-        )
+        Effect.gen(function*() {
+          const actor = yield* requireUserActor
+          const editorSessions = yield* EditorSessionService
+          yield* editorSessions.closeSession(payload.token, actor)
+          return { closed: true }
+        })
       )
       .handle("ensureFonts", ({ payload }) =>
         Effect.gen(function*() {
+          yield* requireUserActor
           const conv = yield* ConverterService
           const outDir = payload.outDir?.trim() || defaultFontsDir
           const info = yield* conv.ensureFontList(outDir)
@@ -353,6 +458,7 @@ const makeApiLayer = (params: {
       )
       .handle("allFontsJs", ({ query }) =>
         Effect.gen(function*() {
+          yield* requireUserActor
           const conv = yield* ConverterService
           const outDir = query.outDir?.trim() || defaultFontsDir
           const info = yield* conv.ensureFontList(outDir)
@@ -369,13 +475,93 @@ const makeApiLayer = (params: {
       )
   )
 
+  const requireAssignmentOwnership = (assignmentId: string, actor: ActorContext, action: string) =>
+    Effect.gen(function*() {
+      if (actor.role === "owner") return
+      const maverick = yield* MaverickSupervisor
+      const liveOwner = yield* maverick.getWorkerOwner(assignmentId)
+      if (liveOwner) {
+        if (liveOwner.actorId !== actor.userId) {
+          return yield* new Unauthorized({
+            actorId: actor.userId,
+            action,
+            reason: `Staff user "${actor.handle}" cannot access another user's worker assignment`
+          })
+        }
+        return
+      }
+      const profiles = yield* AssignmentProfileService
+      const record = yield* profiles.getAssignment(assignmentId)
+      if (record.actorId !== actor.userId) {
+        return yield* new Unauthorized({
+          actorId: actor.userId,
+          action,
+          reason: `Staff user "${actor.handle}" cannot access another user's worker assignment`
+        })
+      }
+    })
+
+  const requireActiveWorkerOwnership = (actor: ActorContext, action: string) =>
+    Effect.gen(function*() {
+      if (actor.role === "owner") return
+      const maverick = yield* MaverickSupervisor
+      const activeOwner = yield* maverick.getActiveWorkerOwner
+      if (!activeOwner || activeOwner.actorId !== actor.userId) {
+        return yield* new Unauthorized({
+          actorId: actor.userId,
+          action,
+          reason: `Staff user "${actor.handle}" has no active owned worker runtime`
+        })
+      }
+    })
+
+  const requireSessionOwnership = (sessionId: string, actor: ActorContext, action: string) =>
+    Effect.gen(function*() {
+      if (actor.role === "owner") return
+      const maverick = yield* MaverickSupervisor
+      const owner = yield* maverick.getSessionOwner(sessionId)
+      if (!owner || owner.actorId !== actor.userId) {
+        return yield* new Unauthorized({
+          actorId: actor.userId,
+          action,
+          reason: `Staff user "${actor.handle}" cannot access another user's agent session`
+        })
+      }
+    })
+
   const AgentGroupLive = HttpApiBuilder.group(MvryksApi, "agent", (handlers) =>
     handlers
-      .handle("status", () => MaverickSupervisor.use((s) => s.getSupervisorStatus))
+      .handle("status", () =>
+        Effect.gen(function*() {
+          const actor = yield* requireUserActor
+          const maverick = yield* MaverickSupervisor
+          if (actor.role !== "owner") {
+            const activeOwner = yield* maverick.getActiveWorkerOwner
+            if (!activeOwner || activeOwner.actorId !== actor.userId) {
+              return {
+                status: "stopped" as const,
+                actorHandle: null,
+                matterId: null,
+                workspaceCwd: null,
+                lastError: null,
+                session: null
+              }
+            }
+          }
+          return yield* maverick.getSupervisorStatus
+        })
+      )
       .handle("start", ({ payload }) =>
         Effect.gen(function*() {
           const profiles = yield* AssignmentProfileService
           const actor = yield* requireUserActor
+          if (actor.role !== "owner" && payload.agentDir !== undefined) {
+            return yield* new Unauthorized({
+              actorId: actor.userId,
+              action: "agent.start",
+              reason: "Staff users cannot override agentDir on worker startup"
+            })
+          }
           const matterIds = payload.matterIds ?? (payload.matterId ? [payload.matterId] : [])
           const server = yield* HttpServer.HttpServer
           const port = NetAddress.isInetAddress(server.address) ? server.address.port : 0
@@ -390,9 +576,7 @@ const makeApiLayer = (params: {
               ? { enforceOsIsolation: payload.enforceOsIsolation }
               : {}),
             mcpServerUrl: `http://127.0.0.1:${port}/mcp`,
-            mcpServerHeaders: { Authorization: `Bearer ${token}` },
             ...(payload.threadId !== undefined ? { threadId: payload.threadId } : {}),
-            ...(payload.agentDir !== undefined ? { agentDir: payload.agentDir } : {}),
             ...(payload.noExtensions !== undefined ? { noExtensions: payload.noExtensions } : {})
           })
           return {
@@ -403,50 +587,139 @@ const makeApiLayer = (params: {
           }
         })
       )
-      .handle("stop", () => MaverickSupervisor.use((s) => s.stop).pipe(Effect.as({ stopped: true })))
+      .handle("stop", () =>
+        Effect.gen(function*() {
+          const actor = yield* requireUserActor
+          const maverick = yield* MaverickSupervisor
+          if (actor.role !== "owner") {
+            const active = yield* maverick.listWorkers
+            if (active.some((w) => w.actorId !== actor.userId)) {
+              return yield* new Unauthorized({
+                actorId: actor.userId,
+                action: "agent.stop",
+                reason: "Only human owner can stop other users' active agent workers"
+              })
+            }
+          }
+          yield* maverick.stop
+          return { stopped: true }
+        })
+      )
       .handle("newSession", () =>
-        MaverickSupervisor.use((s) => s.newSession).pipe(Effect.map((started) => ({ started })))
+        Effect.gen(function*() {
+          const actor = yield* requireUserActor
+          yield* requireActiveWorkerOwnership(actor, "agent.newSession")
+          const started = yield* MaverickSupervisor.use((s) => s.newSession)
+          return { started }
+        })
       )
       .handle("prompt", ({ payload }) =>
-        MaverickSupervisor.use((s) => s.prompt(payload.message)).pipe(
-          Effect.map((disposition) => ({ disposition }))
-        )
+        Effect.gen(function*() {
+          const actor = yield* requireUserActor
+          yield* requireActiveWorkerOwnership(actor, "agent.prompt")
+          const disposition = yield* MaverickSupervisor.use((s) => s.prompt(payload.message))
+          return { disposition }
+        })
       )
-      .handle("abort", () => MaverickSupervisor.use((s) => s.abort).pipe(Effect.as({ aborted: true })))
+      .handle("abort", () =>
+        Effect.gen(function*() {
+          const actor = yield* requireUserActor
+          yield* requireActiveWorkerOwnership(actor, "agent.abort")
+          yield* MaverickSupervisor.use((s) => s.abort)
+          return { aborted: true }
+        })
+      )
       .handle("listSessions", ({ query }) =>
-        MaverickSupervisor.use((s) =>
-          s.listSessions({
+        Effect.gen(function*() {
+          const actor = yield* requireUserActor
+          if (actor.role !== "owner" && (query.cwd !== undefined || query.agentDir !== undefined)) {
+            return yield* new Unauthorized({
+              actorId: actor.userId,
+              action: "agent.sessions.list",
+              reason: "Staff users cannot supply custom cwd or agentDir for session listing"
+            })
+          }
+          const maverick = yield* MaverickSupervisor
+          const sessions = yield* maverick.listSessions({
             ...(query.cwd !== undefined ? { cwd: query.cwd } : {}),
             ...(query.agentDir !== undefined ? { agentDir: query.agentDir } : {}),
             ...(query.all !== undefined ? { all: query.all } : {})
           })
-        )
+          if (actor.role === "owner") return sessions
+          const filtered: Array<(typeof sessions)[number]> = []
+          for (const sess of sessions) {
+            const owner = yield* maverick.getSessionOwner(sess.id)
+            if (owner?.actorId === actor.userId) filtered.push(sess)
+          }
+          return filtered
+        })
       )
       .handle("getSession", ({ params, query }) =>
-        MaverickSupervisor.use((s) =>
-          s.getSession({
-            sessionIdOrPath: safeDecodeParam(params.id),
-            ...(query.cwd !== undefined ? { cwd: query.cwd } : {}),
-            ...(query.agentDir !== undefined ? { agentDir: query.agentDir } : {})
-          })
-        )
+        Effect.gen(function*() {
+          const actor = yield* requireUserActor
+          const sessionId = safeDecodeParam(params.id)
+          if (actor.role !== "owner" && (query.cwd !== undefined || query.agentDir !== undefined)) {
+            return yield* new Unauthorized({
+              actorId: actor.userId,
+              action: "agent.sessions.get",
+              reason: "Staff users cannot supply custom cwd or agentDir for session lookup"
+            })
+          }
+          yield* requireSessionOwnership(sessionId, actor, "agent.sessions.get")
+          return yield* MaverickSupervisor.use((s) =>
+            s.getSession({
+              sessionIdOrPath: sessionId,
+              ...(query.cwd !== undefined ? { cwd: query.cwd } : {}),
+              ...(query.agentDir !== undefined ? { agentDir: query.agentDir } : {})
+            })
+          )
+        })
       )
       .handle("forkSession", ({ params, payload }) =>
-        MaverickSupervisor.use((s) =>
-          s.forkSession({
-            sessionIdOrPath: safeDecodeParam(params.id),
-            ...(payload.cwd !== undefined ? { cwd: payload.cwd } : {}),
-            ...(payload.targetCwd !== undefined ? { targetCwd: payload.targetCwd } : {}),
-            ...(payload.agentDir !== undefined ? { agentDir: payload.agentDir } : {})
-          })
-        )
+        Effect.gen(function*() {
+          const actor = yield* requireUserActor
+          const sessionId = safeDecodeParam(params.id)
+          if (
+            actor.role !== "owner" &&
+            (payload.cwd !== undefined || payload.targetCwd !== undefined || payload.agentDir !== undefined)
+          ) {
+            return yield* new Unauthorized({
+              actorId: actor.userId,
+              action: "agent.sessions.fork",
+              reason: "Staff users cannot supply custom cwd, targetCwd, or agentDir when forking"
+            })
+          }
+          yield* requireSessionOwnership(sessionId, actor, "agent.sessions.fork")
+          return yield* MaverickSupervisor.use((s) =>
+            s.forkSession({
+              sessionIdOrPath: sessionId,
+              ...(payload.cwd !== undefined ? { cwd: payload.cwd } : {}),
+              ...(payload.targetCwd !== undefined ? { targetCwd: payload.targetCwd } : {}),
+              ...(payload.agentDir !== undefined ? { agentDir: payload.agentDir } : {})
+            })
+          )
+        })
       )
       .handle("disposeSession", ({ params }) =>
-        MaverickSupervisor.use((s) => s.disposeSession(safeDecodeParam(params.id)))
+        Effect.gen(function*() {
+          const actor = yield* requireUserActor
+          const sessionId = safeDecodeParam(params.id)
+          yield* requireSessionOwnership(sessionId, actor, "agent.sessions.dispose")
+          return yield* MaverickSupervisor.use((s) => s.disposeSession(sessionId))
+        })
       )
       .handle("submitRun", ({ payload }) =>
         Effect.gen(function*() {
+          const actor = yield* requireUserActor
           const maverick = yield* MaverickSupervisor
+          if (payload.assignmentId !== undefined) {
+            yield* requireAssignmentOwnership(payload.assignmentId, actor, "agent.runs.submit")
+          } else {
+            yield* requireActiveWorkerOwnership(actor, "agent.runs.submit")
+          }
+          if (payload.sessionId !== undefined && payload.sessionId !== "current") {
+            yield* requireSessionOwnership(payload.sessionId, actor, "agent.runs.submit")
+          }
           if (payload.assignmentId !== undefined) {
             const assignmentId = payload.assignmentId
             yield* Effect.gen(function*() {
@@ -465,27 +738,88 @@ const makeApiLayer = (params: {
         })
       )
       .handle("getRunStatus", ({ params }) =>
-        MaverickSupervisor.use((s) => s.getRunStatus(safeDecodeParam(params.runId)))
+        Effect.gen(function*() {
+          const actor = yield* requireUserActor
+          const runId = safeDecodeParam(params.runId)
+          const maverick = yield* MaverickSupervisor
+          if (actor.role !== "owner") {
+            const owner = yield* maverick.getRunOwner(runId)
+            if (!owner || owner.actorId !== actor.userId) {
+              return yield* new Unauthorized({
+                actorId: actor.userId,
+                action: "agent.runs.status",
+                reason: `Staff user "${actor.handle}" cannot inspect another user's run`
+              })
+            }
+          }
+          return yield* maverick.getRunStatus(runId)
+        })
       )
       .handle("abortRun", ({ params }) =>
-        MaverickSupervisor.use((s) => s.abortRun(safeDecodeParam(params.runId)))
+        Effect.gen(function*() {
+          const actor = yield* requireUserActor
+          const runId = safeDecodeParam(params.runId)
+          const maverick = yield* MaverickSupervisor
+          if (actor.role !== "owner") {
+            const owner = yield* maverick.getRunOwner(runId)
+            if (!owner || owner.actorId !== actor.userId) {
+              return yield* new Unauthorized({
+                actorId: actor.userId,
+                action: "agent.runs.abort",
+                reason: `Staff user "${actor.handle}" cannot abort another user's run`
+              })
+            }
+          }
+          return yield* maverick.abortRun(runId)
+        })
       )
       .handle("steer", ({ payload }) =>
-        MaverickSupervisor.use((s) => s.steer(payload.message, payload.sessionId))
+        Effect.gen(function*() {
+          const actor = yield* requireUserActor
+          if (payload.sessionId && payload.sessionId !== "current") {
+            yield* requireSessionOwnership(payload.sessionId, actor, "agent.steer")
+          } else {
+            yield* requireActiveWorkerOwnership(actor, "agent.steer")
+          }
+          return yield* MaverickSupervisor.use((s) => s.steer(payload.message, payload.sessionId))
+        })
       )
       .handle("followUp", ({ payload }) =>
-        MaverickSupervisor.use((s) => s.followUp(payload.message, payload.sessionId))
+        Effect.gen(function*() {
+          const actor = yield* requireUserActor
+          if (payload.sessionId && payload.sessionId !== "current") {
+            yield* requireSessionOwnership(payload.sessionId, actor, "agent.followUp")
+          } else {
+            yield* requireActiveWorkerOwnership(actor, "agent.followUp")
+          }
+          return yield* MaverickSupervisor.use((s) => s.followUp(payload.message, payload.sessionId))
+        })
       )
-      .handle("listProfiles", () => AssignmentProfileService.use((s) => s.listProfiles))
+      .handle("listProfiles", () =>
+        Effect.gen(function*() {
+          yield* requireUserActor
+          return yield* AssignmentProfileService.use((s) => s.listProfiles)
+        })
+      )
       .handle("assignWorker", ({ payload }) =>
         Effect.gen(function*() {
           const actor = yield* requireUserActor
+          if (actor.role !== "owner" && payload.sharedAgentDir !== undefined) {
+            return yield* new Unauthorized({
+              actorId: actor.userId,
+              action: "agent.assign",
+              reason: "Only human owner may override sharedAgentDir"
+            })
+          }
           const profiles = yield* AssignmentProfileService
+          const server = yield* HttpServer.HttpServer
+          const port = NetAddress.isInetAddress(server.address) ? server.address.port : 0
           return yield* profiles
             .assignWorker({
               actorHandle: actor.handle,
               profileId: payload.profileId,
               dbPath,
+              mcpServerUrl: `http://127.0.0.1:${port}/mcp`,
               ...(payload.matterIds !== undefined ? { matterIds: payload.matterIds } : {}),
               ...(payload.capabilities !== undefined ? { capabilities: payload.capabilities } : {}),
               ...(payload.sharedAgentDir !== undefined ? { sharedAgentDir: payload.sharedAgentDir } : {}),
@@ -497,14 +831,24 @@ const makeApiLayer = (params: {
         })
       )
       .handle("listAssignments", ({ query }) =>
-        AssignmentProfileService.use((s) =>
-          s.listAssignments({
-            ...(query.profileId !== undefined ? { profileId: query.profileId } : {}),
-            ...(query.status !== undefined ? { status: query.status } : {})
-          })
-        )
+        Effect.gen(function*() {
+          const actor = yield* requireUserActor
+          const records = yield* AssignmentProfileService.use((s) =>
+            s.listAssignments({
+              ...(query.profileId !== undefined ? { profileId: query.profileId } : {}),
+              ...(query.status !== undefined ? { status: query.status } : {})
+            })
+          )
+          return actor.role === "owner" ? records : records.filter((r) => r.actorId === actor.userId)
+        })
       )
-      .handle("listWorkers", () => MaverickSupervisor.use((s) => s.listWorkers))
+      .handle("listWorkers", () =>
+        Effect.gen(function*() {
+          const actor = yield* requireUserActor
+          const workers = yield* MaverickSupervisor.use((s) => s.listWorkers)
+          return actor.role === "owner" ? workers : workers.filter((w) => w.actorId === actor.userId)
+        })
+      )
       .handle("stopWorker", ({ params }) =>
         Effect.gen(function*() {
           const actor = yield* requireUserActor
@@ -516,15 +860,25 @@ const makeApiLayer = (params: {
         })
       )
       .handle("listProviderCredentials", ({ query }) =>
-        AssignmentProfileService.use((s) =>
-          s.listProviderCredentials(
-            query.sharedAgentDir !== undefined ? { sharedAgentDir: query.sharedAgentDir } : undefined
+        Effect.gen(function*() {
+          const actor = yield* requireUserActor
+          if (query.sharedAgentDir !== undefined && actor.role !== "owner") {
+            return yield* new Unauthorized({
+              actorId: actor.userId,
+              action: "provider.credentials.list",
+              reason: "Only human owner may query a custom sharedAgentDir"
+            })
+          }
+          return yield* AssignmentProfileService.use((s) =>
+            s.listProviderCredentials(
+              query.sharedAgentDir !== undefined ? { sharedAgentDir: query.sharedAgentDir } : undefined
+            )
           )
-        )
+        })
       )
       .handle("setProviderCredential", ({ payload }) =>
         Effect.gen(function*() {
-          const actor = yield* requireUserActor
+          const actor = yield* requireHumanOwner("provider.credentials.set")
           const profiles = yield* AssignmentProfileService
           return yield* profiles.setProviderCredential({
             actorHandle: actor.handle,
@@ -537,7 +891,7 @@ const makeApiLayer = (params: {
       )
       .handle("removeProviderCredential", ({ params, payload }) =>
         Effect.gen(function*() {
-          const actor = yield* requireUserActor
+          const actor = yield* requireHumanOwner("provider.credentials.remove")
           const profiles = yield* AssignmentProfileService
           return yield* profiles.removeProviderCredential({
             actorHandle: actor.handle,
@@ -552,8 +906,19 @@ const makeApiLayer = (params: {
     handlers
       .handle("executeCapability", ({ headers, payload }) =>
         Effect.gen(function*() {
+          const workerAuth = yield* requireWorkerAssignmentPrincipal(
+            headers["x-mvryks-assignment"],
+            "worker.capability.execute"
+          )
           const policy = yield* PolicyService
-          const assignment = yield* policy.resolveTrustedAssignment(headers["x-mvryks-assignment"])
+          const assignment = yield* policy.resolveTrustedAssignment(workerAuth.assignmentId)
+          if (assignment.actorId !== workerAuth.actor.userId) {
+            return yield* new Unauthorized({
+              actorId: workerAuth.actor.userId,
+              action: "worker.capability.execute",
+              reason: "Worker token actor does not match assignment actor"
+            })
+          }
           return yield* executeCapability(payload.capability, assignment.actorHandle, payload.payload, {
             assignment,
             channel: "codemode"
@@ -562,10 +927,21 @@ const makeApiLayer = (params: {
       )
       .handle("startCodemodeRun", ({ headers, payload }) =>
         Effect.gen(function*() {
+          const workerAuth = yield* requireWorkerAssignmentPrincipal(
+            headers["x-mvryks-assignment"],
+            "codemode.run.start"
+          )
           const policy = yield* PolicyService
           const actors = yield* ActorService
           const codeMode = yield* CodeModeService
-          const assignment = yield* policy.resolveTrustedAssignment(headers["x-mvryks-assignment"])
+          const assignment = yield* policy.resolveTrustedAssignment(workerAuth.assignmentId)
+          if (assignment.actorId !== workerAuth.actor.userId) {
+            return yield* new Unauthorized({
+              actorId: workerAuth.actor.userId,
+              action: "codemode.run.start",
+              reason: "Worker token actor does not match assignment actor"
+            })
+          }
           const actor = yield* actors.resolveActor(assignment.actorHandle, "agent")
           yield* policy.enforce({
             assignment,
@@ -585,10 +961,21 @@ const makeApiLayer = (params: {
       )
       .handle("finishCodemodeRun", ({ headers, payload }) =>
         Effect.gen(function*() {
+          const workerAuth = yield* requireWorkerAssignmentPrincipal(
+            headers["x-mvryks-assignment"],
+            "codemode.run.finish"
+          )
           const policy = yield* PolicyService
           const actors = yield* ActorService
           const codeMode = yield* CodeModeService
-          const assignment = yield* policy.resolveTrustedAssignment(headers["x-mvryks-assignment"])
+          const assignment = yield* policy.resolveTrustedAssignment(workerAuth.assignmentId)
+          if (assignment.actorId !== workerAuth.actor.userId) {
+            return yield* new Unauthorized({
+              actorId: workerAuth.actor.userId,
+              action: "codemode.run.finish",
+              reason: "Worker token actor does not match assignment actor"
+            })
+          }
           const actor = yield* actors.resolveActor(assignment.actorHandle, "agent")
           yield* policy.enforce({
             assignment,
@@ -626,12 +1013,7 @@ const makeExtraRoutes = (params: { readonly token: string }) => {
     Effect.gen(function*() {
       const candidate = extractBearerToken(req)
       if (!candidate) return null as AuthPrincipal | null
-      if (verifyTokenConstantTime(token, candidate)) return { kind: "service" } as AuthPrincipal
-      const auth = yield* AuthService
-      const principal = yield* auth.resolveToken(candidate)
-      return principal === null
-        ? null
-        : ({ kind: "user", actor: principal.actor, tokenId: principal.tokenId } as AuthPrincipal)
+      return yield* resolveBearerPrincipal(token, candidate)
     })
 
   const withAuth = <E, R>(
@@ -647,6 +1029,27 @@ const makeExtraRoutes = (params: { readonly token: string }) => {
       return yield* handler(req, auth)
     })
 
+  const withUserAuth = <E, R>(
+    action: string,
+    handler: (
+      req: HttpServerRequest.HttpServerRequest,
+      actor: ActorContext
+    ) => Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>
+  ) =>
+    withAuth((req, auth) =>
+      auth.kind !== "user" || auth.actor.performerKind !== "human"
+        ? Effect.succeed(
+            domainErrorResponse(
+              new Unauthorized({
+                actorId: auth.kind === "worker_assignment" ? auth.actor.userId : "service",
+                action,
+                reason: "A per-user human bearer token is required for this endpoint"
+              })
+            )
+          )
+        : handler(req, auth.actor)
+    )
+
   const runDomain = <A, R>(effect: Effect.Effect<A, DomainError, R>) =>
     Effect.result(effect).pipe(
       Effect.map((res) =>
@@ -657,11 +1060,11 @@ const makeExtraRoutes = (params: { readonly token: string }) => {
     )
 
   return HttpRouter.addAll([
-    // SSE stream for Maverick RPC events and JobService updates
+    // SSE stream for canonical AG-UI events and JobService updates (human user principal only)
     HttpRouter.route(
       "GET",
       "/events",
-      withAuth(() =>
+      withUserAuth("events.subscribe", (_req, actor) =>
         Effect.gen(function*() {
           const maverick = yield* MaverickSupervisor
           const jobs = yield* JobService
@@ -676,14 +1079,16 @@ const makeExtraRoutes = (params: { readonly token: string }) => {
 
               const unsubMaverick = maverick.subscribe((event) => {
                 const timestamp = new Date().toISOString()
-                push(
-                  formatSseEvent("maverick", {
-                    channel: "maverick",
-                    event,
-                    timestamp
-                  })
-                )
                 for (const aguiEvent of toAguiEvents(event)) {
+                  if (actor.role !== "owner") {
+                    const eventAssignmentId =
+                      typeof (aguiEvent as { readonly assignmentId?: unknown }).assignmentId === "string"
+                        ? (aguiEvent as { readonly assignmentId: string }).assignmentId
+                        : null
+                    if (!eventAssignmentId || !maverick.isAssignmentOwnedBySync(eventAssignmentId, actor.userId)) {
+                      continue
+                    }
+                  }
                   push(
                     formatSseEvent("agui", {
                       channel: "agui",
@@ -695,6 +1100,9 @@ const makeExtraRoutes = (params: { readonly token: string }) => {
               })
 
               const unsubJobs = jobs.subscribe((job) => {
+                if (actor.role !== "owner" && job.actorUserId !== actor.userId) {
+                  return
+                }
                 push(
                   formatSseEvent("job", {
                     channel: "job",
@@ -734,18 +1142,11 @@ const makeExtraRoutes = (params: { readonly token: string }) => {
     HttpRouter.route(
       "POST",
       "/capability",
-      withAuth((req, auth) =>
+      withUserAuth("capability.execute", (req, actor) =>
         runDomain(
           Effect.gen(function*() {
-            if (auth.kind !== "user") {
-              return yield* new Unauthorized({
-                actorId: "service",
-                action: "capability.execute",
-                reason: "A per-user bearer token is required for direct capability execution"
-              })
-            }
             const env = yield* decodeJsonBody(req, CapabilityEnvelopeSchema)
-            return yield* executeCapability(env.capability, auth.actor.handle, env.payload)
+            return yield* executeCapability(env.capability, actor.handle, env.payload)
           })
         )
       )
@@ -754,10 +1155,20 @@ const makeExtraRoutes = (params: { readonly token: string }) => {
     HttpRouter.route(
       "POST",
       "/agent/newSession",
-      withAuth(() =>
+      withUserAuth("agent.newSession", (_req, actor) =>
         runDomain(
           Effect.gen(function*() {
             const maverick = yield* MaverickSupervisor
+            if (actor.role !== "owner") {
+              const activeOwner = yield* maverick.getActiveWorkerOwner
+              if (!activeOwner || activeOwner.actorId !== actor.userId) {
+                return yield* new Unauthorized({
+                  actorId: actor.userId,
+                  action: "agent.newSession",
+                  reason: `Staff user "${actor.handle}" has no active owned worker runtime`
+                })
+              }
+            }
             const started = yield* maverick.newSession
             return { started }
           })
@@ -768,16 +1179,30 @@ const makeExtraRoutes = (params: { readonly token: string }) => {
     HttpRouter.route(
       "POST",
       "/agent/sessions/list",
-      withAuth((req) =>
+      withUserAuth("agent.sessions.list", (req, actor) =>
         runDomain(
           Effect.gen(function*() {
             const maverick = yield* MaverickSupervisor
             const p = yield* decodeJsonBody(req, AgentSessionListInputSchema)
-            return yield* maverick.listSessions({
+            if (actor.role !== "owner" && (p.cwd !== undefined || p.agentDir !== undefined)) {
+              return yield* new Unauthorized({
+                actorId: actor.userId,
+                action: "agent.sessions.list",
+                reason: "Staff users cannot supply custom cwd or agentDir for session listing"
+              })
+            }
+            const sessions = yield* maverick.listSessions({
               ...(p.cwd !== undefined ? { cwd: p.cwd } : {}),
               ...(p.agentDir !== undefined ? { agentDir: p.agentDir } : {}),
               ...(p.all !== undefined ? { all: p.all } : {})
             })
+            if (actor.role === "owner") return sessions
+            const filtered: Array<(typeof sessions)[number]> = []
+            for (const sess of sessions) {
+              const owner = yield* maverick.getSessionOwner(sess.id)
+              if (owner?.actorId === actor.userId) filtered.push(sess)
+            }
+            return filtered
           })
         )
       )
@@ -786,11 +1211,28 @@ const makeExtraRoutes = (params: { readonly token: string }) => {
     HttpRouter.route(
       "POST",
       "/agent/sessions/show",
-      withAuth((req) =>
+      withUserAuth("agent.sessions.get", (req, actor) =>
         runDomain(
           Effect.gen(function*() {
             const maverick = yield* MaverickSupervisor
             const p = yield* decodeJsonBody(req, AgentSessionShowInputSchema)
+            if (actor.role !== "owner") {
+              if (p.cwd !== undefined || p.agentDir !== undefined) {
+                return yield* new Unauthorized({
+                  actorId: actor.userId,
+                  action: "agent.sessions.get",
+                  reason: "Staff users cannot supply custom cwd or agentDir for session lookup"
+                })
+              }
+              const owner = yield* maverick.getSessionOwner(p.sessionId)
+              if (!owner || owner.actorId !== actor.userId) {
+                return yield* new Unauthorized({
+                  actorId: actor.userId,
+                  action: "agent.sessions.get",
+                  reason: `Staff user "${actor.handle}" cannot access another user's agent session`
+                })
+              }
+            }
             return yield* maverick.getSession({
               sessionIdOrPath: p.sessionId,
               ...(p.cwd !== undefined ? { cwd: p.cwd } : {}),
@@ -804,11 +1246,28 @@ const makeExtraRoutes = (params: { readonly token: string }) => {
     HttpRouter.route(
       "POST",
       "/agent/sessions/fork",
-      withAuth((req) =>
+      withUserAuth("agent.sessions.fork", (req, actor) =>
         runDomain(
           Effect.gen(function*() {
             const maverick = yield* MaverickSupervisor
             const p = yield* decodeJsonBody(req, AgentSessionForkInputSchema)
+            if (actor.role !== "owner") {
+              if (p.cwd !== undefined || p.targetCwd !== undefined || p.agentDir !== undefined) {
+                return yield* new Unauthorized({
+                  actorId: actor.userId,
+                  action: "agent.sessions.fork",
+                  reason: "Staff users cannot supply custom cwd, targetCwd, or agentDir when forking"
+                })
+              }
+              const owner = yield* maverick.getSessionOwner(p.sessionId)
+              if (!owner || owner.actorId !== actor.userId) {
+                return yield* new Unauthorized({
+                  actorId: actor.userId,
+                  action: "agent.sessions.fork",
+                  reason: `Staff user "${actor.handle}" cannot fork another user's agent session`
+                })
+              }
+            }
             return yield* maverick.forkSession({
               sessionIdOrPath: p.sessionId,
               ...(p.cwd !== undefined ? { cwd: p.cwd } : {}),
@@ -848,6 +1307,53 @@ export const runServiceDaemon = (options: ServiceDaemonOptions) =>
 
     const extraRoutesLayer = makeExtraRoutes({ token })
 
+    const McpWorkerAuthMiddleware = HttpRouter.middleware(
+      Effect.gen(function*() {
+        const auth = yield* AuthService
+        const policy = yield* PolicyService
+        return (httpEffect) =>
+          Effect.gen(function*() {
+            const req = yield* HttpServerRequest.HttpServerRequest
+            const bearer = extractBearerToken(req)
+            if (!bearer) {
+              return unauthorizedResponse()
+            }
+            const worker = yield* auth.resolveWorkerToken(bearer)
+            if (!worker) {
+              return domainErrorResponse(
+                new Unauthorized({
+                  actorId: "unknown",
+                  action: "mcp.http",
+                  reason: "Missing, invalid, or revoked worker bearer token for /mcp"
+                })
+              )
+            }
+            const rawHeader = req.headers["x-mvryks-assignment"]
+            const headerAssignmentId = typeof rawHeader === "string" ? rawHeader.trim() : ""
+            if (!headerAssignmentId || headerAssignmentId !== worker.assignmentId) {
+              return domainErrorResponse(
+                new Unauthorized({
+                  actorId: worker.actor.userId,
+                  action: "mcp.http",
+                  reason: "Unauthorized: x-mvryks-assignment must match the authenticated worker assignment"
+                })
+              )
+            }
+            const assignmentRes = yield* Effect.result(policy.resolveTrustedAssignment(worker.assignmentId))
+            if (Result.isFailure(assignmentRes) || assignmentRes.success.actorId !== worker.actor.userId) {
+              return domainErrorResponse(
+                new Unauthorized({
+                  actorId: worker.actor.userId,
+                  action: "mcp.http",
+                  reason: "Unauthorized: assignment unavailable or actor mismatch for /mcp worker token"
+                })
+              )
+            }
+            return yield* httpEffect
+          })
+      })
+    )
+
     const mcpHttpLayer = McpServer.layerHttp({
       name: "mvryks",
       version: "0.1.0",
@@ -856,10 +1362,10 @@ export const runServiceDaemon = (options: ServiceDaemonOptions) =>
       path: "/mcp",
       protocols: MVRYKS_MCP_PROTOCOLS,
       registrations: makeMvryksMcpRegistrations("owner", undefined, {
-        expectedBearerToken: token,
+        requireWorkerToken: true,
         restrictUnscopedByDefault: true
       })
-    })
+    }).pipe(Layer.provide(McpWorkerAuthMiddleware.layer))
 
     const serveLayer = HttpRouter.serve(Layer.mergeAll(apiRoutesLayer, extraRoutesLayer, mcpHttpLayer), {
       disableLogger: true,

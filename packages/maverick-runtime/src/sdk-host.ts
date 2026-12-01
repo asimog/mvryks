@@ -6,9 +6,9 @@
  * and `mvryks-guard` without spawning a Pi CLI subprocess.
  */
 
-import { existsSync } from "node:fs";
+import { existsSync, lstatSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 
 import {
   type AgentSession,
@@ -63,6 +63,7 @@ export interface AssembledAgentContext {
   readonly skills?: ReadonlyArray<MvryksSkillDescriptor>;
   readonly promptSections?: Readonly<Record<string, string>>;
   readonly clarifications?: ReadonlyArray<{ readonly question: string; readonly reason: string }>;
+  readonly allowedCapabilities?: ReadonlyArray<string> | undefined;
 }
 
 export interface MaverickSessionHostOptions {
@@ -117,6 +118,8 @@ export interface MaverickSessionHostOptions {
   allowCodemodeWrites?: boolean | undefined;
   /** Host-assembled context (legal fields, instructions, skills, prompt sections). */
   assembledContext?: AssembledAgentContext | undefined;
+  /** Assignment capability allowlist enforced by the Pi tool_call guard. */
+  allowedCapabilities?: ReadonlyArray<string> | undefined;
   /** Staged SDK documentation root for creator workers. */
   sdkDocsDir?: string | undefined;
 }
@@ -237,6 +240,31 @@ function buildMcpConfig(options: {
   });
 }
 
+const normalizeForCompare = (value: string): string => {
+  const resolved = resolve(value);
+  return process.platform === "win32" ? resolved.toLowerCase() : resolved;
+};
+
+const canonicalizePath = (target: string): string => {
+  const resolved = resolve(target);
+  try {
+    return realpathSync.native(resolved);
+  } catch {
+    const parent = dirname(resolved);
+    if (parent !== resolved) {
+      return join(canonicalizePath(parent), resolved.slice(parent.length).replace(/^[/\\]+/, ""));
+    }
+    return resolved;
+  }
+};
+
+const isPathContained = (rootPath: string, candidatePath: string): boolean => {
+  const rootCanonical = normalizeForCompare(canonicalizePath(rootPath));
+  const candCanonical = normalizeForCompare(canonicalizePath(candidatePath));
+  const rel = relative(rootCanonical, candCanonical);
+  return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
+};
+
 async function resolveSessionManager(options: {
   cwd: string;
   agentDir: string;
@@ -253,8 +281,15 @@ async function resolveSessionManager(options: {
     return SessionManager.create(options.cwd, sessionDir);
   }
 
-  if (sessionId.endsWith(".jsonl") && existsSync(sessionId)) {
-    return SessionManager.open(sessionId, sessionDir, options.cwd);
+  if (sessionId.endsWith(".jsonl") || sessionId.includes("/") || sessionId.includes("\\") || sessionId.includes("..")) {
+    const candidate = resolve(options.cwd, sessionId);
+    if (!isPathContained(sessionDir, candidate)) {
+      throw new Error(`Session path "${sessionId}" escapes sessions directory "${sessionDir}"`);
+    }
+    if (!existsSync(candidate) || lstatSync(candidate).isSymbolicLink() || !sessionId.endsWith(".jsonl")) {
+      throw new Error(`Session "${sessionId}" not found in ${sessionDir}`);
+    }
+    return SessionManager.open(canonicalizePath(candidate), sessionDir, options.cwd);
   }
 
   const exactPath = SessionManager.findById(options.cwd, sessionId, sessionDir);
@@ -305,6 +340,8 @@ export async function createMaverickSessionHost(
       })
     : undefined;
 
+  let allowedCapabilities: ReadonlyArray<string> | undefined =
+    options.assembledContext?.allowedCapabilities ?? options.allowedCapabilities;
   const profileId = options.profileId ?? process.env.MAVERICK_PROFILE_ID ?? "maverick-legal";
   const effectiveAssignmentId = options.assignmentId ?? process.env.MAVERICK_ASSIGNMENT_ID;
   const sdkDocRoots =
@@ -404,7 +441,14 @@ export async function createMaverickSessionHost(
       }),
     },
     { name: "mvryks-context", factory: createMvryksContextExtension(() => contextProvider) },
-    { name: "mvryks-guard", factory: createMvryksGuardExtension() },
+    {
+      name: "mvryks-guard",
+      factory: createMvryksGuardExtension({
+        profileId,
+        assignmentId: effectiveAssignmentId,
+        getAllowedCapabilities: () => allowedCapabilities,
+      }),
+    },
   ];
 
   const bundledSkillsDir = resolveBundledSkillsDir();
@@ -589,6 +633,9 @@ export async function createMaverickSessionHost(
   const updateAssembledContext = (next?: AssembledAgentContext): void => {
     contextProvider.instructions = next?.instructions;
     contextProvider.promptSections = next?.promptSections;
+    if (next?.allowedCapabilities !== undefined) {
+      allowedCapabilities = next.allowedCapabilities;
+    }
     const nextSkills = next?.skills ?? [];
     availableSkills = [
       ...bundledSkills,

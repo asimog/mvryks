@@ -23,6 +23,7 @@ import { ApprovalService } from "./ApprovalService.ts"
 import { AuditService } from "./AuditService.ts"
 import { requireMatterAccess } from "./Authorization.ts"
 import { DocumentService, type DocumentWithVersions } from "./DocumentService.ts"
+import type { ExtractedTextPage } from "./DocumentExtraction.ts"
 import { PolicyService } from "./PolicyService.ts"
 import { resolveSafeSubpath } from "./WorkerWorkspaceService.ts"
 import { WorkspaceService } from "./WorkspaceService.ts"
@@ -70,7 +71,16 @@ export class FileBrokerService extends Context.Service<
     readonly extractText: (
       ctx: BrokerContext,
       input: { readonly matterId: string; readonly documentId: string }
-    ) => Effect.Effect<{ readonly documentId: string; readonly sha256: string; readonly extractedText: string }, NotFound | Unauthorized | ApprovalRequired | ValidationFailed | StorageError>
+    ) => Effect.Effect<
+      {
+        readonly documentId: string
+        readonly sha256: string
+        readonly extractedText: string
+        readonly format?: string
+        readonly pages?: ReadonlyArray<ExtractedTextPage>
+      },
+      NotFound | Unauthorized | ApprovalRequired | ValidationFailed | StorageError
+    >
     readonly createDraft: (
       ctx: BrokerContext,
       input: {
@@ -167,20 +177,25 @@ export class FileBrokerService extends Context.Service<
           })
         })
 
-      const readValidatedBytes = (ctx: BrokerContext, matterSlug: string, doc: Document) =>
+      const extractValidatedText = (
+        ctx: BrokerContext,
+        matterSlug: string,
+        doc: Document,
+        options?: { readonly verifyRecordedHash?: boolean }
+      ) =>
         Effect.gen(function*() {
           const ws = yield* workspace.getWorkspace
           const matterFolder = nodePath.resolve(ws.rootPath, "Matters", matterSlug)
           const safeAbs = yield* resolveSafeSubpath(matterFolder, doc.relativePath)
-          const snap = yield* documents.readDocumentBytes(ctx.actor, doc.id)
-          if (nodePath.resolve(snap.absPath) !== safeAbs) {
+          const extracted = yield* documents.extractDocumentText(ctx.actor, doc.id, options)
+          if (nodePath.resolve(extracted.absPath) !== safeAbs) {
             return yield* new Unauthorized({
               actorId: ctx.actor.userId,
               action: "file_broker.read",
               reason: "Canonical path mismatch"
             })
           }
-          return snap
+          return extracted
         })
 
       const listAssignedFiles = Effect.fn("FileBrokerService.listAssignedFiles")(function*(
@@ -252,8 +267,10 @@ export class FileBrokerService extends Context.Service<
             reason: `Document "${hist.document.id}" is not marked as original_evidence`
           })
         }
-        const snap = yield* readValidatedBytes(ctx, matter.slug, hist.document)
-        const content = Buffer.from(snap.bytes).toString("utf8")
+        const snap = yield* extractValidatedText(ctx, matter.slug, hist.document, {
+          verifyRecordedHash: true
+        })
+        const content = snap.text
         yield* Effect.ignore(
           audit.append({
             actorUserId: ctx.actor.userId,
@@ -265,7 +282,7 @@ export class FileBrokerService extends Context.Service<
             correlationId: ctx.assignment?.correlationId ?? null,
             assignmentId: ctx.assignment?.assignmentId ?? null,
             workerId: ctx.assignment?.workerId ?? null,
-            detail: { sha256: snap.latestVersion.sha256 }
+            detail: { sha256: snap.latestVersion.sha256, format: snap.format }
           })
         )
         return {
@@ -300,8 +317,8 @@ export class FileBrokerService extends Context.Service<
             docStatus: hist.document.status
           }
         })
-        const snap = yield* readValidatedBytes(ctx, matter.slug, hist.document)
-        const content = Buffer.from(snap.bytes).toString("utf8")
+        const snap = yield* extractValidatedText(ctx, matter.slug, hist.document)
+        const content = snap.text
         yield* Effect.ignore(
           audit.append({
             actorUserId: ctx.actor.userId,
@@ -313,7 +330,7 @@ export class FileBrokerService extends Context.Service<
             correlationId: ctx.assignment?.correlationId ?? null,
             assignmentId: ctx.assignment?.assignmentId ?? null,
             workerId: ctx.assignment?.workerId ?? null,
-            detail: { sha256: snap.latestVersion.sha256 }
+            detail: { sha256: snap.latestVersion.sha256, format: snap.format }
           })
         )
         return {
@@ -343,8 +360,7 @@ export class FileBrokerService extends Context.Service<
             docStatus: hist.document.status
           }
         })
-        const snap = yield* readValidatedBytes(ctx, matter.slug, hist.document)
-        const extractedText = Buffer.from(snap.bytes).toString("utf8")
+        const snap = yield* extractValidatedText(ctx, matter.slug, hist.document)
         yield* Effect.ignore(
           audit.append({
             actorUserId: ctx.actor.userId,
@@ -356,13 +372,15 @@ export class FileBrokerService extends Context.Service<
             correlationId: ctx.assignment?.correlationId ?? null,
             assignmentId: ctx.assignment?.assignmentId ?? null,
             workerId: ctx.assignment?.workerId ?? null,
-            detail: { sha256: snap.latestVersion.sha256, byteSize: snap.bytes.byteLength }
+            detail: { sha256: snap.latestVersion.sha256, format: snap.format, charCount: snap.text.length }
           })
         )
         return {
           documentId: hist.document.id,
           sha256: snap.latestVersion.sha256,
-          extractedText
+          extractedText: snap.text,
+          format: snap.format,
+          ...(snap.pages !== undefined ? { pages: snap.pages } : {})
         }
       })
 

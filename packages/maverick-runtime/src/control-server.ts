@@ -8,9 +8,9 @@
  */
 
 import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, lstatSync, realpathSync } from "node:fs";
 import * as http from "node:http";
-import { join, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { type AgentSessionEvent, type RpcSessionState, SessionManager } from "maverick";
 import {
   createMaverickSessionHost,
@@ -50,6 +50,7 @@ export interface CreateSessionRequest {
   readonly mcpServerUrl?: string | undefined;
   readonly mcpServerHeaders?: Record<string, string> | undefined;
   readonly assembledContext?: unknown;
+  readonly allowedCapabilities?: ReadonlyArray<string> | undefined;
   readonly sdkDocsDir?: string | undefined;
 }
 
@@ -109,6 +110,31 @@ const verifyBearer = (req: http.IncomingMessage, expectedToken: string): boolean
   return timingSafeEqual(a, b);
 };
 
+const normalizePathForCompare = (value: string): string => {
+  const resolved = resolve(value);
+  return process.platform === "win32" ? resolved.toLowerCase() : resolved;
+};
+
+const canonicalizePath = (target: string): string => {
+  const resolved = resolve(target);
+  try {
+    return realpathSync.native(resolved);
+  } catch {
+    const parent = dirname(resolved);
+    if (parent !== resolved) {
+      return join(canonicalizePath(parent), resolved.slice(parent.length).replace(/^[/\\]+/, ""));
+    }
+    return resolved;
+  }
+};
+
+const isPathContained = (rootPath: string, candidatePath: string): boolean => {
+  const rootCanonical = normalizePathForCompare(canonicalizePath(rootPath));
+  const candCanonical = normalizePathForCompare(canonicalizePath(candidatePath));
+  const rel = relative(rootCanonical, candCanonical);
+  return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
+};
+
 export async function startMaverickControlServer(
   options: MaverickControlServerOptions = {},
 ): Promise<MaverickControlServerHandle> {
@@ -116,7 +142,16 @@ export async function startMaverickControlServer(
   const defaultAgentDir = options.agentDir
     ? resolve(options.agentDir)
     : resolveDefaultAgentDir();
+  const allowedAgentRoots = new Set<string>([defaultAgentDir]);
+  const allowedCwdRoots = new Set<string>();
   const startedAt = new Date().toISOString();
+
+  const isAllowedUnder = (roots: ReadonlySet<string>, candidate: string): boolean => {
+    for (const root of roots) {
+      if (isPathContained(root, candidate)) return true;
+    }
+    return false;
+  };
 
   const sessions = new Map<string, ManagedSessionEntry>();
   let primarySessionId: string | null = null;
@@ -203,6 +238,14 @@ export async function startMaverickControlServer(
       const pathname = url.pathname;
       const method = req.method || "GET";
 
+      if (!verifyBearer(req, token)) {
+        sendJson(res, 401, {
+          ok: false,
+          error: { tag: "Unauthorized", reason: "Missing or invalid bearer token" },
+        });
+        return;
+      }
+
       if (method === "GET" && pathname === "/health") {
         const primary = primarySessionId ? sessions.get(primarySessionId) : undefined;
         const activeRuns = [...runs.values()].filter((r) => r.status === "running").length;
@@ -215,14 +258,6 @@ export async function startMaverickControlServer(
           activeRuns,
           loadedExtensions: primary ? primary.host.getLoadedExtensionNames() : [],
           session: primary ? primary.host.getSessionState() : null,
-        });
-        return;
-      }
-
-      if (!verifyBearer(req, token)) {
-        sendJson(res, 401, {
-          ok: false,
-          error: { tag: "Unauthorized", reason: "Missing or invalid bearer token" },
         });
         return;
       }
@@ -252,7 +287,27 @@ export async function startMaverickControlServer(
 
         if (method === "GET" && pathname === "/sessions") {
           const cwdParam = url.searchParams.get("cwd") ?? undefined;
-          const agentDirParam = url.searchParams.get("agentDir") ?? defaultAgentDir;
+          const requestedAgentDir = url.searchParams.get("agentDir");
+          const agentDirParam = requestedAgentDir ?? defaultAgentDir;
+          if (requestedAgentDir !== null && !isAllowedUnder(allowedAgentRoots, agentDirParam)) {
+            sendJson(res, 403, {
+              ok: false,
+              error: { tag: "Unauthorized", reason: "agentDir parameter escapes allowed agent directory" },
+            });
+            return;
+          }
+          if (
+            cwdParam !== undefined &&
+            allowedCwdRoots.size > 0 &&
+            !isAllowedUnder(allowedCwdRoots, cwdParam) &&
+            !isAllowedUnder(allowedAgentRoots, cwdParam)
+          ) {
+            sendJson(res, 403, {
+              ok: false,
+              error: { tag: "Unauthorized", reason: "cwd parameter escapes allowed workspace directory" },
+            });
+            return;
+          }
           const allParam = url.searchParams.get("all") === "true";
           const sessionDir = join(resolve(agentDirParam), "sessions");
           const diskSessions =
@@ -312,6 +367,15 @@ export async function startMaverickControlServer(
           const workerId = typeof body.workerId === "string" ? body.workerId : undefined;
           const profileId = typeof body.profileId === "string" ? body.profileId : undefined;
           const agentDir = typeof body.agentDir === "string" ? body.agentDir : defaultAgentDir;
+          if (options.agentDir && !isPathContained(defaultAgentDir, agentDir)) {
+            sendJson(res, 403, {
+              ok: false,
+              error: { tag: "Unauthorized", reason: "agentDir escapes configured worker agentDir" },
+            });
+            return;
+          }
+          allowedAgentRoots.add(resolve(agentDir));
+          allowedCwdRoots.add(resolve(workspaceCwd));
           const sharedAgentDir = typeof body.sharedAgentDir === "string" ? body.sharedAgentDir : undefined;
           const sessionId = typeof body.sessionId === "string" ? body.sessionId : undefined;
           const noExtensions = typeof body.noExtensions === "boolean" ? body.noExtensions : false;
@@ -331,8 +395,11 @@ export async function startMaverickControlServer(
               : undefined;
           const assembledContext =
             typeof body.assembledContext === "object" && body.assembledContext !== null
-              ? body.assembledContext
+              ? (body.assembledContext as AssembledAgentContext)
               : undefined;
+          const allowedCapabilities = Array.isArray(body.allowedCapabilities)
+            ? body.allowedCapabilities.filter((c): c is string => typeof c === "string")
+            : undefined;
           const sdkDocsDir =
             typeof body.sdkDocsDir === "string" && body.sdkDocsDir.trim().length > 0
               ? body.sdkDocsDir
@@ -361,6 +428,7 @@ export async function startMaverickControlServer(
             mcpServerUrl,
             mcpServerHeaders,
             assembledContext,
+            allowedCapabilities,
             sdkDocsDir,
           });
 
@@ -418,15 +486,36 @@ export async function startMaverickControlServer(
             }
 
             const cwdParam = url.searchParams.get("cwd") ?? process.cwd();
-            const agentDirParam = url.searchParams.get("agentDir") ?? defaultAgentDir;
+            const requestedAgentDir = url.searchParams.get("agentDir");
+            const agentDirParam = requestedAgentDir ?? defaultAgentDir;
+            if (requestedAgentDir !== null && !isAllowedUnder(allowedAgentRoots, agentDirParam)) {
+              sendJson(res, 403, {
+                ok: false,
+                error: { tag: "Unauthorized", reason: "agentDir parameter escapes allowed agent directory" },
+              });
+              return;
+            }
             const sessionDir = join(resolve(agentDirParam), "sessions");
-            const foundPath =
-              targetId.endsWith(".jsonl") && existsSync(targetId)
-                ? targetId
-                : SessionManager.findById(resolve(cwdParam), targetId, sessionDir) ??
-                  (await SessionManager.listAll(sessionDir)).find(
-                    (s) => s.id === targetId || s.id.startsWith(targetId),
-                  )?.path;
+            let foundPath: string | undefined;
+            if (targetId.endsWith(".jsonl") || targetId.includes("/") || targetId.includes("\\") || targetId.includes("..")) {
+              const candidateFile = resolve(cwdParam, targetId);
+              if (!isPathContained(sessionDir, candidateFile)) {
+                sendJson(res, 403, {
+                  ok: false,
+                  error: { tag: "Unauthorized", reason: `Session path "${targetId}" escapes allowed sessions directory` },
+                });
+                return;
+              }
+              if (existsSync(candidateFile) && !lstatSync(candidateFile).isSymbolicLink()) {
+                foundPath = canonicalizePath(candidateFile);
+              }
+            } else {
+              foundPath =
+                SessionManager.findById(resolve(cwdParam), targetId, sessionDir) ??
+                (await SessionManager.listAll(sessionDir)).find(
+                  (s) => s.id === targetId || s.id.startsWith(targetId),
+                )?.path;
+            }
             if (!foundPath) {
               sendJson(res, 404, {
                 ok: false,

@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto"
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -27,6 +27,36 @@ export interface IssuedUserToken {
   readonly userId: string
   readonly userHandle: string
   readonly expiresAt: string | null
+}
+
+export interface IssuedWorkerToken {
+  readonly token: string
+  readonly tokenId: string
+  readonly assignmentId: string
+  readonly workerId: string
+  readonly profileId: string
+  readonly actor: ActorContext
+  readonly expiresAt: string
+}
+
+export interface ResolvedWorkerToken {
+  readonly tokenId: string
+  readonly assignmentId: string
+  readonly workerId: string
+  readonly profileId: string
+  readonly actor: ActorContext
+  readonly expiresAt: string
+}
+
+interface WorkerTokenEntry {
+  readonly tokenId: string
+  readonly assignmentId: string
+  readonly workerId: string
+  readonly profileId: string
+  readonly actor: ActorContext
+  readonly digest: Buffer
+  readonly expiresAt: string
+  readonly expiresAtMs: number
 }
 
 interface TokenRow {
@@ -80,6 +110,16 @@ export class AuthService extends Context.Service<
       IssuedUserToken | null,
       NotFound | Unauthorized | ValidationFailed | StorageError
     >
+    readonly issueWorkerToken: (input: {
+      readonly assignmentId: string
+      readonly workerId: string
+      readonly profileId: string
+      readonly actorHandle: string
+      readonly ttlMs?: number
+    }) => Effect.Effect<IssuedWorkerToken, NotFound | Unauthorized | ValidationFailed | StorageError>
+    readonly resolveWorkerToken: (rawToken: string) => Effect.Effect<ResolvedWorkerToken | null>
+    readonly revokeWorkerTokensForAssignment: (assignmentId: string) => Effect.Effect<number>
+    readonly revokeAllWorkerTokens: Effect.Effect<number>
   }
 >()("mvryks/AuthService") {
   static readonly layer: Layer.Layer<AuthService, never, SqlClient.SqlClient | AuditService | ActorService> =
@@ -173,6 +213,13 @@ export class AuthService extends Context.Service<
         })
 
         const revokeToken = Effect.fn("AuthService.revokeToken")(function*(actor: ActorContext, tokenId: string) {
+          if (actor.performerKind === "agent") {
+            return yield* new Unauthorized({
+              actorId: actor.userId,
+              action: "auth.token.revoke",
+              reason: "Agent actors cannot revoke user tokens"
+            })
+          }
           const rows = yield* sql<{ readonly id: string; readonly user_id: string }>`
             SELECT id, user_id FROM user_tokens WHERE id = ${tokenId} LIMIT 1
           `.pipe(Effect.mapError(toStorageError("AuthService.revokeToken.lookup")))
@@ -204,6 +251,13 @@ export class AuthService extends Context.Service<
           actor: ActorContext,
           input?: { readonly userHandle?: string }
         ) {
+          if (actor.performerKind === "agent") {
+            return yield* new Unauthorized({
+              actorId: actor.userId,
+              action: "auth.token.list",
+              reason: "Agent actors cannot list user tokens"
+            })
+          }
           const target = input?.userHandle?.trim()
             ? yield* actors.resolveActor(input.userHandle.trim(), "human")
             : actor
@@ -242,12 +296,120 @@ export class AuthService extends Context.Service<
           return yield* issue(actor, { name: "bootstrap", ttlHours: 8760 })
         })
 
+        const workerTokens = new Map<string, WorkerTokenEntry>()
+
+        const revokeWorkerTokensForAssignmentSync = (assignmentId: string): number => {
+          let removed = 0
+          for (const [id, entry] of workerTokens) {
+            if (entry.assignmentId === assignmentId) {
+              workerTokens.delete(id)
+              removed += 1
+            }
+          }
+          return removed
+        }
+
+        const issueWorkerToken = Effect.fn("AuthService.issueWorkerToken")(function*(input: {
+          readonly assignmentId: string
+          readonly workerId: string
+          readonly profileId: string
+          readonly actorHandle: string
+          readonly ttlMs?: number
+        }) {
+          const assignmentId = input.assignmentId.trim()
+          const workerId = input.workerId.trim()
+          const profileId = input.profileId.trim()
+          const actorHandle = input.actorHandle.trim()
+          if (!assignmentId || !workerId || !profileId || !actorHandle) {
+            return yield* new ValidationFailed({
+              field: "assignmentId",
+              reason: "assignmentId, workerId, profileId, and actorHandle are required to issue a worker token"
+            })
+          }
+          const ttlMs = input.ttlMs ?? 12 * 60 * 60 * 1000
+          if (!Number.isFinite(ttlMs) || ttlMs < 1000 || ttlMs > 24 * 60 * 60 * 1000) {
+            return yield* new ValidationFailed({
+              field: "ttlMs",
+              reason: "Worker token ttlMs must be between 1000 and 86400000 ms"
+            })
+          }
+          const actor = yield* actors.resolveActor(actorHandle, "agent")
+          revokeWorkerTokensForAssignmentSync(assignmentId)
+          const raw = `mvrkw_${randomBytes(32).toString("base64url")}`
+          const digest = createHash("sha256").update(raw, "utf8").digest()
+          const tokenId = makeId("wtok")
+          const nowMs = Date.now()
+          const expiresAtMs = nowMs + ttlMs
+          const expiresAt = new Date(expiresAtMs).toISOString()
+          workerTokens.set(tokenId, {
+            tokenId,
+            assignmentId,
+            workerId,
+            profileId,
+            actor,
+            digest,
+            expiresAt,
+            expiresAtMs
+          })
+          return {
+            token: raw,
+            tokenId,
+            assignmentId,
+            workerId,
+            profileId,
+            actor,
+            expiresAt
+          }
+        })
+
+        const resolveWorkerToken = (rawToken: string): Effect.Effect<ResolvedWorkerToken | null> =>
+          Effect.sync(() => {
+            const trimmed = rawToken.trim()
+            if (!trimmed.startsWith("mvrkw_")) return null
+            const candidate = createHash("sha256").update(trimmed, "utf8").digest()
+            const nowMs = Date.now()
+            let matched: WorkerTokenEntry | null = null
+            for (const [id, entry] of workerTokens) {
+              const digestMatches =
+                entry.digest.length === candidate.length && timingSafeEqual(candidate, entry.digest)
+              if (entry.expiresAtMs <= nowMs) {
+                workerTokens.delete(id)
+                continue
+              }
+              if (digestMatches) {
+                matched = entry
+              }
+            }
+            if (!matched) return null
+            return {
+              tokenId: matched.tokenId,
+              assignmentId: matched.assignmentId,
+              workerId: matched.workerId,
+              profileId: matched.profileId,
+              actor: matched.actor,
+              expiresAt: matched.expiresAt
+            }
+          })
+
+        const revokeWorkerTokensForAssignment = (assignmentId: string): Effect.Effect<number> =>
+          Effect.sync(() => revokeWorkerTokensForAssignmentSync(assignmentId))
+
+        const revokeAllWorkerTokens: Effect.Effect<number> = Effect.sync(() => {
+          const count = workerTokens.size
+          workerTokens.clear()
+          return count
+        })
+
         return AuthService.of({
           issueToken: issue,
           resolveToken,
           revokeToken,
           listTokens,
-          ensureOwnerBootstrapToken
+          ensureOwnerBootstrapToken,
+          issueWorkerToken,
+          resolveWorkerToken,
+          revokeWorkerTokensForAssignment,
+          revokeAllWorkerTokens
         })
       })
     )

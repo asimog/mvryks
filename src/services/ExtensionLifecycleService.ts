@@ -2,6 +2,7 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
+import * as fs from "node:fs"
 import * as path from "node:path"
 import * as SqlClient from "effect/sql/SqlClient"
 import { toStorageError } from "../db/errors.ts"
@@ -23,6 +24,7 @@ import { verifyManifestSignature } from "../extensions/signature.ts"
 import { ApprovalService } from "./ApprovalService.ts"
 import { CustomFieldService } from "./CustomFieldService.ts"
 import { ExtensionRegistryService, type InstallPlan, type InstalledExtensionRecord } from "./ExtensionRegistryService.ts"
+import { resolveAppRoot } from "./RuntimePaths.ts"
 import { WorkspaceService } from "./WorkspaceService.ts"
 
 export type StagingStatus = "candidate" | "validated" | "tested" | "staged" | "failed"
@@ -147,6 +149,7 @@ export class ExtensionLifecycleService extends Context.Service<
       readonly actor: ActorContext
       readonly path: string
       readonly format?: "yaml" | "json"
+      readonly allowedRoots?: ReadonlyArray<string>
     }) => Effect.Effect<StagingRecord, NotFound | ValidationFailed | StorageError>
     readonly validateCandidate: (input: {
       readonly actor: ActorContext
@@ -229,15 +232,37 @@ export class ExtensionLifecycleService extends Context.Service<
         readonly actor: ActorContext
         readonly path: string
         readonly format?: "yaml" | "json"
+        readonly allowedRoots?: ReadonlyArray<string>
       }) {
+        const ws = yield* workspace.getWorkspace
         const resolved = yield* readManifestText(input.path)
+        const roots = input.allowedRoots ?? [
+          ws.rootPath,
+          path.join(ws.rootPath, ".maverick-data", "creator"),
+          path.join(resolveAppRoot(), "packages", "extensions")
+        ]
+        const canonicalDir = fs.realpathSync.native(resolved.directory)
+        const contained = roots.some((root) => {
+          const resolvedRoot = path.resolve(root)
+          if (!fs.existsSync(resolvedRoot)) return false
+          const canonicalRoot = fs.realpathSync.native(resolvedRoot)
+          const normRoot = process.platform === "win32" ? canonicalRoot.toLowerCase() : canonicalRoot
+          const normDir = process.platform === "win32" ? canonicalDir.toLowerCase() : canonicalDir
+          const rel = path.relative(normRoot, normDir)
+          return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel))
+        })
+        if (!contained) {
+          return yield* new ValidationFailed({
+            field: "path",
+            reason: `Extension candidate path "${input.path}" escapes allowed extension roots`
+          })
+        }
         const manifest = yield* parseExtensionManifest(resolved.text, input.format ?? resolved.format)
         const trust = verifyManifestSignature(manifest)
         if (!trust.ok) {
           return yield* new ValidationFailed({ field: "signature", reason: trust.reason })
         }
         const stagingId = makeId("exts")
-        const ws = yield* workspace.getWorkspace
         const stagingRoot = path.join(ws.rootPath, ".mvryks-staging", stagingId)
         yield* copyDirectory(resolved.directory, path.join(stagingRoot, "artifact"))
         const digest = yield* hashDirectory(path.join(stagingRoot, "artifact"))
@@ -425,7 +450,7 @@ export class ExtensionLifecycleService extends Context.Service<
         const previous = yield* Effect.option(registry.inspect(staging.extensionId))
         const previousActiveVersion = Option.isSome(previous) ? previous.value.activeVersion : null
         const installed = yield* registry.installVersion({
-          actorUserId: input.actor.userId,
+          actor: input.actor,
           manifest: staging.manifest,
           manifestHash: staging.manifestHash,
           artifactHash: staging.artifactHash,
@@ -468,8 +493,8 @@ export class ExtensionLifecycleService extends Context.Service<
                 : null
             yield* Effect.ignore(
               rollbackTarget !== null
-                ? registry.rollback(staging.extensionId, rollbackTarget, input.actor.userId)
-                : registry.disable(staging.extensionId, input.actor.userId)
+                ? registry.rollback(staging.extensionId, rollbackTarget, input.actor)
+                : registry.disable(staging.extensionId, input.actor)
             )
             return yield* seedOutcome.failure
           }
@@ -482,7 +507,7 @@ export class ExtensionLifecycleService extends Context.Service<
         readonly actor: ActorContext
         readonly extensionId: string
       }) {
-        const disabled = yield* registry.disable(input.extensionId, input.actor.userId)
+        const disabled = yield* registry.disable(input.extensionId, input.actor)
         yield* customFields.setExtensionReadOnly(input.extensionId, true)
         return disabled
       })
@@ -501,7 +526,7 @@ export class ExtensionLifecycleService extends Context.Service<
         readonly extensionId: string
         readonly version: string
       }) {
-        const rolledBack = yield* registry.rollback(input.extensionId, input.version, input.actor.userId)
+        const rolledBack = yield* registry.rollback(input.extensionId, input.version, input.actor)
         yield* customFields.setExtensionReadOnly(input.extensionId, false)
         return rolledBack
       })

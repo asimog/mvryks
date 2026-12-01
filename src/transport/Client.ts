@@ -583,6 +583,11 @@ export const makeMvryksTransportClient = (options: MvryksTransportClientOptions)
         readonly actor: string
         readonly workspaceCwd: string
         readonly matterId?: string
+        readonly matterIds?: ReadonlyArray<string>
+        readonly profileId?: string
+        readonly purpose?: "general" | "research" | "drafting" | "review" | "planning" | "other"
+        readonly threadId?: string
+        readonly enforceOsIsolation?: boolean
         readonly dbPath?: string
         readonly agentDir?: string
         readonly noExtensions?: boolean

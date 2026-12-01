@@ -2,7 +2,9 @@
 import { defineExecutable, requireActor, CapabilityEntry } from "../catalogue-core.ts";
 import { RegisterDocumentInputSchema, DocumentWithVersionsOutputSchema, MatterIdInputSchema, DocumentListOutputSchema, DocumentIdInputSchema, DocumentSaveBytesInputSchema, DocumentApproveInputSchema, DocumentExportPdfInputSchema } from "../schemas.ts";
 import { DocumentService } from "../../services/DocumentService.ts";
+import { ValidationFailed } from "../../domain/errors.ts";
 import { DocumentVersion, Document } from "../../domain/models.ts";
+import * as Effect from "effect/Effect";
 import { Schema } from "effect";
 
 export const entries: ReadonlyArray<CapabilityEntry> = [
@@ -16,7 +18,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
     {
       name: "document.register",
       category: "document",
-      description: "Register, import, or create a tracked document from content or Euro-Office template",
+      description: "Register, import from bytes, or create a tracked document from content or Euro-Office template",
       inputSchema: RegisterDocumentInputSchema,
       outputSchema: DocumentWithVersionsOutputSchema,
       errorTags: ["Unauthorized", "NotFound", "ValidationFailed", "StorageError"],
@@ -33,13 +35,28 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
           relativePath: input.relativePath,
           title: input.title,
           docType: input.docType,
-          ...(input.sourcePath !== undefined ? { sourcePath: input.sourcePath } : {}),
+          ...(input.bytesBase64 !== undefined
+            ? { bytes: Uint8Array.from(Buffer.from(input.bytesBase64, "base64")) }
+            : {}),
           ...(input.content !== undefined ? { content: input.content } : {}),
           ...(input.template !== undefined ? { template: input.template } : {}),
           ...(input.lifecycleState !== undefined ? { lifecycleState: input.lifecycleState } : {}),
           ...(assignment !== undefined ? { assignment } : {})
         })
-      )
+      ),
+    {
+      rawCheck: (raw) => {
+        if (typeof raw === "object" && raw !== null && "sourcePath" in raw && (raw as Record<string, unknown>).sourcePath !== undefined) {
+          return Effect.fail(
+            new ValidationFailed({
+              field: "sourcePath",
+              reason: "sourcePath has been removed; upload bytesBase64 instead"
+            })
+          )
+        }
+        return Effect.void
+      }
+    }
   ),
   defineExecutable(
     {

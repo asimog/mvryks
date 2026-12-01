@@ -20,11 +20,44 @@ export interface ArtifactDigest {
 
 const IGNORED_DIRECTORIES = new Set(["node_modules", ".git", "dist", "coverage"])
 
+const normalizeForCompare = (value: string): string => {
+  const resolved = path.resolve(value)
+  return process.platform === "win32" ? resolved.toLowerCase() : resolved
+}
+
+const isContained = (root: string, candidate: string): boolean => {
+  const r = normalizeForCompare(root)
+  const c = normalizeForCompare(candidate)
+  const rel = path.relative(r, c)
+  return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel))
+}
+
+const assertSafeFile = (root: string, target: string): string => {
+  const lstat = fs.lstatSync(target)
+  if (lstat.isSymbolicLink() || !lstat.isFile()) {
+    throw new Error(`Unsafe file or symbolic link at "${target}"`)
+  }
+  const realRoot = fs.realpathSync(root)
+  const realTarget = fs.realpathSync(target)
+  if (!isContained(realRoot, realTarget)) {
+    throw new Error(`Path "${realTarget}" escapes "${realRoot}"`)
+  }
+  return realTarget
+}
+
 const listFiles = (root: string, current: string): Array<string> => {
+  const realRoot = fs.realpathSync(root)
   const entries = fs.readdirSync(current, { withFileTypes: true })
   const files: Array<string> = []
   for (const entry of entries) {
     const absolute = path.join(current, entry.name)
+    if (entry.isSymbolicLink() || fs.lstatSync(absolute).isSymbolicLink()) {
+      throw new Error(`Symbolic links are not permitted in extension artifacts: "${absolute}"`)
+    }
+    const realEntry = fs.realpathSync(absolute)
+    if (!isContained(realRoot, realEntry)) {
+      throw new Error(`Extension artifact entry "${realEntry}" escapes root "${realRoot}"`)
+    }
     if (entry.isDirectory()) {
       if (IGNORED_DIRECTORIES.has(entry.name)) continue
       files.push(...listFiles(root, absolute))
@@ -42,10 +75,15 @@ const listFiles = (root: string, current: string): Array<string> => {
 export const hashDirectory = (directory: string): Effect.Effect<ArtifactDigest, StorageError> =>
   Effect.try({
     try: () => {
-      const root = path.resolve(directory)
-      if (!fs.existsSync(root) || !fs.statSync(root).isDirectory()) {
+      const resolved = path.resolve(directory)
+      if (!fs.existsSync(resolved)) {
         throw new Error(`Extension directory "${directory}" does not exist`)
       }
+      const lstat = fs.lstatSync(resolved)
+      if (lstat.isSymbolicLink() || !lstat.isDirectory()) {
+        throw new Error(`Extension directory "${directory}" must be a regular non-symlink directory`)
+      }
+      const root = fs.realpathSync(resolved)
       const relativePaths = listFiles(root, root).sort()
       const files: Array<ArtifactFile> = relativePaths.map((relativePath) => {
         const bytes = fs.readFileSync(path.join(root, relativePath))
@@ -72,7 +110,13 @@ export const copyDirectory = (source: string, target: string): Effect.Effect<voi
       fs.mkdirSync(path.dirname(target), { recursive: true })
       fs.cpSync(source, target, {
         recursive: true,
-        filter: (src) => !IGNORED_DIRECTORIES.has(path.basename(src))
+        filter: (src) => {
+          if (IGNORED_DIRECTORIES.has(path.basename(src))) return false
+          if (fs.lstatSync(src).isSymbolicLink()) {
+            throw new Error(`Symbolic link forbidden when copying extension artifact: "${src}"`)
+          }
+          return true
+        }
       })
     },
     catch: (err) =>
@@ -88,24 +132,33 @@ export const readManifestText = (
   Effect.try({
     try: () => {
       const resolved = path.resolve(targetPath)
-      const stat = fs.statSync(resolved)
-      if (stat.isDirectory()) {
-        const yamlPath = path.join(resolved, "extension.yaml")
-        const yamlAltPath = path.join(resolved, "manifest.yaml")
-        const jsonPath = path.join(resolved, "extension.json")
+      const lstat = fs.lstatSync(resolved)
+      if (lstat.isSymbolicLink()) {
+        throw new Error(`Extension manifest path cannot be a symbolic link: "${targetPath}"`)
+      }
+      const canonical = fs.realpathSync(resolved)
+      if (lstat.isDirectory()) {
+        const yamlPath = path.join(canonical, "extension.yaml")
+        const yamlAltPath = path.join(canonical, "manifest.yaml")
+        const jsonPath = path.join(canonical, "extension.json")
         if (fs.existsSync(yamlPath)) {
-          return { text: fs.readFileSync(yamlPath, "utf8"), format: "yaml" as const, directory: resolved }
+          const safe = assertSafeFile(canonical, yamlPath)
+          return { text: fs.readFileSync(safe, "utf8"), format: "yaml" as const, directory: canonical }
         }
         if (fs.existsSync(yamlAltPath)) {
-          return { text: fs.readFileSync(yamlAltPath, "utf8"), format: "yaml" as const, directory: resolved }
+          const safe = assertSafeFile(canonical, yamlAltPath)
+          return { text: fs.readFileSync(safe, "utf8"), format: "yaml" as const, directory: canonical }
         }
         if (fs.existsSync(jsonPath)) {
-          return { text: fs.readFileSync(jsonPath, "utf8"), format: "json" as const, directory: resolved }
+          const safe = assertSafeFile(canonical, jsonPath)
+          return { text: fs.readFileSync(safe, "utf8"), format: "json" as const, directory: canonical }
         }
-        throw new Error(`No extension.yaml or extension.json found in "${resolved}"`)
+        throw new Error(`No extension.yaml or extension.json found in "${canonical}"`)
       }
-      const format = resolved.toLowerCase().endsWith(".json") ? ("json" as const) : ("yaml" as const)
-      return { text: fs.readFileSync(resolved, "utf8"), format, directory: path.dirname(resolved) }
+      const dir = path.dirname(canonical)
+      const safe = assertSafeFile(dir, canonical)
+      const format = safe.toLowerCase().endsWith(".json") ? ("json" as const) : ("yaml" as const)
+      return { text: fs.readFileSync(safe, "utf8"), format, directory: dir }
     },
     catch: (err) =>
       new StorageError({

@@ -890,11 +890,11 @@ export class CustomFieldService extends Context.Service<
       })
 
       const listSuggestions = Effect.fn("CustomFieldService.listSuggestions")(function*(actor: ActorContext) {
-        if (actor.role !== "owner") {
+        if (actor.role !== "owner" || actor.performerKind !== "human") {
           return yield* new Unauthorized({
             actorId: actor.userId,
             action: "customField.listSuggestions",
-            reason: "Only the workspace owner may review custom field suggestions"
+            reason: "Only the human workspace owner may review custom field suggestions"
           })
         }
         const rows = yield* sql<SuggestionRow>`
@@ -908,11 +908,11 @@ export class CustomFieldService extends Context.Service<
         actor: ActorContext,
         suggestionId: string
       ) {
-        if (actor.role !== "owner") {
+        if (actor.role !== "owner" || actor.performerKind !== "human") {
           return yield* new Unauthorized({
             actorId: actor.userId,
             action: "customField.acceptSuggestion",
-            reason: "Only the workspace owner may accept custom field suggestions"
+            reason: "Only the human workspace owner may accept custom field suggestions"
           })
         }
         const rows = yield* sql<SuggestionRow>`

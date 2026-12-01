@@ -9,10 +9,15 @@ export interface OpenEditorSession {
   readonly baseSha256: string
 }
 
+export interface PickedDocumentBytes {
+  readonly fileName: string
+  readonly bytesBase64: string
+}
+
 export interface MvryksBridge {
   readonly invoke: (channel: string, payload?: unknown) => Promise<unknown>
   readonly openDocumentInOs: (payload: { actor: string; documentId: string }) => Promise<unknown>
-  readonly pickDocumentFile: () => Promise<string | null>
+  readonly pickDocumentFile: () => Promise<PickedDocumentBytes | null>
   readonly openEditor: (payload: {
     actor: string
     documentId: string
@@ -26,8 +31,7 @@ export interface MvryksBridge {
     bytes: Uint8Array
   }) => Promise<DocVersionItem>
   readonly closeEditor: (payload: { token: string }) => Promise<void>
-  readonly onMaverickEvent: (listener: (event: unknown) => void) => () => void
-  readonly onAguiEvent?: (listener: (event: unknown) => void) => () => void
+  readonly onAguiEvent: (listener: (event: unknown) => void) => () => void
 }
 
 declare global {

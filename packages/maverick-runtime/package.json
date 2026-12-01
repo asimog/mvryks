@@ -10,7 +10,12 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
-    "./bin": "./dist/bin.js"
+    "./agui": {
+      "types": "./dist/agui-adapter.d.ts",
+      "import": "./dist/agui-adapter.js"
+    },
+    "./bin": "./dist/bin.js",
+    "./package.json": "./package.json"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json && node ./scripts/copy-assets.mjs"

@@ -163,7 +163,7 @@ const makeCoreBaseLayer = (dbFilename: string) => {
     )
   )
   const knowledgeLayer = KnowledgeService.layer.pipe(
-    Layer.provide(Layer.mergeAll(baseLayer, foundationLayer, extensionRegistryLayer))
+    Layer.provide(Layer.mergeAll(baseLayer, workLayer, extensionRegistryLayer))
   )
   const legalAuthorityLayer = LegalAuthorityService.layer.pipe(
     Layer.provide(Layer.mergeAll(baseLayer, auditLayer))

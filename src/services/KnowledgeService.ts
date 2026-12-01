@@ -1,8 +1,6 @@
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as fs from "node:fs"
-import * as path from "node:path"
 import * as SqlClient from "effect/sql/SqlClient"
 import { toStorageError } from "../db/errors.ts"
 import { NotFound, StorageError, Unauthorized, ValidationFailed } from "../domain/errors.ts"
@@ -10,8 +8,8 @@ import { makeId } from "../domain/ids.ts"
 import type { ActorContext } from "../domain/models.ts"
 import { sha256Hex } from "../extensions/artifact.ts"
 import { requireMatterAccess } from "./Authorization.ts"
+import { DocumentService } from "./DocumentService.ts"
 import { ExtensionRegistryService } from "./ExtensionRegistryService.ts"
-import { WorkspaceService } from "./WorkspaceService.ts"
 
 export interface KnowledgeHit {
   readonly documentId: string
@@ -113,12 +111,12 @@ export class KnowledgeService extends Context.Service<
   static readonly layer: Layer.Layer<
     KnowledgeService,
     never,
-    SqlClient.SqlClient | WorkspaceService | ExtensionRegistryService
+    SqlClient.SqlClient | DocumentService | ExtensionRegistryService
   > = Layer.effect(
     KnowledgeService,
     Effect.gen(function*() {
       const sql = yield* SqlClient.SqlClient
-      const workspace = yield* WorkspaceService
+      const documents = yield* DocumentService
       const registry = yield* ExtensionRegistryService
 
       const providerOr = Effect.fn("KnowledgeService.providerOr")(function*(providerId?: string) {
@@ -158,24 +156,8 @@ export class KnowledgeService extends Context.Service<
             reason: `Document "${input.documentId}" has no recorded version`
           })
         }
-        const ws = yield* workspace.getWorkspace
-        const absolutePath = path.join(ws.rootPath, "Matters", document.slug, document.relative_path)
-        const text = yield* Effect.gen(function*() {
-          if (!fs.existsSync(absolutePath)) {
-            return yield* new StorageError({
-              operation: "KnowledgeService.indexDocument.read",
-              detail: `File not found: ${absolutePath}`
-            })
-          }
-          return yield* Effect.try({
-            try: () => fs.readFileSync(absolutePath, "utf8"),
-            catch: (err) =>
-              new StorageError({
-                operation: "KnowledgeService.indexDocument.read",
-                detail: err instanceof Error ? err.message : String(err)
-              })
-          })
-        })
+        const extracted = yield* documents.extractDocumentText(input.actor, document.id)
+        const text = extracted.text
         const providerId = yield* providerOr(input.providerId)
         const chunks = chunkText(text, DEFAULT_CHUNK_SIZE, DEFAULT_OVERLAP)
         const now = new Date().toISOString()

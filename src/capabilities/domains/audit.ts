@@ -1,5 +1,6 @@
 /** Generated capability domain: Audit. */
-import { defineExecutable, CapabilityEntry } from "../catalogue-core.ts";
+import { defineExecutable } from "../catalogue-core.ts";
+import type { CapabilityEntry } from "../catalogue-core.ts";
 import { AuditListInputSchema, AuditListOutputSchema } from "../schemas.ts";
 import { AuditService } from "../../services/AuditService.ts";
 

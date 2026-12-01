@@ -1,5 +1,6 @@
 /** Generated capability domain: Practice Configuration & Knowledge (Stage 13). */
-import { defineExecutable, requireActor, CapabilityEntry } from "../catalogue-core.ts";
+import { defineExecutable, requireActor } from "../catalogue-core.ts";
+import type { CapabilityEntry } from "../catalogue-core.ts";
 import { PracticePlanInputSchema, GenericRecordOutputSchema, PracticeInstallInputSchema, KnowledgeIndexInputSchema, KnowledgeQueryInputSchema, GenericArrayOutputSchema, KnowledgeRemoveInputSchema, KnowledgeStatusInputSchema, AuthorityRecordInputSchema, EmptyInputSchema, AuthorityCitationInputSchema, AuthorityCompareInputSchema } from "../schemas.ts";
 import { PracticeConfigService } from "../../services/PracticeConfigService.ts";
 import * as Effect from "effect/Effect";

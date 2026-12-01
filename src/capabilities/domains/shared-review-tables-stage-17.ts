@@ -1,5 +1,6 @@
 /** Generated capability domain: Shared Review Tables (Stage 17). */
-import { defineExecutable, requireActor, CapabilityEntry } from "../catalogue-core.ts";
+import { defineExecutable, requireActor } from "../catalogue-core.ts";
+import type { CapabilityEntry } from "../catalogue-core.ts";
 import { ReviewTableCreateInputSchema, GenericRecordOutputSchema, ReviewTableListInputSchema, GenericArrayOutputSchema, ReviewTableIdInputSchema, ReviewTableAddRowInputSchema, ReviewTableUpdateRowInputSchema } from "../schemas.ts";
 import { ReviewTableService } from "../../services/ReviewTableService.ts";
 import * as Effect from "effect/Effect";

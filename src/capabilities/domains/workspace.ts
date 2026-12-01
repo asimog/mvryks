@@ -1,5 +1,6 @@
 /** Generated capability domain: Workspace. */
-import { defineExecutable, CapabilityEntry } from "../catalogue-core.ts";
+import { defineExecutable } from "../catalogue-core.ts";
+import type { CapabilityEntry } from "../catalogue-core.ts";
 import { InitWorkspaceInputSchema, InitWorkspaceOutputSchema, EmptyInputSchema } from "../schemas.ts";
 import { WorkspaceService } from "../../services/WorkspaceService.ts";
 import { Workspace } from "../../domain/models.ts";

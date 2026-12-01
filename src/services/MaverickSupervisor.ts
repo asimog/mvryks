@@ -730,7 +730,6 @@ export class MaverickSupervisor extends Context.Service<
                 requestControl<{ readonly state: RpcSessionState }>(rt, "POST", "/sessions", {
                   actorHandle: options.actorHandle,
                   actorRole: options.actorRole ?? "owner",
-                  dbPath: options.dbPath,
                   workspaceCwd: options.workspaceCwd,
                   ...(options.matterId !== undefined ? { matterId: options.matterId } : {}),
                   ...(options.context?.assignmentId !== undefined ? { assignmentId: options.context.assignmentId } : {}),

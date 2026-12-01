@@ -1,5 +1,6 @@
 /** Generated capability domain: Document. */
-import { defineExecutable, requireActor, CapabilityEntry } from "../catalogue-core.ts";
+import { defineExecutable, requireActor } from "../catalogue-core.ts";
+import type { CapabilityEntry } from "../catalogue-core.ts";
 import { RegisterDocumentInputSchema, DocumentWithVersionsOutputSchema, MatterIdInputSchema, DocumentListOutputSchema, DocumentIdInputSchema, DocumentSaveBytesInputSchema, DocumentApproveInputSchema, DocumentExportPdfInputSchema } from "../schemas.ts";
 import { DocumentService } from "../../services/DocumentService.ts";
 import { ValidationFailed } from "../../domain/errors.ts";

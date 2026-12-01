@@ -1,5 +1,6 @@
 /** Generated capability domain: Threads & workspace sessions (Stage 17). */
-import { defineExecutable, requireActor, CapabilityEntry } from "../catalogue-core.ts";
+import { defineExecutable, requireActor } from "../catalogue-core.ts";
+import type { CapabilityEntry } from "../catalogue-core.ts";
 import { ThreadCreateInputSchema, GenericRecordOutputSchema, ThreadListInputSchema, GenericArrayOutputSchema, ThreadIdInputSchema, ThreadLinkMatterInputSchema, ThreadUpdateSummaryInputSchema, WorkspaceSessionCreateInputSchema, WorkspaceSessionListInputSchema, WorkspaceSessionIdInputSchema, WorkspaceSessionUpdateInputSchema } from "../schemas.ts";
 import { ThreadService } from "../../services/ThreadService.ts";
 import * as Effect from "effect/Effect";

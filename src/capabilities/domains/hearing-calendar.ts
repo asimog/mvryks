@@ -1,5 +1,6 @@
 /** Generated capability domain: Hearing & Calendar. */
-import { defineExecutable, requireActor, CapabilityEntry } from "../catalogue-core.ts";
+import { defineExecutable, requireActor } from "../catalogue-core.ts";
+import type { CapabilityEntry } from "../catalogue-core.ts";
 import { UpsertHearingInputSchema, MatterIdInputSchema, HearingListOutputSchema, HearingOutcomeInputSchema, EmptyInputSchema, CalendarListOutputSchema } from "../schemas.ts";
 import { Hearing } from "../../domain/models.ts";
 import { HearingService } from "../../services/HearingService.ts";

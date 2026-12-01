@@ -23,7 +23,7 @@ export {
   type MaverickControlServerOptions,
 } from "./control-server.js";
 
-export { resolveBundledSkillsDir, resolveMcpServerEntrypoint } from "./resources.js";
+export { resolveBundledSkillsDir } from "./resources.js";
 
 export {
   createMvryksContextExtension,

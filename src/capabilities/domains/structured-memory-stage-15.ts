@@ -1,5 +1,6 @@
 /** Generated capability domain: Structured memory (Stage 15). */
-import { defineExecutable, requireActor, CapabilityEntry } from "../catalogue-core.ts";
+import { defineExecutable, requireActor } from "../catalogue-core.ts";
+import type { CapabilityEntry } from "../catalogue-core.ts";
 import { MemoryProposeInputSchema, GenericRecordOutputSchema, MemoryListInputSchema, GenericArrayOutputSchema, MemoryPromoteInputSchema } from "../schemas.ts";
 import { StructuredMemoryService } from "../../services/StructuredMemoryService.ts";
 import * as Effect from "effect/Effect";

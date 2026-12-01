@@ -1,5 +1,6 @@
 /** Generated capability domain: Maverick Agent Runtime (Runtime). */
-import { defineRuntime, defineExecutable, requireActor, CapabilityEntry } from "../catalogue-core.ts";
+import { defineRuntime, defineExecutable, requireActor } from "../catalogue-core.ts";
+import type { CapabilityEntry } from "../catalogue-core.ts";
 import { EmptyInputSchema, GenericRecordOutputSchema, AgentStartInputSchema, AgentRunInputSchema, AgentPromptInputSchema, AgentRunIdInputSchema, AgentMessageInputSchema, AgentSessionListInputSchema, GenericArrayOutputSchema, AgentSessionShowInputSchema, AgentSessionForkInputSchema, AgentSessionDisposeInputSchema, AgentProfileRegisterInputSchema, AgentAssignInputSchema, AgentAssignmentsListInputSchema, AgentWorkerStopInputSchema, ProviderCredentialsListInputSchema, ProviderCredentialSetInputSchema, ProviderCredentialRemoveInputSchema } from "../schemas.ts";
 import { AssignmentProfileService } from "../../services/AssignmentProfileService.ts";
 import * as Effect from "effect/Effect";

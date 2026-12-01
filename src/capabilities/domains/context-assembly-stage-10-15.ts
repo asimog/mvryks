@@ -1,5 +1,6 @@
 /** Generated capability domain: Context assembly (Stage 10/15). */
-import { defineExecutable, requireActor, CapabilityEntry } from "../catalogue-core.ts";
+import { defineExecutable, requireActor } from "../catalogue-core.ts";
+import type { CapabilityEntry } from "../catalogue-core.ts";
 import { ContextAssembleInputSchema, GenericRecordOutputSchema, ContextSetFirmPolicyInputSchema, ContextSetLawyerProfileInputSchema } from "../schemas.ts";
 import { ContextAssembler } from "../../services/ContextAssembler.ts";
 import * as Effect from "effect/Effect";

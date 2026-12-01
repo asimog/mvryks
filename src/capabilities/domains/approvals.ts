@@ -1,5 +1,6 @@
 /** Generated capability domain: Approvals. */
-import { defineExecutable, requireActor, CapabilityEntry } from "../catalogue-core.ts";
+import { defineExecutable, requireActor } from "../catalogue-core.ts";
+import type { CapabilityEntry } from "../catalogue-core.ts";
 import { ApprovalRequestInputSchema, ApprovalListInputSchema, ApprovalListOutputSchema, ApprovalDecideInputSchema, ApprovalRevokeInputSchema } from "../schemas.ts";
 import { Approval } from "../../domain/models.ts";
 import { ApprovalService } from "../../services/ApprovalService.ts";

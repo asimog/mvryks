@@ -255,5 +255,3 @@ export const makeRuntimeAppLayer = (
   )
   return Layer.mergeAll(coreBase, supervisorLayer, assignmentProfileLayer)
 }
-
-export const makeAppLayer = makeCoreAppLayer

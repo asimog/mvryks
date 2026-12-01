@@ -19,7 +19,6 @@ const handle = await startMaverickControlServer({
   port: Number.isFinite(parsedPort) ? parsedPort : 0,
   token: process.env.MAVERICK_CONTROL_TOKEN,
   agentDir: process.env.MAVERICK_CODING_AGENT_DIR,
-  mcpServerEntrypoint: process.env.MVRYKS_MCP_ENTRYPOINT,
 });
 
 process.stdout.write(

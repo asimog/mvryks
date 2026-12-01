@@ -1,5 +1,6 @@
 /** Generated capability domain: Task. */
-import { defineExecutable, requireActor, CapabilityEntry } from "../catalogue-core.ts";
+import { defineExecutable, requireActor } from "../catalogue-core.ts";
+import type { CapabilityEntry } from "../catalogue-core.ts";
 import { AssignTaskInputSchema, MatterIdInputSchema, TaskListOutputSchema, TaskStatusInputSchema, TaskRescheduleInputSchema, EmptyInputSchema } from "../schemas.ts";
 import { Task } from "../../domain/models.ts";
 import { TaskService } from "../../services/TaskService.ts";

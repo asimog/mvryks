@@ -42,10 +42,13 @@ export const migrations: Record<string, Effect.Effect<void, SqlError, SqlClient.
   "0016_user_tokens": migration0016
 }
 
-const enableForeignKeys = Layer.effectDiscard(
+const configureConnection = Layer.effectDiscard(
   Effect.gen(function*() {
     const sql = yield* SqlClient.SqlClient
+    yield* sql`PRAGMA journal_mode = WAL`
+    yield* sql`PRAGMA busy_timeout = 5000`
     yield* sql`PRAGMA foreign_keys = ON`
+    yield* sql`PRAGMA synchronous = NORMAL`
   })
 )
 
@@ -57,11 +60,14 @@ export const makeDatabaseLayer = (
       `Refusing to open SQLite over a UNC/SMB path: "${filename}". SQLite must stay local to the owner machine.`
     )
   }
-  const clientLayer = SqliteClient.layer({ filename })
-  const fkLayer = enableForeignKeys.pipe(Layer.provide(clientLayer))
+  const clientLayer = SqliteClient.layer({ filename, busyTimeout: "5 seconds" })
+  const configuredClientLayer = Layer.merge(
+    clientLayer,
+    configureConnection.pipe(Layer.provide(clientLayer))
+  )
   const migratorLayer = SqliteMigrator.layer({
     loader: Migrator.fromRecord(migrations)
-  }).pipe(Layer.provide(clientLayer))
+  }).pipe(Layer.provide(configuredClientLayer))
 
-  return Layer.mergeAll(clientLayer, fkLayer, migratorLayer)
+  return Layer.mergeAll(configuredClientLayer, migratorLayer)
 }

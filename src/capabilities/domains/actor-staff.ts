@@ -1,6 +1,7 @@
 /** Generated capability domain: Actor / Staff. */
 import { Schema } from "effect";
-import { defineExecutable, requireActor, CapabilityEntry } from "../catalogue-core.ts";
+import { defineExecutable, requireActor } from "../catalogue-core.ts";
+import type { CapabilityEntry } from "../catalogue-core.ts";
 import { CreateStaffInputSchema, EmptyInputSchema, UserListOutputSchema, SetUserActiveInputSchema, AuthTokenCreateInputSchema, AuthTokenListInputSchema, AuthTokenRevokeInputSchema, GenericArrayOutputSchema, GenericRecordOutputSchema } from "../schemas.ts";
 import { User } from "../../domain/models.ts";
 import { ActorService } from "../../services/ActorService.ts";

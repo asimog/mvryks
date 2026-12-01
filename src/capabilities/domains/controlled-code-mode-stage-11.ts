@@ -1,5 +1,6 @@
 /** Generated capability domain: Controlled Code Mode (Stage 11). */
-import { defineExecutable, requireActor, CapabilityEntry } from "../catalogue-core.ts";
+import { defineExecutable, requireActor } from "../catalogue-core.ts";
+import type { CapabilityEntry } from "../catalogue-core.ts";
 import { CodemodeRunStartInputSchema, CodemodeRunOutputSchema, CodemodeRunFinishInputSchema } from "../schemas.ts";
 import * as Effect from "effect/Effect";
 import { ValidationFailed } from "../../domain/errors.ts";

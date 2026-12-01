@@ -1,5 +1,6 @@
 /** Generated capability domain: Editor Sessions. */
-import { defineExecutable, requireActor, CapabilityEntry } from "../catalogue-core.ts";
+import { defineExecutable, requireActor } from "../catalogue-core.ts";
+import type { CapabilityEntry } from "../catalogue-core.ts";
 import { EditorOpenInputSchema, EditorOpenOutputSchema, EditorSaveInputSchema, EditorTokenInputSchema, EditorCloseOutputSchema, EditorSessionInfoOutputSchema } from "../schemas.ts";
 import { EditorSessionService } from "../../services/EditorSessionService.ts";
 import { DocumentVersion } from "../../domain/models.ts";

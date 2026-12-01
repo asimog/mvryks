@@ -1,5 +1,6 @@
 /** Generated capability domain: Extension Platform (Stage 12). */
-import { defineExecutable, requireActor, CapabilityEntry } from "../catalogue-core.ts";
+import { defineExecutable, requireActor } from "../catalogue-core.ts";
+import type { CapabilityEntry } from "../catalogue-core.ts";
 import { EmptyInputSchema, GenericArrayOutputSchema, ExtensionIdInputSchema, GenericRecordOutputSchema, ExtensionValidateInputSchema, ExtensionCandidateInputSchema, ExtensionStagingInputSchema, ExtensionProposeInputSchema, ExtensionInstallInputSchema, ExtensionVersionInputSchema } from "../schemas.ts";
 import { ExtensionRegistryService } from "../../services/ExtensionRegistryService.ts";
 import * as Effect from "effect/Effect";

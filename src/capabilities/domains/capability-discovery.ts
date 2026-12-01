@@ -1,5 +1,6 @@
 /** Generated capability domain: Capability Discovery. */
-import { defineExecutable, CapabilityEntry } from "../catalogue-core.ts";
+import { defineExecutable } from "../catalogue-core.ts";
+import type { CapabilityEntry } from "../catalogue-core.ts";
 import { CapabilitiesListInputSchema, GenericArrayOutputSchema, CapabilitiesSearchInputSchema, CapabilitiesDescribeInputSchema, CapabilityDescriptorOutputSchema } from "../schemas.ts";
 import { listCapabilities, searchCapabilities, describeCapabilityEffect } from "../capability-registry.ts";
 import * as Effect from "effect/Effect";

@@ -1,5 +1,6 @@
 /** Generated capability domain: Service Daemon Lifecycle (Runtime). */
-import { defineRuntime, CapabilityEntry } from "../catalogue-core.ts";
+import { defineRuntime } from "../catalogue-core.ts";
+import type { CapabilityEntry } from "../catalogue-core.ts";
 import { ServiceStartInputSchema, GenericRecordOutputSchema, EmptyInputSchema } from "../schemas.ts";
 
 export const entries: ReadonlyArray<CapabilityEntry> = [

@@ -7,21 +7,9 @@ import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import { Flag, GlobalFlag } from "effect/cli"
-import {
-  executeCapability as executeCanonicalCapability,
-  findCapabilityDefinition
-} from "../capabilities/catalogue.ts"
-import {
-  type DomainError,
-  ShareUnavailable,
-  StorageError,
-  ValidationFailed
-} from "../domain/errors.ts"
-import type { Role } from "../domain/models.ts"
+import { type DomainError, ShareUnavailable, StorageError, ValidationFailed } from "../domain/errors.ts"
 import { runServiceDaemon } from "../service/Server.ts"
-import { ActorService } from "../services/ActorService.ts"
-import { type AppServices, makeCoreAppLayer } from "../services/AppLayer.ts"
-import { MaverickSupervisor } from "../services/MaverickSupervisor.ts"
+import { resolveAppRoot } from "../services/RuntimePaths.ts"
 import { makeMvryksTransportClient, type MvryksTransportClient } from "../transport/Client.ts"
 import {
   pathsMatch,
@@ -102,6 +90,11 @@ export interface CliContext {
   readonly inputData: Record<string, unknown>
   readonly userToken: string | undefined
 }
+
+export type ServiceConnectionContext = Pick<
+  CliContext,
+  "dbPath" | "dbExplicit" | "serviceUrl" | "runtimeFile" | "userToken"
+>
 
 export interface ServiceHealthSnapshot {
   readonly ok: boolean
@@ -289,10 +282,11 @@ const fetchHealthEffect = (
     )
 
 export const resolveLiveService = (
-  ctx: Pick<CliContext, "dbPath" | "dbExplicit" | "serviceUrl" | "runtimeFile" | "userToken">
+  ctx: ServiceConnectionContext
 ): Effect.Effect<ResolvedServiceClient | null, ShareUnavailable> =>
   Effect.gen(function*() {
     const discovery = readRuntimeDiscovery(ctx.runtimeFile)
+    const userToken = ctx.userToken || resolveUserTokenFile(ctx.dbPath)
 
     if (ctx.serviceUrl) {
       const health = yield* fetchHealthEffect(ctx.serviceUrl)
@@ -308,7 +302,7 @@ export const resolveLiveService = (
       const tokenFromDiscovery =
         discovery && discovery.port === health.port ? discovery.token : undefined
       const token =
-        ctx.userToken || tokenFromDiscovery || process.env.MVRYKS_SERVICE_TOKEN?.trim() || ""
+        userToken || tokenFromDiscovery || process.env.MVRYKS_SERVICE_TOKEN?.trim() || ""
       return {
         baseUrl: ctx.serviceUrl,
         token,
@@ -325,7 +319,7 @@ export const resolveLiveService = (
     if (!health) {
       return null
     }
-    const token = ctx.userToken || discovery.token
+    const token = userToken || discovery.token
     return {
       baseUrl,
       token,
@@ -479,71 +473,19 @@ export const requestServiceJson = (
   )
 }
 
-export const runStandaloneApp = <A, E extends DomainError>(
-  dbPath: string,
-  effect: Effect.Effect<A, E, AppServices>
-): Effect.Effect<A, E | StorageError> => {
-  fs.mkdirSync(path.dirname(dbPath), { recursive: true })
-  const layer = makeCoreAppLayer(dbPath)
-  return effect.pipe(
-    Effect.provide(layer),
-    Effect.mapError((err) => {
-      if (isPlainRecord(err) && typeof err._tag === "string") {
-        if (
-          err._tag === "Unauthorized" ||
-          err._tag === "NotFound" ||
-          err._tag === "ValidationFailed" ||
-          err._tag === "ShareUnavailable" ||
-          err._tag === "FileConflict" ||
-          err._tag === "ApprovalRequired" ||
-          err._tag === "StorageError"
-        ) {
-          return err as E | StorageError
-        }
-      }
-      return new StorageError({
-        operation: "AppLayer",
-        detail: err instanceof Error ? err.message : String(err)
-      })
-    })
-  )
-}
-
 export const executeCapability = (options: {
   readonly capability: string
   readonly payload?: unknown
 }): Effect.Effect<void, DomainError, CliGlobalFlagsContext> =>
   Effect.gen(function*() {
     const ctx = yield* readCliContext
-    const def = findCapabilityDefinition(options.capability)
-    const requiresActor = def?.permissions.actorRequired ?? true
-    const actorInput = requiresActor ? yield* requireActorInput(ctx) : ctx.actorInput
-    const live = yield* resolveLiveService(ctx)
-
-    const result: unknown = live
-      ? yield* live.client.executeCapability({
-          capability: options.capability,
-          ...(actorInput ? { actor: actorInput } : {}),
-          ...(options.payload !== undefined ? { payload: options.payload } : {})
-        })
-      : yield* runStandaloneApp(
-          ctx.dbPath,
-          executeCanonicalCapability(options.capability, actorInput, options.payload)
-        )
-
+    const live = yield* ensureLiveService(ctx)
+    const result = yield* live.client.executeCapability({
+      capability: options.capability,
+      ...(ctx.actorInput ? { actor: ctx.actorInput } : {}),
+      ...(options.payload !== undefined ? { payload: options.payload } : {})
+    })
     yield* emitSuccess(result, ctx.json)
-  })
-
-export const resolveCliActor = (
-  ctx: CliContext
-): Effect.Effect<{ readonly userId: string; readonly role: Role } | undefined, DomainError> =>
-  Effect.gen(function*() {
-    if (!ctx.actorInput) return undefined
-    const actor = yield* runStandaloneApp(
-      ctx.dbPath,
-      ActorService.use((s) => s.resolveActor(ctx.actorInput!, "human"))
-    )
-    return { userId: actor.userId, role: actor.role }
   })
 
 export const callLiveAgentEndpoint = (options: {
@@ -553,31 +495,24 @@ export const callLiveAgentEndpoint = (options: {
 }): Effect.Effect<unknown, DomainError, CliGlobalFlagsContext> =>
   Effect.gen(function*() {
     const ctx = yield* readCliContext
-    const live = yield* resolveLiveService(ctx)
-    if (!live) {
-      return yield* new ValidationFailed({
-        field: "service",
-        reason: "No running mvryks service found for this database. Run 'mvryks service start' first."
-      })
-    }
+    const live = yield* ensureLiveService(ctx)
     return yield* requestServiceJson(live, options.method, options.endpoint, options.body)
   })
 
-export const executeAgentSessionOp = <A>(options: {
+export const executeAgentSessionOp = (options: {
   readonly endpoint: string
   readonly body: unknown
-  readonly local: Effect.Effect<A, DomainError, MaverickSupervisor>
 }): Effect.Effect<void, DomainError, CliGlobalFlagsContext> =>
   Effect.gen(function*() {
     const ctx = yield* readCliContext
-    const live = yield* resolveLiveService(ctx)
-    const result: unknown = live
-      ? yield* requestServiceJson(live, "POST", options.endpoint, options.body)
-      : yield* options.local.pipe(Effect.provide(MaverickSupervisor.layer()))
+    const live = yield* ensureLiveService(ctx)
+    const result = yield* requestServiceJson(live, "POST", options.endpoint, options.body)
     yield* emitSuccess(result, ctx.json)
   })
 
-export const getServiceStatusSnapshot = (ctx: CliContext): Effect.Effect<Record<string, unknown>> =>
+export const getServiceStatusSnapshot = (
+  ctx: ServiceConnectionContext
+): Effect.Effect<Record<string, unknown>> =>
   Effect.gen(function*() {
     const runtimeFile = resolveRuntimeFilePath(ctx.runtimeFile)
     const liveRes = yield* Effect.result(resolveLiveService(ctx))
@@ -599,7 +534,7 @@ export const getServiceStatusSnapshot = (ctx: CliContext): Effect.Effect<Record<
   })
 
 export const startServiceDaemonProcess = (options: {
-  readonly ctx: CliContext
+  readonly ctx: ServiceConnectionContext
   readonly port: number
   readonly foreground: boolean
 }): Effect.Effect<Record<string, unknown>, DomainError> =>
@@ -654,7 +589,7 @@ export const startServiceDaemonProcess = (options: {
     const child = yield* Effect.try({
       try: () => {
         const proc = spawn(process.execPath, [serviceBinPath], {
-          cwd: path.resolve("."),
+          cwd: resolveAppRoot(),
           env: childEnv,
           detached: true,
           stdio: "ignore",
@@ -702,7 +637,32 @@ export const startServiceDaemonProcess = (options: {
     })
   })
 
-export const stopServiceDaemonProcess = (ctx: CliContext): Effect.Effect<Record<string, unknown>, DomainError> =>
+export const ensureLiveService = (
+  ctx: ServiceConnectionContext
+): Effect.Effect<ResolvedServiceClient, DomainError> =>
+  Effect.gen(function*() {
+    const live = yield* resolveLiveService(ctx)
+    if (live) return live
+
+    if (ctx.serviceUrl) {
+      return yield* new ShareUnavailable({
+        path: ctx.serviceUrl,
+        reason: `mvryks service is unreachable at "${ctx.serviceUrl}"`
+      })
+    }
+
+    yield* startServiceDaemonProcess({ ctx, port: 0, foreground: false })
+
+    const started = yield* resolveLiveService(ctx)
+    if (started) return started
+
+    return yield* new StorageError({
+      operation: "service.ensure",
+      detail: "mvryks service did not become reachable after auto-start"
+    })
+  })
+
+export const stopServiceDaemonProcess = (ctx: ServiceConnectionContext): Effect.Effect<Record<string, unknown>, DomainError> =>
   Effect.gen(function*() {
     const runtimeFile = resolveRuntimeFilePath(ctx.runtimeFile)
     const live = yield* resolveLiveService(ctx)

@@ -1,7 +1,13 @@
 /**
  * Capability catalogue composer. Domain entries live in ./domains/*.ts.
  */
-import { CapabilityEntry, CapabilityDefinition, CapabilitySchema, CapabilityExecutionOptions, requireActor } from "./catalogue-core.ts";
+import { requireActor } from "./catalogue-core.ts";
+import type {
+  CapabilityEntry,
+  CapabilityDefinition,
+  CapabilitySchema,
+  CapabilityExecutionOptions
+} from "./catalogue-core.ts";
 import { setCapabilityCatalogue } from "./capability-registry.ts";
 export type {
   CapabilityEntry,
@@ -14,8 +20,9 @@ export type {
 import { Schema } from "effect";
 import { PerformerKind, ActorContext } from "../domain/models.ts";
 import * as Effect from "effect/Effect";
-import { ValidationFailed, DomainError } from "../domain/errors.ts";
-import { AppServices } from "../services/AppLayer.ts";
+import { ValidationFailed } from "../domain/errors.ts";
+import type { DomainError } from "../domain/errors.ts";
+import type { AppServices } from "../services/AppLayer.ts";
 import { PolicyService } from "../services/PolicyService.ts";
 import { TrustedAssignmentContext } from "../domain/assignment.ts";
 import { ActorService } from "../services/ActorService.ts";

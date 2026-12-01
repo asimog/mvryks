@@ -1,10 +1,11 @@
 /** Shared capability types and entry constructors. */
 import { Schema, JsonSchema } from "effect";
-import { DomainError, ValidationFailed } from "../domain/errors.ts";
+import { ValidationFailed } from "../domain/errors.ts";
+import type { DomainError } from "../domain/errors.ts";
 import { PerformerKind, ActorContext, ExecutionChannel } from "../domain/models.ts";
 import { TrustedAssignmentContext } from "../domain/assignment.ts";
 import * as Effect from "effect/Effect";
-import { AppServices } from "../services/AppLayer.ts";
+import type { AppServices } from "../services/AppLayer.ts";
 export type CapabilityCategory =
   | "system"
   | "service"

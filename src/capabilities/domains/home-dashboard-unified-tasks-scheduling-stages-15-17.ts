@@ -1,5 +1,6 @@
 /** Generated capability domain: Home dashboard, unified tasks & scheduling (Stages 15, 17). */
-import { defineExecutable, requireActor, CapabilityEntry } from "../catalogue-core.ts";
+import { defineExecutable, requireActor } from "../catalogue-core.ts";
+import type { CapabilityEntry } from "../catalogue-core.ts";
 import { EmptyInputSchema, GenericRecordOutputSchema, TaskListAllInputSchema, TaskListOutputSchema, ScheduleCreateInputSchema, ScheduleListInputSchema, GenericArrayOutputSchema, ScheduleCancelInputSchema, ScheduleAgendaInputSchema } from "../schemas.ts";
 import { DashboardService } from "../../services/DashboardService.ts";
 import * as Effect from "effect/Effect";

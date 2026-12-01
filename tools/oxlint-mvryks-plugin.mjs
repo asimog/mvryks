@@ -217,5 +217,85 @@ export default {
         }
       },
     },
+
+    "no-second-sqlite-owner": {
+      meta: {
+        type: "problem",
+        docs: {
+          description:
+            "Only the mvryks daemon may import SQLite, src/db, or AppLayer; CLI, MCP, transport, desktop, and the agent runtime must call the daemon over HTTP",
+        },
+        schema: [],
+      },
+      create(context) {
+        const filename = normalizePath(context.filename)
+        const kernel =
+          isUnder(filename, "src/cli") ||
+          isUnder(filename, "src/transport") ||
+          isUnder(filename, "apps/desktop") ||
+          isUnder(filename, "packages/maverick-runtime") ||
+          filename.endsWith("/src/mcp/bin.ts") ||
+          filename === "src/mcp/bin.ts"
+        const allowedOwner =
+          isUnder(filename, "src/service") ||
+          isUnder(filename, "src/db") ||
+          isUnder(filename, "tests") ||
+          filename.endsWith("/src/services/AppLayer.ts") ||
+          filename.startsWith("src/services/AppLayer.ts")
+
+        const isAnySqlModule = (source) => /^(node:sqlite|sqlite3|@effect\/sql|effect\/sql)/.test(source)
+        const isSqliteModule = (source) => /^(node:sqlite|sqlite3|@effect\/sql-sqlite-node)/.test(source)
+        const referencesDb = (source) =>
+          /(^|\/)src\/db(\/|$)/.test(source) || /(^|\/)db\/(Sqlite|migrations)(\/|\.|$)/.test(source)
+        const referencesAppLayer = (source) => /(^|\/)services\/AppLayer(\.(ts|tsx|mts|cts|js|mjs|cjs))?$/.test(source)
+        const importsAppLayerFactory = (node) =>
+          (node.specifiers ?? []).some((specifier) => {
+            const imported =
+              specifier.imported && typeof specifier.imported.name === "string"
+                ? specifier.imported.name
+                : specifier.local && typeof specifier.local.name === "string"
+                  ? specifier.local.name
+                  : ""
+            return (
+              imported === "makeAppLayer" ||
+              imported === "makeCoreAppLayer" ||
+              imported === "makeRuntimeAppLayer" ||
+              imported === "makeDatabaseLayer"
+            )
+          })
+
+        return {
+          ImportDeclaration(node) {
+            const source = getImportSource(node).replaceAll("\\", "/")
+            if (!source) return
+
+            if (kernel) {
+              if (isAnySqlModule(source) || referencesDb(source) || referencesAppLayer(source)) {
+                context.report({
+                  node,
+                  message: `Only the mvryks daemon may open SQLite; "${source}" is forbidden in ${filename}. Call the daemon over HTTP instead.`,
+                })
+              }
+              return
+            }
+
+            if (!allowedOwner && (isSqliteModule(source) || referencesDb(source))) {
+              context.report({
+                node,
+                message: `Only the daemon (src/service), AppLayer, src/db, and tests may open SQLite; "${source}" is forbidden in ${filename}.`,
+              })
+              return
+            }
+
+            if (!allowedOwner && referencesAppLayer(source) && importsAppLayerFactory(node)) {
+              context.report({
+                node,
+                message: `Only the daemon may construct an application/database layer from "${source}" in ${filename}.`,
+              })
+            }
+          },
+        }
+      },
+    },
   },
 }

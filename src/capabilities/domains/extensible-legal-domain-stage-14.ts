@@ -1,5 +1,6 @@
 /** Generated capability domain: Extensible Legal Domain (Stage 14). */
-import { defineExecutable, requireActor, CapabilityEntry } from "../catalogue-core.ts";
+import { defineExecutable, requireActor } from "../catalogue-core.ts";
+import type { CapabilityEntry } from "../catalogue-core.ts";
 import { EmptyInputSchema, GenericArrayOutputSchema, MatterTypeCreateInputSchema, GenericRecordOutputSchema, MatterTypeUpdateInputSchema, PracticeAreaCreateInputSchema, PracticeAreaUpdateInputSchema, MatterIdInputSchema, MatterLegalContextSetInputSchema, PartyCreateInputSchema, PartyListInputSchema, PartyLinkInputSchema, CustomFieldDefineInputSchema, CustomFieldUpdateInputSchema, CustomFieldListInputSchema, CustomFieldValuesInputSchema, CustomFieldSetValueInputSchema, CustomFieldSuggestInputSchema, CustomFieldIdInputSchema } from "../schemas.ts";
 import { MatterTypeService } from "../../services/MatterTypeService.ts";
 import * as Effect from "effect/Effect";

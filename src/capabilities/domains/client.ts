@@ -1,5 +1,6 @@
 /** Generated capability domain: Client. */
-import { defineExecutable, requireActor, CapabilityEntry } from "../catalogue-core.ts";
+import { defineExecutable, requireActor } from "../catalogue-core.ts";
+import type { CapabilityEntry } from "../catalogue-core.ts";
 import { CreateClientInputSchema, ClientIdInputSchema, EmptyInputSchema, ClientListOutputSchema } from "../schemas.ts";
 import { Client } from "../../domain/models.ts";
 import { ClientService } from "../../services/ClientService.ts";

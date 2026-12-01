@@ -1,22 +1,15 @@
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as Result from "effect/Result"
 import * as fs from "node:fs"
 import { Argument, Command, Flag } from "effect/cli"
-import {
-  describeCapabilityEffect,
-  executeCapability as executeCanonicalCapability,
-  listCapabilities,
-  searchCapabilities
-} from "../capabilities/catalogue.ts"
 import { ValidationFailed } from "../domain/errors.ts"
 import { JobStatus, TaskStatus } from "../domain/models.ts"
-import { MaverickSupervisor } from "../services/MaverickSupervisor.ts"
 import { emitErrorSync, emitSuccess, makeJsonSafePresenterLayer } from "./format.ts"
 import {
   allCliGlobalFlags,
   callLiveAgentEndpoint,
+  ensureLiveService,
   executeAgentSessionOp,
   executeCapability,
   getServiceStatusSnapshot,
@@ -27,9 +20,6 @@ import {
   requestServiceJson,
   requireActorInput,
   requireString,
-  resolveCliActor,
-  resolveLiveService,
-  runStandaloneApp,
   startServiceDaemonProcess,
   stopServiceDaemonProcess
 } from "./runtime.ts"
@@ -48,16 +38,7 @@ const statusCmd = Command.make("status", {}, Effect.fn("cli.status")(function*()
   const ctx = yield* readCliContext
   const service = yield* getServiceStatusSnapshot(ctx)
 
-  let workspace: unknown = service.running ? (service.workspace ?? null) : null
-  if (!service.running) {
-    const wsRes = yield* Effect.result(
-      runStandaloneApp(
-        ctx.dbPath,
-        executeCanonicalCapability("workspace.status", undefined, {})
-      )
-    )
-    workspace = Result.isSuccess(wsRes) ? wsRes.success : null
-  }
+  const workspace: unknown = service.running ? (service.workspace ?? null) : null
 
   yield* emitSuccess(
     {
@@ -1217,21 +1198,12 @@ const capabilitiesList = Command.make(
   Effect.fn("cli.capabilities.list")(function*(opts) {
     const ctx = yield* readCliContext
     const category = pickString(opts.category, ctx.inputData, "category")?.trim()
-    const live = yield* resolveLiveService(ctx)
-    if (live) {
-      const sp = new URLSearchParams()
-      if (category) sp.set("category", category)
-      if (ctx.actorInput) sp.set("actor", ctx.actorInput)
-      const qs = sp.toString()
-      const items = yield* requestServiceJson(live, "GET", `/capabilities${qs ? `?${qs}` : ""}`)
-      yield* emitSuccess(items, ctx.json)
-      return
-    }
-    const actor = yield* resolveCliActor(ctx)
-    const items = listCapabilities({
-      ...(category !== undefined ? { category } : {}),
-      ...(actor ? { actorRole: actor.role } : {})
-    })
+    const live = yield* ensureLiveService(ctx)
+    const sp = new URLSearchParams()
+    if (category) sp.set("category", category)
+    if (ctx.actorInput) sp.set("actor", ctx.actorInput)
+    const qs = sp.toString()
+    const items = yield* requestServiceJson(live, "GET", `/capabilities${qs ? `?${qs}` : ""}`)
     yield* emitSuccess(items, ctx.json)
   })
 ).pipe(Command.withDescription("List available mvryks capabilities"))
@@ -1245,16 +1217,10 @@ const capabilitiesSearch = Command.make(
   Effect.fn("cli.capabilities.search")(function*(opts) {
     const ctx = yield* readCliContext
     const query = (yield* requireString(opts.queryFlag, ctx.inputData, "query", "<query>", opts.queryArg)).trim()
-    const live = yield* resolveLiveService(ctx)
-    if (live) {
-      const sp = new URLSearchParams({ query })
-      if (ctx.actorInput) sp.set("actor", ctx.actorInput)
-      const matches = yield* requestServiceJson(live, "GET", `/capabilities?${sp.toString()}`)
-      yield* emitSuccess(matches, ctx.json)
-      return
-    }
-    const actor = yield* resolveCliActor(ctx)
-    const matches = searchCapabilities(query, actor ? { actorRole: actor.role } : undefined)
+    const live = yield* ensureLiveService(ctx)
+    const sp = new URLSearchParams({ query })
+    if (ctx.actorInput) sp.set("actor", ctx.actorInput)
+    const matches = yield* requestServiceJson(live, "GET", `/capabilities?${sp.toString()}`)
     yield* emitSuccess(matches, ctx.json)
   })
 ).pipe(Command.withDescription("Search capabilities by keyword"))
@@ -1268,21 +1234,15 @@ const capabilitiesDescribe = Command.make(
   Effect.fn("cli.capabilities.describe")(function*(opts) {
     const ctx = yield* readCliContext
     const key = (yield* requireString(opts.nameFlag, ctx.inputData, "name", "<name>", opts.nameArg)).trim()
-    const live = yield* resolveLiveService(ctx)
-    if (live) {
-      const sp = new URLSearchParams()
-      if (ctx.actorInput) sp.set("actor", ctx.actorInput)
-      const qs = sp.toString()
-      const desc = yield* requestServiceJson(
-        live,
-        "GET",
-        `/capabilities/${encodeURIComponent(key)}${qs ? `?${qs}` : ""}`
-      )
-      yield* emitSuccess(desc, ctx.json)
-      return
-    }
-    const actor = yield* resolveCliActor(ctx)
-    const desc = yield* describeCapabilityEffect(key, actor)
+    const live = yield* ensureLiveService(ctx)
+    const sp = new URLSearchParams()
+    if (ctx.actorInput) sp.set("actor", ctx.actorInput)
+    const qs = sp.toString()
+    const desc = yield* requestServiceJson(
+      live,
+      "GET",
+      `/capabilities/${encodeURIComponent(key)}${qs ? `?${qs}` : ""}`
+    )
     yield* emitSuccess(desc, ctx.json)
   })
 ).pipe(Command.withDescription("Describe a specific capability and export JSON Schemas"))
@@ -1541,8 +1501,7 @@ const agentSessionList = Command.make(
     }
     yield* executeAgentSessionOp({
       endpoint: "/agent/sessions/list",
-      body,
-      local: MaverickSupervisor.use((s) => s.listSessions(body))
+      body
     })
   })
 ).pipe(Command.withDescription("List Maverick JSONL sessions"))
@@ -1567,14 +1526,7 @@ const agentSessionShow = Command.make(
     }
     yield* executeAgentSessionOp({
       endpoint: "/agent/sessions/show",
-      body,
-      local: MaverickSupervisor.use((s) =>
-        s.getSession({
-          sessionIdOrPath: sessionId,
-          ...(cwd !== undefined ? { cwd } : {}),
-          ...(agentDir !== undefined ? { agentDir } : {})
-        })
-      )
+      body
     })
   })
 ).pipe(Command.withDescription("Inspect a Maverick session"))
@@ -1602,15 +1554,7 @@ const agentSessionFork = Command.make(
     }
     yield* executeAgentSessionOp({
       endpoint: "/agent/sessions/fork",
-      body,
-      local: MaverickSupervisor.use((s) =>
-        s.forkSession({
-          sessionIdOrPath: sessionId,
-          ...(cwd !== undefined ? { cwd } : {}),
-          ...(targetCwd !== undefined ? { targetCwd } : {}),
-          ...(agentDir !== undefined ? { agentDir } : {})
-        })
-      )
+      body
     })
   })
 ).pipe(Command.withDescription("Fork a Maverick session into a new session file"))

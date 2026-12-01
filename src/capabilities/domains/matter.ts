@@ -1,5 +1,6 @@
 /** Generated capability domain: Matter. */
-import { defineExecutable, requireActor, CapabilityEntry } from "../catalogue-core.ts";
+import { defineExecutable, requireActor } from "../catalogue-core.ts";
+import type { CapabilityEntry } from "../catalogue-core.ts";
 import { OpenMatterInputSchema, MatterIdInputSchema, EmptyInputSchema, MatterListOutputSchema, MatterContextOutputSchema, MatterSummaryOutputSchema, MatterAssignInputSchema, MatterUnassignOutputSchema, MatterAssignmentListOutputSchema, MatterCloseInputSchema, BrokerAssignedFileEntrySchema, MatterBrokerReadInputSchema, BrokerReadFileOutputSchema, MatterBrokerExtractTextInputSchema, BrokerExtractTextOutputSchema, MatterResolveContextInputSchema, GenericRecordOutputSchema, MatterBrokerCreateDraftInputSchema, DocumentWithVersionsOutputSchema, MatterBrokerEditDraftInputSchema, MatterBrokerProposeChangeInputSchema, MatterBrokerSubmitApprovalInputSchema } from "../schemas.ts";
 import { Matter, MatterAssignment, DocumentVersion, Approval } from "../../domain/models.ts";
 import { MatterService } from "../../services/MatterService.ts";

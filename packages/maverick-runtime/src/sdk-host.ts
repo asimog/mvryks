@@ -52,7 +52,6 @@ import {
 import {
   resolveBundledSkillsDir,
   resolveLegalDocsDir,
-  resolveMcpServerEntrypoint,
   resolveSdkDocRoots,
   resolveSkillDirs,
 } from "./resources.js";
@@ -71,8 +70,6 @@ export interface MaverickSessionHostOptions {
   actorHandle: string;
   /** Actor role */
   actorRole: "owner" | "staff";
-  /** Path to the mvryks SQLite database (used only in standalone stdio MCP mode) */
-  dbPath: string;
   /** Matter folder or workspace root (CWD for resource discovery) */
   workspaceCwd: string;
   /** Active Matter ID, if any */
@@ -103,8 +100,6 @@ export interface MaverickSessionHostOptions {
   mcpExposure?: McpExposure | undefined;
   /** How long to wait for MCP servers with direct tools at startup (ms) */
   mcpStartupWaitMs?: number | undefined;
-  /** Explicit override for the mvryks MCP server entrypoint path (stdio mode) */
-  mcpServerEntrypoint?: string | undefined;
   /** Scoped Streamable HTTP MCP server URL (preferred in isolated worker mode) */
   mcpServerUrl?: string | undefined;
   /** Optional headers (e.g. Bearer + assignment token) for HTTP MCP mode */
@@ -200,41 +195,38 @@ export function resolveDefaultAgentDir(): string {
   return join(homedir(), ".maverick", "agent");
 }
 
-function buildMcpConfig(options: {
-  readonly mcpEntrypoint: string;
-  readonly dbPath: string;
-  readonly actorHandle: string;
+export function makeScopedMcpServerConfig(options: {
+  readonly mcpServerUrl?: string | undefined;
+  readonly mcpServerHeaders?: Record<string, string> | undefined;
   readonly exposure: McpExposure;
-  readonly assignmentId?: string | undefined;
+}): McpServerConfig | null {
+  const url = options.mcpServerUrl?.trim();
+  if (!url) return null;
+  return {
+    url,
+    ...(options.mcpServerHeaders ? { headers: options.mcpServerHeaders } : {}),
+    exposure: options.exposure,
+  } as McpServerConfig;
+}
+
+function buildMcpConfig(options: {
+  readonly exposure: McpExposure;
   readonly mcpServerUrl?: string | undefined;
   readonly mcpServerHeaders?: Record<string, string> | undefined;
 }): (ctx: ExtensionContext) => LoadedMcpConfig {
-  const serverConfig: McpServerConfig = options.mcpServerUrl
-    ? ({
-        url: options.mcpServerUrl,
-        ...(options.mcpServerHeaders ? { headers: options.mcpServerHeaders } : {}),
-        exposure: options.exposure,
-      } as McpServerConfig)
-    : ({
-        command: process.execPath,
-        args: [options.mcpEntrypoint],
-        env: {
-          MVRYKS_DB: options.dbPath,
-          MVRYKS_ACTOR: options.actorHandle,
-          ...(options.assignmentId ? { MVRYKS_ASSIGNMENT_ID: options.assignmentId } : {}),
-        },
-        exposure: options.exposure,
-      } as McpServerConfig);
+  const serverConfig = makeScopedMcpServerConfig(options);
 
   return () => ({
-    servers: [
-      {
-        name: "mvryks",
-        config: serverConfig,
-        source: "maverick-runtime",
-        scope: "extension" as const,
-      },
-    ],
+    servers: serverConfig
+      ? [
+          {
+            name: "mvryks",
+            config: serverConfig,
+            source: "maverick-runtime",
+            scope: "extension" as const,
+          },
+        ]
+      : [],
     autoEnableCodemode: options.exposure === "codemode",
     errors: [],
   });
@@ -322,7 +314,6 @@ export async function createMaverickSessionHost(
   const agentDir = options.agentDir
     ? resolve(options.agentDir)
     : resolveDefaultAgentDir();
-  const mcpEntrypoint = resolveMcpServerEntrypoint(options.mcpServerEntrypoint);
   const mcpExposure = options.mcpExposure ?? "codemode";
   const headlessUiContext = createHeadlessUiContext();
 
@@ -393,11 +384,7 @@ export async function createMaverickSessionHost(
       name: "mcp",
       factory: createMcpExtension({
         loadConfig: buildMcpConfig({
-          mcpEntrypoint,
-          dbPath: options.dbPath,
-          actorHandle: options.actorHandle,
           exposure: mcpExposure,
-          assignmentId: options.assignmentId ?? process.env.MAVERICK_ASSIGNMENT_ID,
           mcpServerUrl: options.mcpServerUrl ?? process.env.MVRYKS_MCP_URL,
           mcpServerHeaders:
             options.mcpServerHeaders ??

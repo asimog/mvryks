@@ -1,5 +1,6 @@
 /** Generated capability domain: Jobs. */
-import { defineExecutable, requireActor, CapabilityEntry } from "../catalogue-core.ts";
+import { defineExecutable, requireActor } from "../catalogue-core.ts";
+import type { CapabilityEntry } from "../catalogue-core.ts";
 import { JobSubmitInputSchema, JobListInputSchema, JobListOutputSchema, JobIdInputSchema, JobResultBundleOutputSchema } from "../schemas.ts";
 import { JobRecord } from "../../domain/models.ts";
 import { JobService } from "../../services/JobService.ts";

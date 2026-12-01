@@ -34,7 +34,6 @@ export interface AgentRunRecord {
 export interface CreateSessionRequest {
   readonly actorHandle: string;
   readonly actorRole?: "owner" | "staff" | undefined;
-  readonly dbPath: string;
   readonly workspaceCwd: string;
   readonly matterId?: string | undefined;
   readonly assignmentId?: string | undefined;
@@ -46,7 +45,6 @@ export interface CreateSessionRequest {
   readonly noExtensions?: boolean | undefined;
   readonly noSession?: boolean | undefined;
   readonly mcpExposure?: "codemode" | "deferred" | "direct" | undefined;
-  readonly mcpServerEntrypoint?: string | undefined;
   readonly mcpServerUrl?: string | undefined;
   readonly mcpServerHeaders?: Record<string, string> | undefined;
   readonly assembledContext?: unknown;
@@ -58,7 +56,6 @@ export interface MaverickControlServerOptions {
   readonly port?: number | undefined;
   readonly token?: string | undefined;
   readonly agentDir?: string | undefined;
-  readonly mcpServerEntrypoint?: string | undefined;
 }
 
 export interface MaverickControlServerHandle {
@@ -348,14 +345,13 @@ export async function startMaverickControlServer(
         if (method === "POST" && pathname === "/sessions") {
           const body = await readJsonBody(req);
           const actorHandle = typeof body.actorHandle === "string" ? body.actorHandle.trim() : "";
-          const dbPath = typeof body.dbPath === "string" ? body.dbPath.trim() : "";
           const workspaceCwd = typeof body.workspaceCwd === "string" ? body.workspaceCwd.trim() : "";
-          if (!actorHandle || !dbPath || !workspaceCwd) {
+          if (!actorHandle || !workspaceCwd) {
             sendJson(res, 400, {
               ok: false,
               error: {
                 tag: "ValidationFailed",
-                reason: "actorHandle, dbPath, and workspaceCwd are required",
+                reason: "actorHandle and workspaceCwd are required",
               },
             });
             return;
@@ -412,7 +408,6 @@ export async function startMaverickControlServer(
           const host = await createMaverickSessionHost({
             actorHandle,
             actorRole,
-            dbPath,
             workspaceCwd,
             matterId,
             assignmentId,
@@ -424,7 +419,6 @@ export async function startMaverickControlServer(
             noExtensions,
             noSession,
             mcpExposure,
-            mcpServerEntrypoint: options.mcpServerEntrypoint,
             mcpServerUrl,
             mcpServerHeaders,
             assembledContext,

@@ -1,5 +1,6 @@
 /** Generated capability domain: Note. */
-import { defineExecutable, requireActor, CapabilityEntry } from "../catalogue-core.ts";
+import { defineExecutable, requireActor } from "../catalogue-core.ts";
+import type { CapabilityEntry } from "../catalogue-core.ts";
 import { AddNoteInputSchema, MatterIdInputSchema, NoteListOutputSchema } from "../schemas.ts";
 import { Note } from "../../domain/models.ts";
 import { NoteService } from "../../services/NoteService.ts";

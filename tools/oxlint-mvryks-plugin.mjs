@@ -1,3 +1,7 @@
+import { builtinModules } from "node:module"
+
+const NODE_BUILTINS = new Set(builtinModules.flatMap((name) => [name, `node:${name}`]))
+
 const normalizePath = (filename) => String(filename || "").replaceAll("\\", "/")
 
 const isUnder = (filename, segment) => {
@@ -296,6 +300,175 @@ export default {
               context.report({
                 node,
                 message: `Only the daemon may construct an application/database layer from "${source}" in ${filename}.`,
+              })
+            }
+          },
+        }
+      },
+    },
+
+    "no-framework-to-app": {
+      meta: {
+        type: "problem",
+        docs: {
+          description: "Forbid packages/client-framework/** from importing app, desktop, Node, or backend modules",
+        },
+        schema: [],
+      },
+      create(context) {
+        const filename = normalizePath(context.filename)
+        if (!isUnder(filename, "packages/client-framework")) return {}
+        return {
+          ImportDeclaration(node) {
+            const source = getImportSource(node)
+            const allowedPkg = source === "react" || source.startsWith("react/")
+            const allowedRel = source.startsWith("./") || source.startsWith("../")
+            const escapesFramework = source.includes("apps/desktop") || source.includes("/src/features") || source.startsWith("node:") || source === "electron"
+            if ((!allowedPkg && !allowedRel) || escapesFramework) {
+              context.report({
+                node,
+                message: `packages/client-framework must not import "${source}". Only React and internal framework files are allowed.`,
+              })
+            }
+          },
+        }
+      },
+    },
+
+    "no-renderer-node": {
+      meta: {
+        type: "problem",
+        docs: {
+          description: "Forbid apps/desktop/src/** from importing Node, Electron, or backend src/** modules",
+        },
+        schema: [],
+      },
+      create(context) {
+        const filename = normalizePath(context.filename)
+        if (!isUnder(filename, "apps/desktop/src")) return {}
+        return {
+          ImportDeclaration(node) {
+            const source = getImportSource(node).replaceAll("\\", "/")
+            if (
+              source === "electron" ||
+              source.startsWith("electron/") ||
+              NODE_BUILTINS.has(source) ||
+              source.startsWith("node:") ||
+              /(^|\/)src\/(db|services|features|service|capabilities|mcp|cli|contracts|extensions|domain|transport)(\/|$)/.test(source)
+            ) {
+              context.report({
+                node,
+                message: `Renderer must not import Node, Electron, or backend module "${source}".`,
+              })
+            }
+          },
+        }
+      },
+    },
+
+    "no-main-renderer": {
+      meta: {
+        type: "problem",
+        docs: {
+          description: "Forbid imports between apps/desktop/electron/** and apps/desktop/src/**",
+        },
+        schema: [],
+      },
+      create(context) {
+        const filename = normalizePath(context.filename)
+        const isElectron = isUnder(filename, "apps/desktop/electron")
+        const isRenderer = isUnder(filename, "apps/desktop/src")
+        if (!isElectron && !isRenderer) return {}
+        return {
+          ImportDeclaration(node) {
+            const source = getImportSource(node).replaceAll("\\", "/")
+            if (isElectron && /(^|\/)src\/(shell|client|features|shared|App|main)(\/|\.|$)/.test(source)) {
+              context.report({
+                node,
+                message: `Electron main must not import renderer module "${source}".`,
+              })
+            }
+            if (isRenderer && /(^|\/)electron(\/|$)/.test(source)) {
+              context.report({
+                node,
+                message: `Renderer must not import Electron main module "${source}".`,
+              })
+            }
+          },
+        }
+      },
+    },
+
+    "no-useeffect": {
+      meta: {
+        type: "problem",
+        docs: {
+          description: "Forbid useEffect/useLayoutEffect outside the reviewed renderer allowlist",
+        },
+        schema: [],
+      },
+      create(context) {
+        const filename = normalizePath(context.filename)
+        const inScope = isUnder(filename, "apps/desktop/src") || isUnder(filename, "packages/client-framework")
+        const allowlisted =
+          filename.endsWith("/apps/desktop/src/client/events.ts") ||
+          filename === "apps/desktop/src/client/events.ts" ||
+          filename.endsWith("/apps/desktop/src/features/editor/bridge.ts") ||
+          filename === "apps/desktop/src/features/editor/bridge.ts"
+        if (!inScope || allowlisted) return {}
+        return {
+          Identifier(node) {
+            if (node.name === "useEffect" || node.name === "useLayoutEffect") {
+              context.report({
+                node,
+                message: `${node.name} is forbidden outside client/events.ts and features/editor/bridge.ts.`,
+              })
+            }
+          },
+        }
+      },
+    },
+
+    "no-raw-channel-in-renderer": {
+      meta: {
+        type: "problem",
+        docs: {
+          description: "Forbid raw mvryks: channel strings and direct window.mvryks.invoke calls in renderer",
+        },
+        schema: [],
+      },
+      create(context) {
+        const filename = normalizePath(context.filename)
+        if (!isUnder(filename, "apps/desktop/src")) return {}
+        const allowDirectInvoke =
+          filename.endsWith("/apps/desktop/src/client/commands.ts") || filename === "apps/desktop/src/client/commands.ts"
+        return {
+          Literal(node) {
+            if (typeof node.value === "string" && /^mvryks:[A-Za-z0-9:_-]+$/.test(node.value)) {
+              context.report({
+                node,
+                message: `Raw desktop channel string "${node.value}" is forbidden in renderer; use typed client/commands.ts.`,
+              })
+            }
+          },
+          MemberExpression(node) {
+            if (allowDirectInvoke) return
+            if (
+              node.object &&
+              node.object.type === "MemberExpression" &&
+              node.object.object &&
+              node.object.object.type === "Identifier" &&
+              node.object.object.name === "window" &&
+              node.object.property &&
+              node.object.property.type === "Identifier" &&
+              node.object.property.name === "mvryks" &&
+              node.property &&
+              node.property.type === "Identifier" &&
+              node.property.name === "invoke"
+            ) {
+              context.report({
+                node,
+                message: "Direct window.mvryks.invoke is forbidden outside client/commands.ts.",
               })
             }
           },

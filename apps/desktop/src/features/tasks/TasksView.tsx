@@ -1,12 +1,12 @@
-import type { TaskItem } from "../types"
-import { Section, btn, panel } from "../components/Section"
-import { formText } from "../lib/invoke"
+import { useStore } from "@mvryks/client-framework"
+import { useDesktopRuntime } from "../../client/context"
+import { formText } from "../../shared/forms"
+import { Section, btn, panel } from "../../shared/Section"
 
-export function TasksView(props: {
-  readonly tasks: ReadonlyArray<TaskItem>
-  readonly onCreate: (input: { title: string; matterId?: string; dueAt?: string; priority?: string }) => void
-  readonly onStatus: (taskId: string, status: string) => void
-}) {
+export function TasksView() {
+  const { tasks } = useDesktopRuntime()
+  const { tasks: taskList } = useStore(tasks.store)
+
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <Section title="Create task">
@@ -16,7 +16,7 @@ export function TasksView(props: {
             const form = new FormData(event.currentTarget)
             const matterId = formText(form, "matterId")
             const dueAt = formText(form, "dueAt")
-            props.onCreate({
+            void tasks.createTask({
               title: formText(form, "title"),
               ...(matterId ? { matterId } : {}),
               ...(dueAt ? { dueAt } : {}),
@@ -35,8 +35,8 @@ export function TasksView(props: {
           <button type="submit" style={btn}>Create</button>
         </form>
       </Section>
-      <Section title={`All tasks (${props.tasks.length})`}>
-        {props.tasks.map((task) => (
+      <Section title={`All tasks (${taskList.length})`}>
+        {taskList.map((task) => (
           <div key={task.id} style={{ ...panel, marginBottom: 8, display: "flex", justifyContent: "space-between", gap: 8 }}>
             <div>
               <div style={{ fontWeight: 600 }}>{task.title}</div>
@@ -44,7 +44,7 @@ export function TasksView(props: {
                 {task.scope ?? "matter"} · {task.status} · {task.priority ?? "normal"} {task.dueAt ? `· due ${task.dueAt}` : ""}
               </div>
             </div>
-            <select value={task.status} onChange={(event) => props.onStatus(task.id, event.target.value)} style={{ padding: 4 }}>
+            <select value={task.status} onChange={(event) => void tasks.updateTask(task.id, event.target.value)} style={{ padding: 4 }}>
               {["open", "in_progress", "done", "cancelled"].map((status) => <option key={status}>{status}</option>)}
             </select>
           </div>

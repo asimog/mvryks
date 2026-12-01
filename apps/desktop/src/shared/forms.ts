@@ -1,6 +1,3 @@
-export const invoke = async <T,>(channel: string, payload?: unknown): Promise<T> =>
-  (await window.mvryks.invoke(channel, payload)) as T
-
 export const asText = (value: unknown): string =>
   typeof value === "string" ? value : value === null || value === undefined ? "—" : JSON.stringify(value)
 
@@ -11,3 +8,5 @@ export const formText = (form: FormData, name: string): string => {
   const value = form.get(name)
   return typeof value === "string" ? value : ""
 }
+
+export const errorMessage = (err: unknown): string => (err instanceof Error ? err.message : String(err))

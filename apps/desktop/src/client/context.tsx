@@ -1,0 +1,115 @@
+import { createClientContext } from "@mvryks/client-framework"
+import type { ReactNode } from "react"
+import type { MvryksBridge } from "../../shared/ipc"
+import { createDocumentsModel, type DocumentsModel } from "../features/documents/store"
+import { createEditorModel, type EditorModel } from "../features/editor/store"
+import { createFirmModel, type FirmModel } from "../features/firm/store"
+import { createHomeModel, type HomeModel } from "../features/home/store"
+import { createMattersModel, type MattersModel } from "../features/matters/store"
+import { createReviewTablesModel, type ReviewTablesModel } from "../features/review-tables/store"
+import { createSettingsModel, type SettingsModel } from "../features/settings/store"
+import { createTasksModel, type TasksModel } from "../features/tasks/store"
+import { createThreadsModel, type ThreadsModel } from "../features/threads/store"
+import { createDesktopClient, type DesktopClient } from "./commands"
+import { createSessionModel, type SessionModel } from "./session"
+
+export interface DesktopRuntime {
+  readonly client: DesktopClient
+  readonly session: SessionModel
+  readonly home: HomeModel
+  readonly firm: FirmModel
+  readonly tasks: TasksModel
+  readonly threads: ThreadsModel
+  readonly matters: MattersModel
+  readonly documents: DocumentsModel
+  readonly reviewTables: ReviewTablesModel
+  readonly editor: EditorModel
+  readonly settings: SettingsModel
+}
+
+export function createDesktopRuntime(bridge: MvryksBridge): DesktopRuntime {
+  const client = createDesktopClient(bridge)
+  const session = createSessionModel(client)
+  const home = createHomeModel()
+  const matters = createMattersModel(client, session)
+  const reviewTables = createReviewTablesModel(client, session)
+  const threads = createThreadsModel(client, session)
+  const settings = createSettingsModel(client, session)
+
+  let documentsRef: DocumentsModel | null = null
+  const editor = createEditorModel(client, session, {
+    onSaved: async (actor, matterId) => {
+      await documentsRef?.refresh(actor, matterId)
+    }
+  })
+
+  const documents = createDocumentsModel(client, session, {
+    openDocument: (documentId, readOnly) => editor.openDocument(documentId, readOnly)
+  })
+  documentsRef = documents
+
+  const refreshMatterAll = async (actor: string, matterId: string) => {
+    await Promise.all([
+      matters.refresh(actor, matterId),
+      documents.refresh(actor, matterId),
+      reviewTables.refresh(actor, matterId)
+    ])
+  }
+
+  const firm = createFirmModel(client, session, {
+    onMatterMutated: (actor, matterId) => matters.refresh(actor, matterId)
+  })
+  const tasks = createTasksModel(client, session, {
+    onMatterMutated: (actor, matterId) => matters.refresh(actor, matterId)
+  })
+
+  session.lifecycle.subscribe((event) => {
+    switch (event.type) {
+      case "coreRefreshed":
+        home.setDashboard(event.payload.dashboard)
+        tasks.setTasks(event.payload.tasks)
+        threads.setThreads(event.payload.threads)
+        matters.setAgenda(event.payload.agenda)
+        break
+      case "firmArea":
+        void firm.refresh(event.actor)
+        void settings.refreshExtensions(event.actor)
+        break
+      case "optionsArea":
+        void settings.refreshExtensions(event.actor)
+        break
+      case "settingsArea":
+        void settings.refreshProviders()
+        break
+      case "beforeMatterSwitch":
+        void editor.closeActiveSession()
+        documents.clearHistory()
+        break
+      case "matterActive":
+        void refreshMatterAll(event.actor, event.matterId)
+        break
+    }
+  })
+
+  return {
+    client,
+    session,
+    home,
+    firm,
+    tasks,
+    threads,
+    matters,
+    documents,
+    reviewTables,
+    editor,
+    settings
+  }
+}
+
+const Context = createClientContext<DesktopRuntime>()
+
+export function DesktopClientProvider(props: { readonly runtime: DesktopRuntime; readonly children: ReactNode }) {
+  return <Context.Provider client={props.runtime}>{props.children}</Context.Provider>
+}
+
+export const useDesktopRuntime = Context.useClient

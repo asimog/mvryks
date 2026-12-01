@@ -11,7 +11,12 @@
     "mvryks/thin-adapters-only": "error",
     "mvryks/no-direct-agent-in-cli": "error",
     "mvryks/no-backend-in-desktop": "error",
-    "mvryks/no-second-sqlite-owner": "error"
+    "mvryks/no-second-sqlite-owner": "error",
+    "mvryks/no-framework-to-app": "error",
+    "mvryks/no-renderer-node": "error",
+    "mvryks/no-main-renderer": "error",
+    "mvryks/no-useeffect": "error",
+    "mvryks/no-raw-channel-in-renderer": "error"
   },
   "ignorePatterns": ["repos/**", "packages/maverick/**", "apps/desktop/dist-*/**", "tools/fixtures/**", "node_modules/**", "dist/**", "out/**"]
 }

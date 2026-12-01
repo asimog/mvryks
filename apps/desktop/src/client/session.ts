@@ -1,0 +1,483 @@
+import { createEventBus, createStore, type EventBus, type Store } from "@mvryks/client-framework"
+import type {
+  Area,
+  CalendarItem,
+  ChatMessage,
+  DashboardSummary,
+  MatterInfo,
+  TaskItem,
+  ThreadItem,
+  UserInfo,
+  WorkspaceInfo,
+  WorkspaceSessionItem
+} from "../../shared/ipc"
+import { asRecord, errorMessage } from "../shared/forms"
+import { deriveChatKey } from "./chatKey"
+import type { DesktopClient } from "./commands"
+
+export interface CoreRefreshPayload {
+  readonly actor: string
+  readonly dashboard: DashboardSummary
+  readonly tasks: ReadonlyArray<TaskItem>
+  readonly agenda: ReadonlyArray<CalendarItem>
+  readonly threads: ReadonlyArray<ThreadItem>
+  readonly sessions: ReadonlyArray<WorkspaceSessionItem>
+  readonly matters: ReadonlyArray<MatterInfo>
+}
+
+export type SessionLifecycleEvent =
+  | { readonly type: "coreRefreshed"; readonly payload: CoreRefreshPayload }
+  | { readonly type: "firmArea"; readonly actor: string }
+  | { readonly type: "optionsArea"; readonly actor: string }
+  | { readonly type: "settingsArea"; readonly actor: string }
+  | { readonly type: "beforeMatterSwitch" }
+  | { readonly type: "matterActive"; readonly actor: string; readonly matterId: string }
+
+export interface SessionState {
+  readonly actor: string
+  readonly users: ReadonlyArray<UserInfo>
+  readonly workspace: WorkspaceInfo | null
+  readonly needsInit: boolean
+  readonly errorMsg: string | null
+  readonly area: Area
+  readonly matters: ReadonlyArray<MatterInfo>
+  readonly activeMatterId: string | null
+  readonly scopeIds: ReadonlyArray<string>
+  readonly sessions: ReadonlyArray<WorkspaceSessionItem>
+  readonly matterViews: Readonly<Record<string, string>>
+  readonly rightTabs: Readonly<Record<string, string>>
+  readonly browserUrls: Readonly<Record<string, string>>
+  readonly sessionIds: Readonly<Record<string, string>>
+  readonly chats: Readonly<Record<string, ReadonlyArray<ChatMessage>>>
+  readonly chatInput: string
+  readonly agentStatus: string
+  readonly assignments: Readonly<Record<string, string>>
+  readonly activeChatKey: string
+  readonly bootstrapped: boolean
+}
+
+const INITIAL_SESSION_STATE: SessionState = {
+  actor: "owner",
+  users: [],
+  workspace: null,
+  needsInit: false,
+  errorMsg: null,
+  area: "home",
+  matters: [],
+  activeMatterId: null,
+  scopeIds: [],
+  sessions: [],
+  matterViews: {},
+  rightTabs: {},
+  browserUrls: {},
+  sessionIds: {},
+  chats: {},
+  chatInput: "",
+  agentStatus: "idle",
+  assignments: {},
+  activeChatKey: "home",
+  bootstrapped: false
+}
+
+export const EMPTY_CHAT: ReadonlyArray<ChatMessage> = []
+
+export function deriveScopeLabel(
+  scopeIds: ReadonlyArray<string>,
+  matters: ReadonlyArray<MatterInfo>
+): string {
+  if (scopeIds.length === 0) return "General (no matter)"
+  if (scopeIds.length === 1) {
+    return matters.find((matter) => matter.id === scopeIds[0])?.title ?? "1 matter"
+  }
+  return `${scopeIds.length} matters (explicit cross-matter)`
+}
+
+export interface SessionModel {
+  readonly store: Store<SessionState>
+  readonly lifecycle: EventBus<SessionLifecycleEvent>
+  readonly setError: (err: unknown) => void
+  readonly clearError: () => void
+  readonly bootstrap: () => Promise<void>
+  readonly refreshCore: (currentActor?: string) => Promise<void>
+  readonly initWorkspace: (input: {
+    readonly firmName: string
+    readonly rootPath: string
+    readonly ownerDisplayName: string
+  }) => Promise<void>
+  readonly switchActor: (nextActor: string) => Promise<void>
+  readonly setArea: (nextArea: Area) => void
+  readonly switchMatter: (matterId: string) => Promise<void>
+  readonly toggleScope: (matterId: string) => void
+  readonly clearScope: () => void
+  readonly setMatterView: (view: string) => void
+  readonly setRightTab: (rightTab: string) => void
+  readonly setBrowserUrl: (url: string) => void
+  readonly setChatInput: (value: string) => void
+  readonly sendChat: (options: {
+    readonly key: string
+    readonly prefix?: string
+    readonly matterIds: ReadonlyArray<string>
+    readonly profileId?: string
+    readonly purpose?: "general" | "research" | "drafting" | "review" | "planning" | "other"
+  }) => Promise<void>
+  readonly handleAguiEvent: (rawEvent: unknown) => void
+  readonly openMatterFromThread: (matterId: string | undefined) => void
+}
+
+export function createSessionModel(client: DesktopClient): SessionModel {
+  const store = createStore<SessionState>(INITIAL_SESSION_STATE)
+  const lifecycle = createEventBus<SessionLifecycleEvent>()
+
+  const setError = (err: unknown) => {
+    store.setState((prev) => ({ ...prev, errorMsg: errorMessage(err) }))
+  }
+
+  const clearError = () => {
+    store.setState((prev) => ({ ...prev, errorMsg: null }))
+  }
+
+  const ensureSession = async (currentActor: string, matterId: string): Promise<WorkspaceSessionItem | null> => {
+    const state = store.getSnapshot()
+    const existingId = state.sessionIds[matterId]
+    if (existingId) {
+      const found = state.sessions.find((session) => session.id === existingId)
+      if (found) return found
+    }
+    const existing = state.sessions.find((session) => session.matterId === matterId)
+    if (existing) {
+      store.setState((prev) => ({
+        ...prev,
+        sessionIds: { ...prev.sessionIds, [matterId]: existing.id }
+      }))
+      return existing
+    }
+    try {
+      const created = await client.workspaceSession.create({
+        actor: currentActor,
+        matterId,
+        selectedView: "overview"
+      })
+      const browserUrl = typeof created.browserState.url === "string" ? created.browserState.url : ""
+      store.setState((prev) => ({
+        ...prev,
+        sessionIds: { ...prev.sessionIds, [matterId]: created.id },
+        sessions: [created, ...prev.sessions],
+        matterViews: { ...prev.matterViews, [matterId]: created.selectedView },
+        browserUrls: { ...prev.browserUrls, [matterId]: browserUrl }
+      }))
+      return created
+    } catch (err) {
+      setError(err)
+      return null
+    }
+  }
+
+  const persistSession = async (
+    matterId: string,
+    patch: { readonly view?: string; readonly rightTab?: string; readonly browserUrl?: string }
+  ) => {
+    const state = store.getSnapshot()
+    const sessionId = state.sessionIds[matterId]
+    if (!sessionId) return
+    try {
+      await client.workspaceSession.update({
+        actor: state.actor,
+        sessionId,
+        ...(patch.view !== undefined ? { selectedView: patch.view } : {}),
+        ...(patch.rightTab !== undefined ? { activeTab: patch.rightTab } : {}),
+        ...(patch.browserUrl !== undefined ? { browserState: { url: patch.browserUrl } } : {})
+      })
+    } catch (err) {
+      setError(err)
+    }
+  }
+
+  const refreshCore = async (explicitActor?: string) => {
+    const currentActor = explicitActor ?? store.getSnapshot().actor
+    try {
+      clearError()
+      const ws = await client.workspace.status()
+      const [users, matters, dashboard, tasks, agenda, threads, sessions] = await Promise.all([
+        client.actor.list({ actor: currentActor }),
+        client.matter.list({ actor: currentActor }),
+        client.dashboard.summary({ actor: currentActor }),
+        client.task.listAll({ actor: currentActor }),
+        client.schedule.agenda({ actor: currentActor, days: 120 }),
+        client.thread.list({ actor: currentActor }),
+        client.workspaceSession.list({ actor: currentActor })
+      ])
+      const currentActive = store.getSnapshot().activeMatterId
+      const nextActiveMatterId = currentActive ?? matters[0]?.id ?? null
+      store.setState((prev) => ({
+        ...prev,
+        workspace: ws,
+        needsInit: false,
+        users,
+        matters,
+        sessions,
+        activeMatterId: nextActiveMatterId,
+        activeChatKey: deriveChatKey(prev.area, nextActiveMatterId)
+      }))
+      lifecycle.emit({
+        type: "coreRefreshed",
+        payload: { actor: currentActor, dashboard, tasks, agenda, threads, sessions, matters }
+      })
+      if (nextActiveMatterId) {
+        lifecycle.emit({ type: "matterActive", actor: currentActor, matterId: nextActiveMatterId })
+        void ensureSession(currentActor, nextActiveMatterId)
+      }
+    } catch (err) {
+      const message = errorMessage(err)
+      if (message.includes("NotFound") && message.includes("Workspace")) {
+        store.setState((prev) => ({ ...prev, needsInit: true, workspace: null }))
+      } else {
+        setError(message)
+      }
+    }
+  }
+
+  const bootstrap = async () => {
+    if (store.getSnapshot().bootstrapped) return
+    store.setState((prev) => ({ ...prev, bootstrapped: true }))
+    await refreshCore(store.getSnapshot().actor)
+  }
+
+  const initWorkspace = async (input: {
+    readonly firmName: string
+    readonly rootPath: string
+    readonly ownerDisplayName: string
+  }) => {
+    try {
+      await client.workspace.init({
+        firmName: input.firmName,
+        rootPath: input.rootPath,
+        ownerHandle: "owner",
+        ownerDisplayName: input.ownerDisplayName
+      })
+      store.setState((prev) => ({ ...prev, actor: "owner" }))
+      await refreshCore("owner")
+    } catch (err) {
+      setError(err)
+    }
+  }
+
+  const switchActor = async (nextActor: string) => {
+    store.setState((prev) => ({ ...prev, actor: nextActor }))
+    await refreshCore(nextActor)
+    const state = store.getSnapshot()
+    if (state.area === "firm") lifecycle.emit({ type: "firmArea", actor: nextActor })
+    if (state.area === "options") lifecycle.emit({ type: "optionsArea", actor: nextActor })
+    if (state.area === "settings") lifecycle.emit({ type: "settingsArea", actor: nextActor })
+  }
+
+  const setArea = (nextArea: Area) => {
+    const clearMatter = nextArea === "home" || nextArea === "firm" || nextArea === "tasks"
+    store.setState((prev) => {
+      const nextActiveMatterId = clearMatter ? null : prev.activeMatterId
+      return {
+        ...prev,
+        area: nextArea,
+        activeMatterId: nextActiveMatterId,
+        activeChatKey: deriveChatKey(nextArea, nextActiveMatterId)
+      }
+    })
+    const currentActor = store.getSnapshot().actor
+    if (nextArea === "firm") lifecycle.emit({ type: "firmArea", actor: currentActor })
+    if (nextArea === "options") lifecycle.emit({ type: "optionsArea", actor: currentActor })
+    if (nextArea === "settings") lifecycle.emit({ type: "settingsArea", actor: currentActor })
+  }
+
+  const switchMatter = async (matterId: string) => {
+    lifecycle.emit({ type: "beforeMatterSwitch" })
+    const currentActor = store.getSnapshot().actor
+    store.setState((prev) => ({
+      ...prev,
+      activeMatterId: matterId,
+      area: "matter",
+      activeChatKey: deriveChatKey("matter", matterId)
+    }))
+    lifecycle.emit({ type: "matterActive", actor: currentActor, matterId })
+    const session = await ensureSession(currentActor, matterId)
+    if (session) {
+      const url = typeof session.browserState.url === "string" ? session.browserState.url : ""
+      store.setState((prev) => ({
+        ...prev,
+        matterViews: { ...prev.matterViews, [matterId]: session.selectedView },
+        rightTabs: { ...prev.rightTabs, [matterId]: session.activeTab ?? "context" },
+        browserUrls: { ...prev.browserUrls, [matterId]: url }
+      }))
+    }
+  }
+
+  const toggleScope = (matterId: string) => {
+    store.setState((prev) => ({
+      ...prev,
+      scopeIds: prev.scopeIds.includes(matterId)
+        ? prev.scopeIds.filter((id) => id !== matterId)
+        : [...prev.scopeIds, matterId]
+    }))
+  }
+
+  const clearScope = () => {
+    store.setState((prev) => ({ ...prev, scopeIds: [] }))
+  }
+
+  const setMatterView = (view: string) => {
+    const matterId = store.getSnapshot().activeMatterId
+    if (!matterId) return
+    store.setState((prev) => ({
+      ...prev,
+      matterViews: { ...prev.matterViews, [matterId]: view }
+    }))
+    void persistSession(matterId, { view })
+  }
+
+  const setRightTab = (rightTab: string) => {
+    const matterId = store.getSnapshot().activeMatterId
+    if (!matterId) return
+    store.setState((prev) => ({
+      ...prev,
+      rightTabs: { ...prev.rightTabs, [matterId]: rightTab }
+    }))
+    void persistSession(matterId, { rightTab })
+  }
+
+  const setBrowserUrl = (url: string) => {
+    const matterId = store.getSnapshot().activeMatterId
+    if (!matterId) return
+    store.setState((prev) => ({
+      ...prev,
+      browserUrls: { ...prev.browserUrls, [matterId]: url }
+    }))
+    void persistSession(matterId, { browserUrl: url })
+  }
+
+  const setChatInput = (value: string) => {
+    store.setState((prev) => ({ ...prev, chatInput: value }))
+  }
+
+  const appendToChat = (key: string, message: ChatMessage) => {
+    store.setState((prev) => {
+      const current = prev.chats[key] ?? []
+      const last = current[current.length - 1]
+      const nextList =
+        message.role === "assistant" && last?.role === "assistant"
+          ? [...current.slice(0, -1), { role: "assistant" as const, text: last.text + message.text }]
+          : [...current, message]
+      return {
+        ...prev,
+        chats: { ...prev.chats, [key]: nextList }
+      }
+    })
+  }
+
+  const appendToActive = (message: ChatMessage, assignmentId?: string) => {
+    const state = store.getSnapshot()
+    const mappedKey = assignmentId
+      ? Object.entries(state.assignments).find(([, id]) => id === assignmentId)?.[0]
+      : undefined
+    appendToChat(mappedKey ?? state.activeChatKey, message)
+  }
+
+  const sendChat = async (options: {
+    readonly key: string
+    readonly prefix?: string
+    readonly matterIds: ReadonlyArray<string>
+    readonly profileId?: string
+    readonly purpose?: "general" | "research" | "drafting" | "review" | "planning" | "other"
+  }) => {
+    const state = store.getSnapshot()
+    const message = state.chatInput.trim()
+    if (!message) return
+    const text = `${options.prefix ?? ""}${message}`
+    store.setState((prev) => ({
+      ...prev,
+      activeChatKey: options.key,
+      chatInput: "",
+      chats: {
+        ...prev.chats,
+        [options.key]: [...(prev.chats[options.key] ?? []), { role: "user", text }]
+      }
+    }))
+    try {
+      let assignmentId = store.getSnapshot().assignments[options.key]
+      if (!assignmentId) {
+        const started = await client.agent.start({
+          actor: state.actor,
+          workspaceCwd: state.workspace?.rootPath ?? ".",
+          matterIds: options.matterIds,
+          profileId: options.profileId ?? "maverick-legal",
+          purpose: options.purpose ?? "general"
+        })
+        const assignment = asRecord(started.assignment)
+        const assignedId = typeof assignment.assignmentId === "string" ? assignment.assignmentId : undefined
+        if (!assignedId) throw new Error("Agent start did not return an assignment")
+        assignmentId = assignedId
+        store.setState((prev) => ({
+          ...prev,
+          assignments: { ...prev.assignments, [options.key]: assignedId }
+        }))
+      }
+      await client.agent.submitRun({
+        prompt: text,
+        assignmentId,
+        wait: false
+      })
+      store.setState((prev) => ({ ...prev, agentStatus: "running" }))
+    } catch (err) {
+      setError(err)
+      store.setState((prev) => ({ ...prev, agentStatus: "idle" }))
+    }
+  }
+
+  const handleAguiEvent = (rawEvent: unknown) => {
+    const item = asRecord(rawEvent)
+    const assignmentId = typeof item.assignmentId === "string" ? item.assignmentId : undefined
+    if (item.type === "RUN_STARTED") {
+      store.setState((prev) => ({ ...prev, agentStatus: "running" }))
+    }
+    if (item.type === "TEXT_MESSAGE_CONTENT" && typeof item.delta === "string") {
+      appendToActive({ role: "assistant", text: item.delta }, assignmentId)
+    }
+    if (item.type === "TOOL_CALL_START" && typeof item.toolName === "string") {
+      appendToActive({ role: "system", text: `tool: ${item.toolName}` }, assignmentId)
+    }
+    if (item.type === "RUN_FINISHED") {
+      store.setState((prev) => ({ ...prev, agentStatus: "idle" }))
+    }
+    if (item.type === "RUN_ERROR" && typeof item.message === "string") {
+      appendToActive({ role: "system", text: `error: ${item.message}` }, assignmentId)
+      store.setState((prev) => ({ ...prev, agentStatus: "idle" }))
+    }
+  }
+
+  const openMatterFromThread = (matterId: string | undefined) => {
+    if (matterId) {
+      void switchMatter(matterId)
+      return
+    }
+    setArea("threads")
+  }
+
+  return {
+    store,
+    lifecycle,
+    setError,
+    clearError,
+    bootstrap,
+    refreshCore,
+    initWorkspace,
+    switchActor,
+    setArea,
+    switchMatter,
+    toggleScope,
+    clearScope,
+    setMatterView,
+    setRightTab,
+    setBrowserUrl,
+    setChatInput,
+    sendChat,
+    handleAguiEvent,
+    openMatterFromThread
+  }
+}

@@ -1,5 +1,7 @@
-import type { Area, MatterInfo, UserInfo } from "../types"
-import { btn } from "./Section"
+import { useStore } from "@mvryks/client-framework"
+import type { Area } from "../../shared/ipc"
+import { useDesktopRuntime } from "../client/context"
+import { btn } from "../shared/Section"
 
 const ITEMS: ReadonlyArray<{ readonly id: Area; readonly label: string; readonly icon: string }> = [
   { id: "home", label: "Home", icon: "⌂" },
@@ -10,17 +12,10 @@ const ITEMS: ReadonlyArray<{ readonly id: Area; readonly label: string; readonly
   { id: "settings", label: "Settings", icon: "⚙" }
 ]
 
-export function GlobalRail(props: {
-  readonly area: Area
-  readonly onArea: (area: Area) => void
-  readonly matters: ReadonlyArray<MatterInfo>
-  readonly activeMatterId: string | null
-  readonly onMatter: (matterId: string) => void
-  readonly workspaceName: string | null
-  readonly actor: string
-  readonly users: ReadonlyArray<UserInfo>
-  readonly onActor: (actor: string) => void
-}) {
+export function GlobalRail() {
+  const { session } = useDesktopRuntime()
+  const state = useStore(session.store)
+
   return (
     <aside
       style={{
@@ -33,16 +28,18 @@ export function GlobalRail(props: {
       }}
     >
       <div style={{ fontWeight: 700, fontSize: 18, padding: "4px 8px" }}>Maverick</div>
-      <div style={{ fontSize: 11, color: "#8b949e", padding: "0 8px 8px" }}>{props.workspaceName ?? "No workspace"}</div>
+      <div style={{ fontSize: 11, color: "#8b949e", padding: "0 8px 8px" }}>
+        {state.workspace?.firmName ?? "No workspace"}
+      </div>
       {ITEMS.map((item) => (
         <button
           key={item.id}
-          onClick={() => props.onArea(item.id)}
+          onClick={() => session.setArea(item.id)}
           style={{
             ...btn,
             textAlign: "left",
             border: "1px solid transparent",
-            background: props.area === item.id ? "#1f6feb33" : "transparent"
+            background: state.area === item.id ? "#1f6feb33" : "transparent"
           }}
         >
           {item.icon} {item.label}
@@ -50,14 +47,14 @@ export function GlobalRail(props: {
       ))}
       <div style={{ marginTop: 12, fontSize: 11, textTransform: "uppercase", color: "#8b949e" }}>Matters</div>
       <div style={{ overflowY: "auto", flex: 1, display: "flex", flexDirection: "column", gap: 4 }}>
-        {props.matters.map((matter) => (
+        {state.matters.map((matter) => (
           <button
             key={matter.id}
-            onClick={() => props.onMatter(matter.id)}
+            onClick={() => void session.switchMatter(matter.id)}
             style={{
               ...btn,
               textAlign: "left",
-              background: props.activeMatterId === matter.id && props.area === "matter" ? "#1f6feb33" : "transparent",
+              background: state.activeMatterId === matter.id && state.area === "matter" ? "#1f6feb33" : "transparent",
               border: "1px solid transparent"
             }}
           >
@@ -69,8 +66,8 @@ export function GlobalRail(props: {
       <label style={{ fontSize: 11, color: "#8b949e" }}>
         Acting as
         <select
-          value={props.actor}
-          onChange={(event) => props.onActor(event.target.value)}
+          value={state.actor}
+          onChange={(event) => void session.switchActor(event.target.value)}
           style={{
             width: "100%",
             marginTop: 4,
@@ -80,9 +77,9 @@ export function GlobalRail(props: {
             border: "1px solid #2b333f"
           }}
         >
-          {(props.users.length === 0
-            ? [{ id: "owner", handle: props.actor, displayName: props.actor, role: "owner" as const }]
-            : props.users
+          {(state.users.length === 0
+            ? [{ id: "owner", handle: state.actor, displayName: state.actor, role: "owner" as const }]
+            : state.users
           ).map((user) => (
             <option key={user.id} value={user.handle}>
               {user.displayName} ({user.role})

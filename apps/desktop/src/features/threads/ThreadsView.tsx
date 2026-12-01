@@ -1,29 +1,30 @@
-import type { ThreadItem } from "../types"
-import { Section, btn, panel } from "../components/Section"
+import { useStore } from "@mvryks/client-framework"
+import { useDesktopRuntime } from "../../client/context"
+import { deriveScopeLabel } from "../../client/session"
+import { Section, btn, panel } from "../../shared/Section"
 
-export function ThreadsView(props: {
-  readonly threads: ReadonlyArray<ThreadItem>
-  readonly scopeLabel: string
-  readonly onOpenThread: (thread: ThreadItem) => void
-  readonly onCreate: (purpose: string) => void
-  readonly onSummarize: (threadId: string, summary: string) => void
-}) {
+export function ThreadsView() {
+  const { session, threads } = useDesktopRuntime()
+  const sessionState = useStore(session.store)
+  const { threads: threadList } = useStore(threads.store)
+  const scopeLabel = deriveScopeLabel(sessionState.scopeIds, sessionState.matters)
+
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <Section title={`Create thread · ${props.scopeLabel}`}>
+      <Section title={`Create thread · ${scopeLabel}`}>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
           {["general", "research", "drafting", "review", "planning"].map((purpose) => (
-            <button key={purpose} onClick={() => props.onCreate(purpose)} style={btn}>
+            <button key={purpose} onClick={() => void threads.createThread(purpose)} style={btn}>
               + {purpose}
             </button>
           ))}
         </div>
       </Section>
       <Section title="Threads">
-        {props.threads.map((thread) => (
+        {threadList.map((thread) => (
           <div key={thread.id} style={{ ...panel, marginBottom: 8 }}>
             <button
-              onClick={() => props.onOpenThread(thread)}
+              onClick={() => session.openMatterFromThread(thread.matterIds[0])}
               style={{ background: "none", border: "none", color: "#58a6ff", fontWeight: 600, padding: 0, cursor: "pointer" }}
             >
               {thread.title}
@@ -36,7 +37,7 @@ export function ThreadsView(props: {
               style={{ ...btn, marginTop: 6 }}
               onClick={() => {
                 const summary = window.prompt("Controlled thread summary (never a transcript copy):", thread.summary)
-                if (summary) props.onSummarize(thread.id, summary)
+                if (summary) void threads.summarizeThread(thread.id, summary)
               }}
             >
               Set summary

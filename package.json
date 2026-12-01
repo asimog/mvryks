@@ -15,16 +15,17 @@
     "node": ">=22.19.0"
   },
   "scripts": {
-    "typecheck": "effect-tsgo tsc --noEmit -p tsconfig.json",
+    "typecheck": "effect-tsgo tsc --noEmit -p tsconfig.json && effect-tsgo tsc --noEmit -p packages/client-framework/tsconfig.json && effect-tsgo tsc --noEmit -p apps/desktop/tsconfig.json",
     "lint": "effect-tsgo oxlint --type-aware --deny-warnings --disable-nested-config",
     "test": "vitest run --exclude '**/repos/**' --exclude '**/node_modules/**'",
     "check:db-owner": "node tools/check-db-owner.mjs",
     "check:arch": "node tools/check-arch.mjs",
     "check:features": "node tools/check-features.mjs",
+    "check:renderer": "node tools/check-renderer.mjs",
     "check:contracts": "node tools/check-contracts.mjs",
     "check:generated": "node tools/generate-capabilities.mjs --check",
     "generate:capabilities": "node tools/generate-capabilities.mjs",
-    "check": "npm run typecheck && npm run lint && npm run check:arch && npm run check:features && npm run check:contracts && npm run check:generated && npm test",
+    "check": "npm run typecheck && npm run lint && npm run check:arch && npm run check:features && npm run check:renderer && npm run check:contracts && npm run check:generated && npm test",
     "desktop": "npm run build --workspace=mvryks-desktop && npm run start --workspace=mvryks-desktop",
     "maverick:rpc": "node packages/maverick/dist/rpc-entry.js",
     "prepare": "effect-tsgo patch --typescript --oxlint"
@@ -42,7 +43,9 @@
   "devDependencies": {
     "@effect/tsgo": "0.74.1",
     "@effect/vitest": "^4.1.7",
+    "@testing-library/react": "^16.3.3",
     "@types/node": "^26.6.11",
+    "jsdom": "^31.0.1",
     "oxlint": "1.95.0",
     "oxlint-tsgolint": "7.0.2009",
     "typescript": "^7.0.2",

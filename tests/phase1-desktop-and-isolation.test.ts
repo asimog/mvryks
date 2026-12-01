@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { deriveChatKey } from "../apps/desktop/src/lib/chatKey.ts"
+import { deriveChatKey } from "../apps/desktop/src/client/chatKey.ts"
 import { resolveEnforceOsIsolation } from "../src/domain/assignmentPolicy.ts"
 import { buildDesktopAgentStartPayload } from "../src/transport/DesktopStartPayload.ts"
 

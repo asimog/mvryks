@@ -1,17 +1,13 @@
-import type { ReviewTableItem } from "../types"
-import { Section, btn } from "../components/Section"
-import { formText } from "../lib/invoke"
+import { useStore } from "@mvryks/client-framework"
+import { useDesktopRuntime } from "../../client/context"
+import { formText } from "../../shared/forms"
+import { Section, btn } from "../../shared/Section"
 
-export function ReviewTablesView(props: {
-  readonly tables: ReadonlyArray<ReviewTableItem>
-  readonly selectedTableId: string | null
-  readonly onSelect: (tableId: string) => void
-  readonly onCreate: (title: string) => void
-  readonly onAddRow: (rowJson: string) => void
-  readonly onRowStatus: (rowId: string, status: string) => void
-  readonly onApprove: (tableId: string) => void
-}) {
-  const selected = props.tables.find((table) => table.id === props.selectedTableId) ?? props.tables[0] ?? null
+export function ReviewTablesView() {
+  const { reviewTables } = useDesktopRuntime()
+  const { tables, selectedTableId } = useStore(reviewTables.store)
+  const selected = tables.find((table) => table.id === selectedTableId) ?? tables[0] ?? null
+
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
       <Section title="Review tables">
@@ -19,7 +15,7 @@ export function ReviewTablesView(props: {
           onSubmit={(event) => {
             event.preventDefault()
             const form = new FormData(event.currentTarget)
-            props.onCreate(formText(form, "title"))
+            void reviewTables.createTable(formText(form, "title"))
             event.currentTarget.reset()
           }}
           style={{ display: "flex", gap: 6, marginBottom: 8 }}
@@ -27,10 +23,10 @@ export function ReviewTablesView(props: {
           <input name="title" placeholder="Table title" required style={{ flex: 1, padding: 6, background: "#0d1117", color: "#e6edf3", border: "1px solid #2b333f" }} />
           <button type="submit" style={btn}>Create table</button>
         </form>
-        {props.tables.map((table) => (
+        {tables.map((table) => (
           <button
             key={table.id}
-            onClick={() => props.onSelect(table.id)}
+            onClick={() => reviewTables.selectTable(table.id)}
             style={{ ...btn, display: "block", width: "100%", textAlign: "left", marginBottom: 4 }}
           >
             {table.title} · {table.tableKind} · {table.status} · {table.rows.length} rows
@@ -53,7 +49,7 @@ export function ReviewTablesView(props: {
                   <td style={{ padding: 4 }}>{row.rowNo}</td>
                   <td style={{ padding: 4 }}>{JSON.stringify(row.cells)}</td>
                   <td style={{ padding: 4 }}>
-                    <select value={row.status} onChange={(event) => props.onRowStatus(row.id, event.target.value)}>
+                    <select value={row.status} onChange={(event) => void reviewTables.setRowStatus(row.id, event.target.value)}>
                       {["unreviewed", "in_review", "accepted", "rejected", "flagged"].map((status) => <option key={status}>{status}</option>)}
                     </select>
                   </td>
@@ -66,7 +62,7 @@ export function ReviewTablesView(props: {
             onSubmit={(event) => {
               event.preventDefault()
               const form = new FormData(event.currentTarget)
-              props.onAddRow(formText(form, "row") || "{}")
+              void reviewTables.addRow(formText(form, "row") || "{}")
               event.currentTarget.reset()
             }}
             style={{ display: "flex", gap: 6, marginTop: 8 }}
@@ -74,7 +70,9 @@ export function ReviewTablesView(props: {
             <input name="row" defaultValue='{"item":"","source":""}' style={{ flex: 1, padding: 6, background: "#0d1117", color: "#e6edf3", border: "1px solid #2b333f" }} />
             <button type="submit" style={btn}>Add row</button>
           </form>
-          <button style={{ ...btn, marginTop: 6 }} onClick={() => props.onApprove(selected.id)}>Approve table (owner)</button>
+          <button style={{ ...btn, marginTop: 6 }} onClick={() => void reviewTables.approveTable(selected.id)}>
+            Approve table (owner)
+          </button>
         </Section>
       )}
     </div>

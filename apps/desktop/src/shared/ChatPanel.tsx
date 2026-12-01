@@ -1,5 +1,5 @@
 import type { RefObject } from "react"
-import type { ChatMessage } from "../types"
+import type { ChatMessage } from "../../shared/ipc"
 import { btn } from "./Section"
 
 export function ChatPanel(props: {
@@ -7,7 +7,7 @@ export function ChatPanel(props: {
   readonly value: string
   readonly onChange: (value: string) => void
   readonly onSend: () => void
-  readonly endRef: RefObject<HTMLDivElement | null>
+  readonly endRef?: RefObject<HTMLDivElement | null>
   readonly placeholder?: string
 }) {
   return (

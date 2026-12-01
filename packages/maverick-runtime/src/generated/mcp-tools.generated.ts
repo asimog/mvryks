@@ -37,7 +37,7 @@ export const MCP_TOOL_CAPABILITIES: Readonly<Record<string, string>> = {
   "task_assign": "task.assign",
   "task_list": "task.list",
   "task_reschedule": "task.reschedule",
-  "task_status": "task.status",
+  "task_update_status": "task.status",
   "workspace_status": "workspace.status",
 }
 

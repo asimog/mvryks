@@ -13,14 +13,18 @@
 
 ## Canonical documentation & reference sources
 
-- [Architecture](docs/architecture.md) — stable product, three-way boundary, OS isolation, extension, domain, and UI/UX decisions.
-- [Implementation index](docs/implementation/README.md) — completed baseline (Stages 0–6, Slices 1–7) and active Phase 0 roadmap (Stages 7–18).
-- [Reconciled Mega Prompt](docs/implementation/maverick-mega-prompt.md) — full architectural and stage-by-stage specification.
+**`docs/architecture/dune-phase-1-evaluation.md` is the sole authoritative specification.**
+It is the only document that may drive architecture, implementation, roadmap or review decisions.
+Read it before starting any phase or slice.
+
+Every other file under `docs/` is **archived and deprecated**: it carries a deprecation banner,
+is retained for history only, and must not be treated as authority, updated to match new work, or
+used to justify scope. Do not duplicate architectural decisions across documents or create
+competing roadmaps.
+
 - **Vendored reference source trees (read, never guess):**
   - `repos/effect/` — Effect v4 (`effect@4.1.7`) full source (`packages/effect/src`, `packages/platform/node`, `packages/sql/sqlite-node`, etc.). Inspect real implementations and patterns here rather than guessing APIs.
   - `repos/pi/` — Pi (`v1.7.0`) full source (`packages/coding-agent`, SDK, extensions, skills, `codemode`, `tool_search`, `mcp`). Read here when wiring Maverick; never edit `repos/` directly for product code.
-
-Do not duplicate architectural decisions across documents or create competing roadmaps.
 
 ## Architectural boundaries
 

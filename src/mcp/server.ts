@@ -12,11 +12,8 @@ import * as Toolkit from "effect/ai/Toolkit"
 import {
   MCP_CORE_TOOLS,
   MCP_SAFE_TOOLS,
-  describeCapability,
   executeCapability,
-  findCapabilityDefinition,
-  listCapabilities,
-  searchCapabilities
+  findCapabilityDefinition
 } from "../capabilities/catalogue.ts"
 import { CapabilityDescriptorOutputSchema, CapabilitySummaryOutputSchema } from "../capabilities/schemas.ts"
 import type { TrustedAssignmentContext } from "../domain/assignment.ts"
@@ -321,7 +318,8 @@ export const makeMvryksMcpRegistrations = (
         caller: ResolvedMcpCaller,
         capability: string,
         payload: unknown,
-        approvalId?: string
+        approvalId?: string,
+        runtimeOptions?: { readonly allowUnscoped?: boolean }
       ): Effect.Effect<unknown, string> => {
         const definition = findCapabilityDefinition(capability)
         if (!definition) {
@@ -330,7 +328,7 @@ export const makeMvryksMcpRegistrations = (
         if (definition.executionType === "runtime") {
           return Effect.fail(`Capability "${capability}" is a runtime operation and is not callable over MCP`)
         }
-        if (!caller.assignment && !definition.mcpExposedByDefault) {
+        if (!runtimeOptions?.allowUnscoped && !caller.assignment && !definition.mcpExposedByDefault) {
           return Effect.fail(
             `Capability "${capability}" is not exposed over unscoped MCP; use an assignment-scoped worker.`
           )
@@ -348,24 +346,33 @@ export const makeMvryksMcpRegistrations = (
       const handlers: Record<string, ToolHandler> = {
         capability_search: (params) => {
           const input = params as { readonly query?: string; readonly category?: string }
-          return CurrentMcpCaller.use((caller) => {
-            const query = input.query?.trim() ?? ""
-            const category = input.category !== undefined ? { category: input.category } : {}
-            return Effect.sync(() =>
-              query.length > 0
-                ? searchCapabilities(query, { ...category, actorRole: caller.actor.role })
-                : listCapabilities({ ...category, actorRole: caller.actor.role })
-            )
-          })
+          const query = input.query?.trim() ?? ""
+          const categoryPayload =
+            input.category !== undefined ? { category: input.category } : {}
+          const filterByCategory = (result: unknown): unknown => {
+            if (input.category === undefined || !Array.isArray(result)) return result
+            const wanted = input.category.toLowerCase()
+            return result.filter((entry) => {
+              if (typeof entry !== "object" || entry === null) return false
+              const category = (entry as { readonly category?: unknown }).category
+              return typeof category === "string" && category.toLowerCase() === wanted
+            })
+          }
+          return CurrentMcpCaller.use((caller) =>
+            query.length > 0
+              ? runCapability(caller, "capabilities.search", { query }, undefined, { allowUnscoped: true }).pipe(
+                  Effect.map(filterByCategory)
+                )
+              : runCapability(caller, "capabilities.list", categoryPayload, undefined, { allowUnscoped: true })
+          )
         },
         capability_describe: (params) => {
           const input = params as { readonly name: string }
-          return CurrentMcpCaller.use((caller) => {
-            const descriptor = describeCapability(input.name, { actorRole: caller.actor.role })
-            return descriptor !== null
-              ? Effect.succeed(descriptor)
-              : Effect.fail(`Unknown capability "${input.name}"`)
-          })
+          return CurrentMcpCaller.use((caller) =>
+            runCapability(caller, "capabilities.describe", { name: input.name }, undefined, {
+              allowUnscoped: true
+            })
+          )
         },
         capability_execute: (params) => {
           const input = params as {

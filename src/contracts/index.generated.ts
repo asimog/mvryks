@@ -118,7 +118,7 @@ export const MCP_SAFE_TOOLS: ReadonlyArray<McpToolProjection> = [
   { tool: "task_assign", capability: "task.assign" },
   { tool: "task_list", capability: "task.list" },
   { tool: "task_reschedule", capability: "task.reschedule" },
-  { tool: "task_status", capability: "task.status" },
+  { tool: "task_update_status", capability: "task.status" },
   { tool: "workspace_status", capability: "workspace.status" },
 ]
 

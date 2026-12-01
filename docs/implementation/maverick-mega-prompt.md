@@ -1,3 +1,9 @@
+<!-- DEPRECATED: archived, not authoritative -->
+> **DEPRECATED — NOT AUTHORITATIVE.**
+> This document is archived and kept for history only. `docs/architecture/dune-phase-1-evaluation.md`
+> is the single canonical specification; do not drive implementation, architecture, roadmap or review
+> decisions from this file.
+
 # MAVERICK & MVRYKS — RECONCILED MEGA IMPLEMENTATION PROMPT
 ## Unified Local-First Legal Platform, Single Maverick (Pi SDK) Runtime, OS Worker Isolation, Composable Extensions, Extensible Legal Domain & Adaptive Application UX
 

@@ -1,3 +1,9 @@
+<!-- DEPRECATED: archived, not authoritative -->
+> **DEPRECATED — NOT AUTHORITATIVE.**
+> This document is archived and kept for history only. `docs/architecture/dune-phase-1-evaluation.md`
+> is the single canonical specification; do not drive implementation, architecture, roadmap or review
+> decisions from this file.
+
 # mvryks & Maverick — Architecture
 
 `mvryks` is a local-first, agent-native legal workspace for one Lawyer (`owner`) and assigned `staff`, supporting **all legal work** (litigation, transactions, contracts, compliance, advisory, legal research, document review, and due diligence). **Maverick** is its capability, extension, and agent platform built on a single **Pi 1.7.0 SDK** runtime foundation (`packages/maverick/` and `packages/maverick-runtime/`).

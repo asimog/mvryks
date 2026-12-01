@@ -1,3 +1,9 @@
+<!-- DEPRECATED: archived, not authoritative -->
+> **DEPRECATED — NOT AUTHORITATIVE.**
+> This document is archived and kept for history only. `docs/architecture/dune-phase-1-evaluation.md`
+> is the single canonical specification; do not drive implementation, architecture, roadmap or review
+> decisions from this file.
+
 # Stages 15–18 Implementation & Acceptance
 
 > **Scope:** Stage 15 (Unified Scheduling & Structured Memory), Stage 16 (Worker Coordination & AG-UI), Stage 17 (Navigation, Firm CRM, Matter Workspaces, Review Tables & Multi-Session UX), Stage 18 (Clean Windows packaging & LAN/SMB readiness).

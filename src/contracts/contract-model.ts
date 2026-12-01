@@ -8,7 +8,7 @@ import { CAPABILITY_CATEGORIES } from "../capabilities/catalogue-core.ts"
 import { CAPABILITY_DEFINITIONS, MCP_CORE_TOOLS } from "./index.generated.ts"
 import { mvryksCli } from "../cli/main.ts"
 import { AGENT_DESKTOP_CHANNELS, CAPABILITY_CHANNEL_MAP, desktopChannels } from "../transport/DesktopChannels.ts"
-import { MCP_TOOL_CAPABILITIES } from "../mcp/server.ts"
+import { MCP_REGISTERED_TOOLS, MCP_TOOL_CAPABILITIES } from "../mcp/server.ts"
 import { MCP_TOOL_CAPABILITIES as runtimeMcpMap } from "../../packages/maverick-runtime/src/generated/mcp-tools.generated.ts"
 import type { ContractParityModel } from "./contract-parity.ts"
 
@@ -103,7 +103,7 @@ const collectMcpServiceImports = (root: string): ReadonlyArray<string> => {
   }
   for (const file of files) {
     const content = readFileSync(file, "utf8")
-    for (const match of content.matchAll(/from\s+"([^"]*\/services\/[^"]+)"/g)) {
+    for (const match of content.matchAll(/from\s+['"]([^'"]*\/services\/[^'"]+)['"]/g)) {
       const source = match[1]
       if (source === undefined) continue
       sources.add(source)
@@ -127,6 +127,7 @@ export const buildContractModel = (root: string): ContractParityModel => {
     rendererChannels: collectRendererChannels(root),
     mcpTools: Object.entries(MCP_TOOL_CAPABILITIES).map(([tool, capability]) => ({ tool, capability })),
     coreMcpTools: MCP_CORE_TOOLS.map((projection) => projection.tool),
+    registeredTools: MCP_REGISTERED_TOOLS,
     runtimeMcpMap,
     mcpServiceImports: collectMcpServiceImports(root),
     allowedMcpServiceImports: ALLOWED_MCP_SERVICE_IMPORTS

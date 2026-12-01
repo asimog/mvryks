@@ -190,6 +190,22 @@ describe("Step 2: generated composition", () => {
       fs.rmSync(fixture, { recursive: true, force: true })
     }
   })
+
+  it("accepts CRLF line endings in committed artifacts", () => {
+    const fixture = fs.mkdtempSync(path.join(os.tmpdir(), "mvryks-step2-crlf-"))
+    try {
+      copyGeneratedArtifacts(fixture)
+      const target = path.join(fixture, "src/contracts/index.generated.ts")
+      const content = fs.readFileSync(target, "utf8").replace(/\r?\n/g, "\r\n")
+      fs.writeFileSync(target, content, "utf8")
+
+      const result = runGenerator(["--check", "--out", fixture])
+      expect(result.status).toBe(0)
+      expect(result.stdout).toContain("check:generated: OK")
+    } finally {
+      fs.rmSync(fixture, { recursive: true, force: true })
+    }
+  })
 })
 
 describe("Step 2: MCP projection", () => {
@@ -213,6 +229,7 @@ describe("Step 2: MCP projection", () => {
 
     const source = fs.readFileSync(path.join(repoRoot, "src/mcp/server.ts"), "utf8")
     expect(source).toContain("executeCapability(")
+    expect(source).not.toMatch(/\b(searchCapabilities|describeCapability|listCapabilities)\s*\(/)
     const serviceImports = [...source.matchAll(/from "([^"]*\/services\/[^"]+)"/g)].map((match) => match[1])
     expect(new Set(serviceImports)).toEqual(
       new Set([
@@ -292,7 +309,10 @@ describe("Step 2: mechanical contract gate", () => {
         syntheticDefinition({
           name: "synthetic.duplicate-alias",
           ...(duplicateAlias !== undefined ? { cliAlias: duplicateAlias } : {})
-        })
+        }),
+        syntheticDefinition({ name: "synthetic.flag", mcpExposedByDefault: true, executionType: "job" }),
+        syntheticDefinition({ name: "synthetic.channel", desktopChannel: "bad-channel" }),
+        syntheticDefinition({ name: "synthetic.alias-format", cliAlias: "not a mvryks command" })
       ],
       channelMap: {
         ...model.channelMap,
@@ -300,19 +320,30 @@ describe("Step 2: mechanical contract gate", () => {
           capability: "synthetic.missing",
           actorRequired: true,
           emptyPayload: false
+        },
+        "mvryks:maverick:start": {
+          capability: "matter.list",
+          actorRequired: true,
+          emptyPayload: true
         }
       },
       rendererChannels: [...model.rendererChannels, "mvryks:synthetic:unknown"],
       mcpTools: [...model.mcpTools, { tool: "synthetic_tool", capability: "synthetic.missing" }],
+      registeredTools: [...model.registeredTools, "synthetic_unregistered"],
       runtimeMcpMap: { ...model.runtimeMcpMap, synthetic_drift: "synthetic.missing" }
     }
 
     const rules = new Set(checkContractModel(drift).map((violation) => violation.rule))
     expect(rules.has("cli-alias-unresolved")).toBe(true)
     expect(rules.has("cli-alias-duplicate")).toBe(true)
+    expect(rules.has("cli-alias-format")).toBe(true)
     expect(rules.has("desktop-channel-unknown-capability")).toBe(true)
+    expect(rules.has("desktop-channel-format")).toBe(true)
+    expect(rules.has("desktop-channel-collision")).toBe(true)
     expect(rules.has("renderer-channel-unknown")).toBe(true)
+    expect(rules.has("mcp-flag-not-projectable")).toBe(true)
     expect(rules.has("mcp-tool-unknown-capability")).toBe(true)
+    expect(rules.has("mcp-tool-unregistered")).toBe(true)
     expect(rules.has("mcp-runtime-map-drift")).toBe(true)
   })
 })

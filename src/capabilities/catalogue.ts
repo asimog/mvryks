@@ -59,7 +59,8 @@ export const executeCapability = Effect.fn("CapabilityCatalogue.executeCapabilit
   rawPayload: unknown,
   options?: CapabilityExecutionOptions
 ): Effect.fn.Return<unknown, DomainError, AppServices> {
-  const entry = capabilityIndex.entryByName.get(name)
+  const resolved = capabilityIndex.find(name)
+  const entry = resolved !== null ? capabilityIndex.entryByName.get(resolved.name) : undefined
   if (!entry) {
     return yield* new ValidationFailed({
       field: "capability",

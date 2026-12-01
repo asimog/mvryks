@@ -71,6 +71,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       supportsCancellation: false,
       cliAlias: "mvryks task status",
       desktopChannel: "mvryks:task:status",
+      mcpTool: "task_update_status",
       mcpExposedByDefault: true
     },
     ({ input, actor }) =>

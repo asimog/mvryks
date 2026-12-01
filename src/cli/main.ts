@@ -945,6 +945,7 @@ const documentSaveBytes = Command.make(
     expectedSha: optStringFlag("expected-sha256", "Expected current SHA-256"),
     bytesBase64: optStringFlag("bytes-base64", "Base64-encoded new document bytes"),
     source: optStringFlag("source", "Optional local file to upload as the new version"),
+    sourceLabel: optStringFlag("source-label", "Optional provenance label recorded on the new version"),
     approvalId: optStringFlag("approval-id", "Optional approval ID")
   },
   Effect.fn("cli.document.saveBytes")(function*(opts) {
@@ -952,6 +953,7 @@ const documentSaveBytes = Command.make(
     const documentId = yield* requireString(opts.documentId, ctx.inputData, "documentId", "--document-id", opts.idArg)
     const expectedSha256 = yield* requireString(opts.expectedSha, ctx.inputData, "expectedSha256", "--expected-sha256")
     const approvalId = pickString(opts.approvalId, ctx.inputData, "approvalId")
+    const sourceLabel = pickString(opts.sourceLabel, ctx.inputData, "sourceLabel")
     const source = pickString(opts.source, ctx.inputData, "source")
     let bytesBase64 = pickString(opts.bytesBase64, ctx.inputData, "bytesBase64")
     if (bytesBase64 === undefined && source !== undefined) {
@@ -977,6 +979,7 @@ const documentSaveBytes = Command.make(
         documentId,
         expectedSha256,
         bytesBase64,
+        ...(sourceLabel !== undefined ? { source: sourceLabel } : {}),
         ...(approvalId !== undefined ? { approvalId } : {})
       }
     })
@@ -1000,8 +1003,16 @@ const documentApprove = Command.make(
     const documentId = yield* requireString(opts.documentId, ctx.inputData, "documentId", "--document-id", opts.idArg)
     const expectedSha256 = yield* requireString(opts.expectedSha, ctx.inputData, "expectedSha256", "--expected-sha256")
     const target = pickString(opts.targetState, ctx.inputData, "targetLifecycleState")
-    const targetLifecycleState: "lawyer_approved" | "approved_version" | undefined =
-      target === "lawyer_approved" || target === "approved_version" ? target : undefined
+    let targetLifecycleState: "lawyer_approved" | "approved_version" | undefined
+    if (target !== undefined) {
+      if (target !== "lawyer_approved" && target !== "approved_version") {
+        return yield* new ValidationFailed({
+          field: "targetLifecycleState",
+          reason: `Invalid lifecycle state "${target}" (expected lawyer_approved or approved_version)`
+        })
+      }
+      targetLifecycleState = target
+    }
     const approvalId = pickString(opts.approvalId, ctx.inputData, "approvalId")
     yield* executeCapability({
       capability: "document.approve",

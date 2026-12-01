@@ -41,6 +41,7 @@ export interface ContractParityModel {
   readonly rendererChannels: ReadonlyArray<string>
   readonly mcpTools: ReadonlyArray<{ readonly tool: string; readonly capability: string }>
   readonly coreMcpTools: ReadonlyArray<string>
+  readonly registeredTools: ReadonlyArray<string>
   readonly runtimeMcpMap: Readonly<Record<string, string>>
   readonly mcpServiceImports: ReadonlyArray<string>
   readonly allowedMcpServiceImports: ReadonlyArray<string>
@@ -107,6 +108,26 @@ export const checkContractModel = (model: ContractParityModel): ReadonlyArray<Co
     }
     if (definition.permissions.ownerOnly && !definition.permissions.actorRequired) {
       add("owner-only-requires-actor", definition.name, "ownerOnly capabilities must require an actor")
+    }
+    if (definition.mcpExposedByDefault && (definition.executionType !== "sync" || definition.permissions.ownerOnly)) {
+      add(
+        "mcp-flag-not-projectable",
+        definition.name,
+        "mcpExposedByDefault is only honoured for synchronous, non-owner-only capabilities"
+      )
+    }
+    if (definition.cliAlias !== undefined && !definition.cliAlias.startsWith(CLI_PREFIX)) {
+      add("cli-alias-format", definition.name, `CLI alias "${definition.cliAlias}" must start with "${CLI_PREFIX}"`)
+    }
+    if (
+      definition.desktopChannel !== undefined &&
+      !/^mvryks:[A-Za-z0-9]+(?::[A-Za-z0-9]+)+$/.test(definition.desktopChannel)
+    ) {
+      add(
+        "desktop-channel-format",
+        definition.name,
+        `Desktop channel "${definition.desktopChannel}" must match mvryks:<area>:<action>`
+      )
     }
   }
 
@@ -204,6 +225,9 @@ export const checkContractModel = (model: ContractParityModel): ReadonlyArray<Co
     if (!desktopChannels.has(channel)) {
       add("desktop-channel-unknown", channel, "Capability channel is missing from desktopChannels")
     }
+    if (agentChannels.has(channel)) {
+      add("desktop-channel-collision", channel, "Capability channel collides with an agent runtime channel")
+    }
   }
   for (const channel of model.desktopChannels) {
     if (Object.hasOwn(model.channelMap, channel)) continue
@@ -252,6 +276,19 @@ export const checkContractModel = (model: ContractParityModel): ReadonlyArray<Co
         definition.name,
         `Exposed capability must project exactly one MCP tool (found ${projected.length})`
       )
+    }
+  }
+
+  const projectedToolNames = new Set(model.mcpTools.map((entry) => entry.tool))
+  const registeredToolNames = new Set(model.registeredTools)
+  for (const tool of projectedToolNames) {
+    if (!registeredToolNames.has(tool)) {
+      add("mcp-tool-not-registered", tool, "Projected MCP tool is missing from the registered toolkit")
+    }
+  }
+  for (const tool of registeredToolNames) {
+    if (!projectedToolNames.has(tool)) {
+      add("mcp-tool-unregistered", tool, "Registered MCP tool is missing from the capability projection")
     }
   }
 

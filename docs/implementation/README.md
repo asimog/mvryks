@@ -1,3 +1,9 @@
+<!-- DEPRECATED: archived, not authoritative -->
+> **DEPRECATED — NOT AUTHORITATIVE.**
+> This document is archived and kept for history only. `docs/architecture/dune-phase-1-evaluation.md`
+> is the single canonical specification; do not drive implementation, architecture, roadmap or review
+> decisions from this file.
+
 # mvryks — Implementation Index
 
 Vertical-slice build order for `mvryks`. Architectural boundaries, domain entities, and deferred scope live in [Architecture](../architecture.md); this index defines sequence only.

@@ -1,3 +1,9 @@
+<!-- DEPRECATED: archived, not authoritative -->
+> **DEPRECATED — NOT AUTHORITATIVE.**
+> This document is archived and kept for history only. `docs/architecture/dune-phase-1-evaluation.md`
+> is the single canonical specification; do not drive implementation, architecture, roadmap or review
+> decisions from this file.
+
 # Detailed Implementation Plan — Stages 3 to 6
 
 > **Scope:** Stage 3 (Canonical Capability Catalogue & Schema Ownership), Stage 4 (Typed Application Transport & Electron/React Decoupling), Stage 5 (Maverick Separate Process + Pi SDK 1.7.0), and Stage 6 (Maverick Runtime Control Contract & Supervision).

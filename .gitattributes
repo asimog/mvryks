@@ -1,0 +1,6 @@
+# Generated capability artifacts are compared byte-for-byte by tools/generate-capabilities.mjs.
+# Pin them to LF so a fresh checkout on any platform matches the generator output.
+catalog/** text eol=lf
+src/contracts/index.generated.ts text eol=lf
+src/transport/desktop-channels.generated.ts text eol=lf
+packages/maverick-runtime/src/generated/** text eol=lf

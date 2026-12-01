@@ -1,3 +1,9 @@
+<!-- DEPRECATED: archived, not authoritative -->
+> **DEPRECATED — NOT AUTHORITATIVE.**
+> This document is archived and kept for history only. `docs/architecture/dune-phase-1-evaluation.md`
+> is the single canonical specification; do not drive implementation, architecture, roadmap or review
+> decisions from this file.
+
 # Phase 0 — Repository, Reference, and Architecture Audit (Stage 0)
 
 > **Status:** Complete (Phase 2 Slices 8–10 paused while Phase 0 alignment & Stages 1–2 execute).

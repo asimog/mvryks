@@ -30,6 +30,9 @@ const mcpToolName = (definition) => definition.mcpTool ?? toSnakeCase(definition
 
 const stableStringify = (value) => `${JSON.stringify(value, null, 2)}\n`
 
+/** Git may check these files out with CRLF; compare logical content, always write LF. */
+const normalizeEol = (text) => text.replaceAll("\r\n", "\n")
+
 const renderIndex = (files, safeTools) => {
   const lines = [
     "/**",
@@ -205,8 +208,8 @@ const run = async () => {
   const stale = []
   for (const [relative, content] of outputs) {
     const absolute = path.join(outRoot, relative)
-    const current = existsSync(absolute) ? readFileSync(absolute, "utf8") : null
-    if (current !== content) {
+    const current = existsSync(absolute) ? normalizeEol(readFileSync(absolute, "utf8")) : null
+    if (current !== normalizeEol(content)) {
       stale.push(relative)
       if (!check) {
         mkdirSync(path.dirname(absolute), { recursive: true })

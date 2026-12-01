@@ -1,3 +1,9 @@
+<!-- DEPRECATED: archived, not authoritative -->
+> **DEPRECATED — NOT AUTHORITATIVE.**
+> This document is archived and kept for history only. `docs/architecture/dune-phase-1-evaluation.md`
+> is the single canonical specification; do not drive implementation, architecture, roadmap or review
+> decisions from this file.
+
 # Detailed Implementation Plan — Stages 7 to 10
 ## OS Worker Isolation, Policy & Approvals, Assignment Profiles & Scoped Interoperability
 

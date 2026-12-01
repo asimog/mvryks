@@ -18,6 +18,31 @@ export interface OpenMatterInput {
   readonly title: string
   readonly clientId?: string
   readonly summary?: string
+  readonly matterTypeId?: string
+  readonly practiceAreaIds?: ReadonlyArray<string>
+  readonly legalContext?: {
+    readonly jurisdictions?: ReadonlyArray<string>
+    readonly governingLaws?: ReadonlyArray<string>
+    readonly forums?: ReadonlyArray<string>
+  }
+}
+
+export interface MatterLegalContextRecord {
+  readonly matterId: string
+  readonly matterTypeId: string | null
+  readonly practiceAreaIds: ReadonlyArray<string>
+  readonly jurisdictions: ReadonlyArray<string>
+  readonly governingLaws: ReadonlyArray<string>
+  readonly forums: ReadonlyArray<string>
+}
+
+export interface SetMatterLegalContextInput {
+  readonly matterId: string
+  readonly jurisdictions?: ReadonlyArray<string>
+  readonly governingLaws?: ReadonlyArray<string>
+  readonly forums?: ReadonlyArray<string>
+  readonly matterTypeId?: string | null
+  readonly practiceAreaIds?: ReadonlyArray<string>
 }
 
 interface AssignmentRow {
@@ -83,6 +108,17 @@ export class MatterService extends Context.Service<
       actor: ActorContext,
       matterId: string
     ) => Effect.Effect<string, NotFound | Unauthorized | StorageError>
+    readonly getLegalContext: (
+      actor: ActorContext,
+      matterId: string
+    ) => Effect.Effect<MatterLegalContextRecord, NotFound | Unauthorized | StorageError>
+    readonly setLegalContext: (
+      actor: ActorContext,
+      input: SetMatterLegalContextInput
+    ) => Effect.Effect<
+      MatterLegalContextRecord,
+      NotFound | Unauthorized | ValidationFailed | StorageError
+    >
   }
 >()("mvryks/MatterService") {
   static readonly layer: Layer.Layer<
@@ -97,6 +133,14 @@ export class MatterService extends Context.Service<
       const path = yield* Path.Path
       const audit = yield* AuditService
       const workspace = yield* WorkspaceService
+
+      const practiceAreaIdsFor = (matterId: string) =>
+        sql<{ readonly practice_area_id: string }>`
+          SELECT practice_area_id FROM matter_practice_areas WHERE matter_id = ${matterId}
+        `.pipe(
+          Effect.mapError(toStorageError("MatterService.practiceAreaIdsFor")),
+          Effect.map((rows) => rows.map((row) => row.practice_area_id))
+        )
 
       const openMatter = Effect.fn("MatterService.openMatter")(function*(
         actor: ActorContext,
@@ -123,6 +167,32 @@ export class MatterService extends Context.Service<
         const summary = input.summary?.trim() ?? ""
         const now = new Date().toISOString()
 
+        const matterTypeId = input.matterTypeId?.trim() || null
+        let resolvedMatterTypeId: string | null = null
+        if (matterTypeId !== null) {
+          const typeRows = yield* sql<{ readonly id: string }>`
+            SELECT id FROM matter_types WHERE id = ${matterTypeId} OR slug = ${matterTypeId} LIMIT 1
+          `.pipe(Effect.mapError(toStorageError("MatterService.openMatter.checkMatterType")))
+          const typeRow = typeRows[0]
+          if (!typeRow) {
+            return yield* new NotFound({ entity: "MatterType", id: matterTypeId })
+          }
+          resolvedMatterTypeId = typeRow.id
+        }
+        const practiceAreaIds = Array.from(new Set((input.practiceAreaIds ?? []).map((area) => area.trim()).filter(Boolean)))
+        const resolvedPracticeAreaIds: Array<string> = []
+        for (const areaId of practiceAreaIds) {
+          const areaRows = yield* sql<{ readonly id: string }>`
+            SELECT id FROM practice_areas WHERE id = ${areaId} OR slug = ${areaId} LIMIT 1
+          `.pipe(Effect.mapError(toStorageError("MatterService.openMatter.checkPracticeArea")))
+          const areaRow = areaRows[0]
+          if (!areaRow) {
+            return yield* new NotFound({ entity: "PracticeArea", id: areaId })
+          }
+          resolvedPracticeAreaIds.push(areaRow.id)
+        }
+        const legalContext = input.legalContext ?? {}
+
         const matterDir = path.join(ws.rootPath, "Matters", slug)
         for (const sub of MATTER_SUBFOLDERS) {
           yield* fs
@@ -135,11 +205,29 @@ export class MatterService extends Context.Service<
             Effect.gen(function*() {
               yield* sql`
                 INSERT INTO matters (
-                  id, title, slug, client_id, status, summary, close_disposition, opened_by, created_at, updated_at
+                  id, title, slug, client_id, status, summary, close_disposition, opened_by, matter_type_id, created_at, updated_at
                 ) VALUES (
-                  ${id}, ${title}, ${slug}, ${clientId}, 'active', ${summary}, ${null}, ${actor.userId}, ${now}, ${now}
+                  ${id}, ${title}, ${slug}, ${clientId}, 'active', ${summary}, ${null}, ${actor.userId}, ${resolvedMatterTypeId}, ${now}, ${now}
                 )
               `
+              for (const areaId of resolvedPracticeAreaIds) {
+                yield* sql`
+                  INSERT OR IGNORE INTO matter_practice_areas (matter_id, practice_area_id)
+                  VALUES (${id}, ${areaId})
+                `
+              }
+              if (
+                legalContext.jurisdictions !== undefined ||
+                legalContext.governingLaws !== undefined ||
+                legalContext.forums !== undefined
+              ) {
+                yield* sql`
+                  INSERT INTO matter_legal_context (matter_id, jurisdictions_json, governing_laws_json, forums_json, updated_by, updated_at)
+                  VALUES (${id}, ${JSON.stringify(legalContext.jurisdictions ?? [])},
+                          ${JSON.stringify(legalContext.governingLaws ?? [])},
+                          ${JSON.stringify(legalContext.forums ?? [])}, ${actor.userId}, ${now})
+                `
+              }
               if (actor.role === "staff") {
                 yield* sql`
                   INSERT INTO matter_assignments (matter_id, user_id, assigned_by, assigned_at)
@@ -172,6 +260,8 @@ export class MatterService extends Context.Service<
           summary,
           closeDisposition: null,
           openedBy: actor.userId,
+          matterTypeId: resolvedMatterTypeId,
+          practiceAreaIds: resolvedPracticeAreaIds,
           createdAt: now,
           updatedAt: now
         }
@@ -181,26 +271,32 @@ export class MatterService extends Context.Service<
         actor: ActorContext,
         matterId: string
       ) {
-        return yield* requireMatterAccess(sql, actor, matterId, "matter.get")
+        const matter = yield* requireMatterAccess(sql, actor, matterId, "matter.get")
+        return { ...matter, practiceAreaIds: yield* practiceAreaIdsFor(matter.id) }
       })
 
       const listMatters = Effect.fn("MatterService.listMatters")(function*(actor: ActorContext) {
         const rows =
           actor.role === "owner"
             ? yield* sql<MatterRow>`
-                SELECT id, title, slug, client_id, status, summary, close_disposition, opened_by, created_at, updated_at
+                SELECT id, title, slug, client_id, status, summary, close_disposition, opened_by, matter_type_id, created_at, updated_at
                 FROM matters
                 ORDER BY updated_at DESC
               `.pipe(Effect.mapError(toStorageError("MatterService.listMatters.owner")))
             : yield* sql<MatterRow>`
-                SELECT m.id, m.title, m.slug, m.client_id, m.status, m.summary, m.close_disposition, m.opened_by, m.created_at, m.updated_at
+                SELECT m.id, m.title, m.slug, m.client_id, m.status, m.summary, m.close_disposition, m.opened_by, m.matter_type_id, m.created_at, m.updated_at
                 FROM matters m
                 JOIN matter_assignments ma ON ma.matter_id = m.id
                 WHERE ma.user_id = ${actor.userId}
                 ORDER BY m.updated_at DESC
               `.pipe(Effect.mapError(toStorageError("MatterService.listMatters.staff")))
 
-        return rows.map(mapMatterRow)
+        const out: Array<Matter> = []
+        for (const row of rows) {
+          const mapped = mapMatterRow(row)
+          out.push({ ...mapped, practiceAreaIds: yield* practiceAreaIdsFor(mapped.id) })
+        }
+        return out
       })
 
       const assignStaff = Effect.fn("MatterService.assignStaff")(function*(
@@ -410,6 +506,133 @@ export class MatterService extends Context.Service<
         return path.join(ws.rootPath, "Matters", matter.slug)
       })
 
+      const getLegalContext = Effect.fn("MatterService.getLegalContext")(function*(
+        actor: ActorContext,
+        matterId: string
+      ) {
+        const matter = yield* requireMatterAccess(sql, actor, matterId, "matter.legalContext.get")
+        const rows = yield* sql<{
+          readonly jurisdictions_json: string
+          readonly governing_laws_json: string
+          readonly forums_json: string
+        }>`
+          SELECT jurisdictions_json, governing_laws_json, forums_json
+          FROM matter_legal_context WHERE matter_id = ${matter.id} LIMIT 1
+        `.pipe(Effect.mapError(toStorageError("MatterService.getLegalContext")))
+        const row = rows[0]
+        return {
+          matterId: matter.id,
+          matterTypeId: matter.matterTypeId ?? null,
+          practiceAreaIds: yield* practiceAreaIdsFor(matter.id),
+          jurisdictions: row ? (JSON.parse(row.jurisdictions_json) as ReadonlyArray<string>) : [],
+          governingLaws: row ? (JSON.parse(row.governing_laws_json) as ReadonlyArray<string>) : [],
+          forums: row ? (JSON.parse(row.forums_json) as ReadonlyArray<string>) : []
+        } satisfies MatterLegalContextRecord
+      })
+
+      const setLegalContext = Effect.fn("MatterService.setLegalContext")(function*(
+        actor: ActorContext,
+        input: SetMatterLegalContextInput
+      ) {
+        const matter = yield* requireMatterAccess(sql, actor, input.matterId, "matter.setLegalContext")
+        let nextMatterTypeId = matter.matterTypeId ?? null
+        if (input.matterTypeId !== undefined) {
+          const requested = input.matterTypeId?.trim() || null
+          if (requested === null) {
+            nextMatterTypeId = null
+          } else {
+            const rows = yield* sql<{ readonly id: string }>`
+              SELECT id FROM matter_types WHERE id = ${requested} OR slug = ${requested} LIMIT 1
+            `.pipe(Effect.mapError(toStorageError("MatterService.setLegalContext.matterType")))
+            const row = rows[0]
+            if (!row) return yield* new NotFound({ entity: "MatterType", id: requested })
+            nextMatterTypeId = row.id
+          }
+        }
+        let resolvedPracticeAreaIds: ReadonlyArray<string> | undefined
+        if (input.practiceAreaIds !== undefined) {
+          const resolved: Array<string> = []
+          for (const areaId of new Set(input.practiceAreaIds.map((area) => area.trim()).filter(Boolean))) {
+            const rows = yield* sql<{ readonly id: string }>`
+              SELECT id FROM practice_areas WHERE id = ${areaId} OR slug = ${areaId} LIMIT 1
+            `.pipe(Effect.mapError(toStorageError("MatterService.setLegalContext.practiceArea")))
+            const row = rows[0]
+            if (!row) return yield* new NotFound({ entity: "PracticeArea", id: areaId })
+            resolved.push(row.id)
+          }
+          resolvedPracticeAreaIds = resolved
+        }
+
+        const existing = yield* sql<{
+          readonly jurisdictions_json: string
+          readonly governing_laws_json: string
+          readonly forums_json: string
+        }>`
+          SELECT jurisdictions_json, governing_laws_json, forums_json
+          FROM matter_legal_context WHERE matter_id = ${matter.id} LIMIT 1
+        `.pipe(Effect.mapError(toStorageError("MatterService.setLegalContext.existing")))
+        const existingRow = existing[0]
+        const jurisdictions = input.jurisdictions ?? (existingRow ? (JSON.parse(existingRow.jurisdictions_json) as ReadonlyArray<string>) : [])
+        const governingLaws = input.governingLaws ?? (existingRow ? (JSON.parse(existingRow.governing_laws_json) as ReadonlyArray<string>) : [])
+        const forums = input.forums ?? (existingRow ? (JSON.parse(existingRow.forums_json) as ReadonlyArray<string>) : [])
+        const now = new Date().toISOString()
+
+        yield* sql
+          .withTransaction(
+            Effect.gen(function*() {
+              yield* sql`
+                UPDATE matters SET matter_type_id = ${nextMatterTypeId}, updated_at = ${now}
+                WHERE id = ${matter.id}
+              `
+              if (resolvedPracticeAreaIds !== undefined) {
+                yield* sql`DELETE FROM matter_practice_areas WHERE matter_id = ${matter.id}`
+                for (const areaId of resolvedPracticeAreaIds) {
+                  yield* sql`
+                    INSERT INTO matter_practice_areas (matter_id, practice_area_id)
+                    VALUES (${matter.id}, ${areaId})
+                  `
+                }
+              }
+              yield* sql`
+                INSERT INTO matter_legal_context (
+                  matter_id, jurisdictions_json, governing_laws_json, forums_json, updated_by, updated_at
+                ) VALUES (
+                  ${matter.id}, ${JSON.stringify(jurisdictions)}, ${JSON.stringify(governingLaws)},
+                  ${JSON.stringify(forums)}, ${actor.userId}, ${now}
+                )
+                ON CONFLICT(matter_id) DO UPDATE SET
+                  jurisdictions_json = excluded.jurisdictions_json,
+                  governing_laws_json = excluded.governing_laws_json,
+                  forums_json = excluded.forums_json,
+                  updated_by = excluded.updated_by,
+                  updated_at = excluded.updated_at
+              `
+              yield* audit.append({
+                actorUserId: actor.userId,
+                performerKind: actor.performerKind,
+                matterId: matter.id,
+                action: "matter.legal_context_updated",
+                subjectKind: "MatterLegalContext",
+                subjectId: matter.id,
+                detail: {
+                  matterTypeId: nextMatterTypeId,
+                  practiceAreaIds: resolvedPracticeAreaIds ?? null,
+                  jurisdictions,
+                  governingLaws,
+                  forums
+                }
+              })
+            })
+          )
+          .pipe(
+            Effect.mapError((err) =>
+              err instanceof StorageError ? err : toStorageError("MatterService.setLegalContext.tx")(err)
+            )
+          )
+
+        return yield* getLegalContext(actor, matter.id)
+      })
+
       return MatterService.of({
         openMatter,
         getMatter,
@@ -419,7 +642,9 @@ export class MatterService extends Context.Service<
         listAssignments,
         closeMatter,
         archiveMatter,
-        resolveMatterFolder
+        resolveMatterFolder,
+        getLegalContext,
+        setLegalContext
       })
     })
   )

@@ -62,4 +62,32 @@ export const ApprovalId = Schema.NonEmptyString.pipe(Schema.brand("ApprovalId"))
 export type ApprovalId = typeof ApprovalId.Type
 export const asApprovalId = Brand.nominal<ApprovalId>()
 
+export const ExtensionId = Schema.NonEmptyString.pipe(Schema.brand("ExtensionId"))
+export type ExtensionId = typeof ExtensionId.Type
+export const asExtensionId = Brand.nominal<ExtensionId>()
+
+export const ExtensionVersionId = Schema.NonEmptyString.pipe(Schema.brand("ExtensionVersionId"))
+export type ExtensionVersionId = typeof ExtensionVersionId.Type
+export const asExtensionVersionId = Brand.nominal<ExtensionVersionId>()
+
+export const MatterTypeId = Schema.NonEmptyString.pipe(Schema.brand("MatterTypeId"))
+export type MatterTypeId = typeof MatterTypeId.Type
+export const asMatterTypeId = Brand.nominal<MatterTypeId>()
+
+export const PracticeAreaId = Schema.NonEmptyString.pipe(Schema.brand("PracticeAreaId"))
+export type PracticeAreaId = typeof PracticeAreaId.Type
+export const asPracticeAreaId = Brand.nominal<PracticeAreaId>()
+
+export const PartyId = Schema.NonEmptyString.pipe(Schema.brand("PartyId"))
+export type PartyId = typeof PartyId.Type
+export const asPartyId = Brand.nominal<PartyId>()
+
+export const CustomFieldDefinitionId = Schema.NonEmptyString.pipe(Schema.brand("CustomFieldDefinitionId"))
+export type CustomFieldDefinitionId = typeof CustomFieldDefinitionId.Type
+export const asCustomFieldDefinitionId = Brand.nominal<CustomFieldDefinitionId>()
+
+export const CustomFieldValueId = Schema.NonEmptyString.pipe(Schema.brand("CustomFieldValueId"))
+export type CustomFieldValueId = typeof CustomFieldValueId.Type
+export const asCustomFieldValueId = Brand.nominal<CustomFieldValueId>()
+
 export const makeId = (prefix: string): string => `${prefix}_${randomUUID().replaceAll("-", "").slice(0, 16)}`

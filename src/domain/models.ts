@@ -108,6 +108,8 @@ export const Matter = Schema.Struct({
   summary: Schema.String,
   closeDisposition: Schema.NullOr(Schema.String),
   openedBy: UserId,
+  matterTypeId: Schema.optional(Schema.NullOr(Schema.String)),
+  practiceAreaIds: Schema.optional(Schema.Array(Schema.String)),
   createdAt: Schema.String,
   updatedAt: Schema.String
 })
@@ -137,7 +139,10 @@ export type TaskStatus = typeof TaskStatus.Type
 
 export const Task = Schema.Struct({
   id: TaskId,
-  matterId: MatterId,
+  matterId: Schema.NullOr(MatterId),
+  scope: Schema.optional(Schema.Literals(["firm", "matter"])),
+  ownerId: Schema.optional(Schema.NullOr(UserId)),
+  priority: Schema.optional(Schema.Literals(["low", "normal", "high", "urgent"])),
   title: Schema.NonEmptyString,
   description: Schema.String,
   assigneeId: Schema.NullOr(UserId),
@@ -163,13 +168,13 @@ export const Hearing = Schema.Struct({
 })
 export type Hearing = typeof Hearing.Type
 
-export const CalendarEntryKind = Schema.Literals(["hearing", "task_due"])
+export const CalendarEntryKind = Schema.String
 export type CalendarEntryKind = typeof CalendarEntryKind.Type
 
 export const CalendarEntry = Schema.Struct({
   kind: CalendarEntryKind,
   entryId: Schema.String,
-  matterId: MatterId,
+  matterId: Schema.NullOr(MatterId),
   matterTitle: Schema.String,
   title: Schema.String,
   at: Schema.String,
@@ -227,6 +232,12 @@ export type DocumentVersion = typeof DocumentVersion.Type
 
 export const PolicyDecisionSchema = Schema.Literals(["ALLOW", "DENY", "REQUIRE_APPROVAL"])
 export type PolicyDecision = typeof PolicyDecisionSchema.Type
+
+export const ExecutionChannel = Schema.Literals(["direct", "codemode"])
+export type ExecutionChannel = typeof ExecutionChannel.Type
+
+export const CodemodeRunOutcome = Schema.Literals(["ok", "error", "timeout", "cancelled"])
+export type CodemodeRunOutcome = typeof CodemodeRunOutcome.Type
 
 export const ApprovalStatus = Schema.Literals([
   "pending",

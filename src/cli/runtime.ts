@@ -100,6 +100,7 @@ export interface CliContext {
   readonly serviceUrl: string | undefined
   readonly runtimeFile: string | undefined
   readonly inputData: Record<string, unknown>
+  readonly userToken: string | undefined
 }
 
 export interface ServiceHealthSnapshot {
@@ -121,6 +122,17 @@ export interface ResolvedServiceClient {
 
 const isPlainRecord = (u: unknown): u is Record<string, unknown> =>
   typeof u === "object" && u !== null && !Array.isArray(u)
+
+const resolveUserTokenFile = (dbPath: string): string | undefined => {
+  const fromEnv = process.env.MVRYKS_USER_TOKEN?.trim()
+  if (fromEnv) return fromEnv
+  const tokenFile = path.join(path.dirname(dbPath), "user.token")
+  try {
+    return fs.existsSync(tokenFile) ? fs.readFileSync(tokenFile, "utf8").trim() || undefined : undefined
+  } catch {
+    return undefined
+  }
+}
 
 let cachedStdinPromise: Promise<string> | null = null
 
@@ -186,6 +198,7 @@ export const readCliContext = Effect.gen(function*() {
   const serviceUrl = Option.isSome(serviceUrlOpt) ? serviceUrlOpt.value.trim().replace(/\/+$/, "") : undefined
   const runtimeFile = Option.isSome(runtimeFileOpt) ? runtimeFileOpt.value.trim() : undefined
   const inputData = yield* readInputJson(inputOpt)
+  const userToken = resolveUserTokenFile(dbPath)
 
   return {
     json,
@@ -194,7 +207,8 @@ export const readCliContext = Effect.gen(function*() {
     actorInput,
     serviceUrl,
     runtimeFile,
-    inputData
+    inputData,
+    userToken
   } satisfies CliContext
 })
 
@@ -275,7 +289,7 @@ const fetchHealthEffect = (
     )
 
 export const resolveLiveService = (
-  ctx: Pick<CliContext, "dbPath" | "dbExplicit" | "serviceUrl" | "runtimeFile">
+  ctx: Pick<CliContext, "dbPath" | "dbExplicit" | "serviceUrl" | "runtimeFile" | "userToken">
 ): Effect.Effect<ResolvedServiceClient | null, ShareUnavailable> =>
   Effect.gen(function*() {
     const discovery = readRuntimeDiscovery(ctx.runtimeFile)
@@ -293,7 +307,8 @@ export const resolveLiveService = (
       }
       const tokenFromDiscovery =
         discovery && discovery.port === health.port ? discovery.token : undefined
-      const token = tokenFromDiscovery || process.env.MVRYKS_SERVICE_TOKEN?.trim() || ""
+      const token =
+        ctx.userToken || tokenFromDiscovery || process.env.MVRYKS_SERVICE_TOKEN?.trim() || ""
       return {
         baseUrl: ctx.serviceUrl,
         token,
@@ -310,11 +325,12 @@ export const resolveLiveService = (
     if (!health) {
       return null
     }
+    const token = ctx.userToken || discovery.token
     return {
       baseUrl,
-      token: discovery.token,
+      token,
       health,
-      client: makeMvryksTransportClient({ baseUrl, token: discovery.token })
+      client: makeMvryksTransportClient({ baseUrl, token })
     }
   })
 

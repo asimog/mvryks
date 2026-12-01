@@ -30,6 +30,7 @@ Vertical-slice build order for `mvryks`. Architectural boundaries, domain entiti
 - [Stage 7 to 10 Plan](stage-7-to-10-plan.md) — Windows worker isolation, central policy & hash-bound approvals, extensible assignment profiles (`maverick-legal`, `maverick-creator`, `maverick-admin`), scoped MCP & `Legal Context Resolver`.
 - [Stage 11 to 14 Plan](stage-11-to-14-plan.md) — Controlled Code Mode, composable extension platform & Creator lifecycle, first-party packs, extensible legal domain & core custom fields.
 - [Stage 15 to 18 Plan](stage-15-to-18-plan.md) — Unified scheduling & structured memory, worker coordination & AG-UI/CopilotKit, full application UX & Review Tables, clean Windows packaging & LAN/SMB verification.
+- [Stage 15 to 18 Acceptance](stage-15-to-18-acceptance.md) — Implemented slices, automated proof, and explicitly unverified items.
 
 ## Earlier Phase 2 Baseline (Slice 7 Done; Slices 8–10 Superseded by Phase 0 Stages 8, 13, 18)
 

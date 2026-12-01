@@ -131,6 +131,13 @@ export class ApprovalService extends Context.Service<
     readonly verifyAndConsume: (
       input: VerifyApprovalInput
     ) => Effect.Effect<Approval, ApprovalRequired | StorageError>
+    readonly verifyUnboundApproval: (input: {
+      readonly approvalId: string
+      readonly resource: string
+      readonly operation: string
+      readonly contentHash: string
+      readonly policyVersion: string
+    }) => Effect.Effect<Approval, ApprovalRequired | StorageError>
   }
 >()("mvryks/ApprovalService") {
   static readonly layer: Layer.Layer<
@@ -520,13 +527,85 @@ export class ApprovalService extends Context.Service<
         return mapApproval(row)
       })
 
+      const verifyUnboundApproval = Effect.fn("ApprovalService.verifyUnboundApproval")(function*(input: {
+        readonly approvalId: string
+        readonly resource: string
+        readonly operation: string
+        readonly contentHash: string
+        readonly policyVersion: string
+      }) {
+        const rows = yield* loadById(input.approvalId)
+        const row = rows[0]
+        const failApproval = (reason: string) =>
+          Effect.gen(function*() {
+            yield* Effect.ignore(
+              audit.append({
+                actorUserId: row?.actor_id ?? "unknown",
+                performerKind: "system",
+                action: "approval.verification_failed",
+                subjectKind: "Approval",
+                subjectId: input.approvalId,
+                detail: { reason, operation: input.operation, resource: input.resource }
+              })
+            )
+            return yield* new ApprovalRequired({
+              subjectKind: row?.resource ?? input.resource,
+              subjectId: input.approvalId,
+              action: `${input.operation} (${reason})`
+            })
+          })
+
+        if (!row) return yield* failApproval("approval not found")
+        if (row.status !== "approved" || row.decision !== "approved") {
+          return yield* failApproval(`approval status is "${row.status}"`)
+        }
+        if (row.expires_at && Date.parse(row.expires_at) <= Date.now()) {
+          yield* sql`
+            UPDATE approvals SET status = 'expired', updated_at = ${new Date().toISOString()}
+            WHERE id = ${row.id}
+          `.pipe(Effect.mapError(toStorageError("ApprovalService.verifyUnbound.expire")))
+          return yield* failApproval("approval expired")
+        }
+        if (
+          row.resource !== input.resource ||
+          row.operation !== input.operation ||
+          row.content_hash !== input.contentHash ||
+          row.policy_version !== input.policyVersion
+        ) {
+          return yield* failApproval("binding mismatch (resource, operation, policyVersion, or contentHash changed)")
+        }
+
+        const now = new Date().toISOString()
+        yield* sql`
+          UPDATE approvals SET status = 'consumed', updated_at = ${now} WHERE id = ${row.id}
+        `.pipe(Effect.mapError(toStorageError("ApprovalService.verifyUnbound.consume")))
+        yield* audit.append({
+          actorUserId: row.actor_id,
+          performerKind: "system",
+          action: "approval.consumed",
+          subjectKind: "Approval",
+          subjectId: row.id,
+          matterId: row.matter_id,
+          assignmentId: row.assignment_id,
+          workerId: row.worker_id,
+          policyVersion: row.policy_version,
+          detail: {
+            operation: input.operation,
+            resource: input.resource,
+            contentHash: input.contentHash
+          }
+        })
+        return mapApproval({ ...row, status: "consumed", updated_at: now })
+      })
+
       return ApprovalService.of({
         requestApproval,
         decideApproval,
         revokeApproval,
         getApproval,
         listApprovals,
-        verifyAndConsume
+        verifyAndConsume,
+        verifyUnboundApproval
       })
     })
   )

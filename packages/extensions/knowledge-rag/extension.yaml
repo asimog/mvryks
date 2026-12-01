@@ -1,0 +1,29 @@
+schemaVersion: 1
+id: mvryks.knowledge-rag
+name: Knowledge & RAG
+version: 0.1.0
+kind: domain-package
+publicCategory: Knowledge
+trustLevel: Official
+description: Document ingestion, chunking, embedding-ready storage, and hybrid retrieval over matter knowledge.
+publisher: mvryks
+keywords: [knowledge, rag, retrieval, search, documents, index]
+requires: []
+provides:
+  - contract: knowledge.retrieval
+    id: mvryks.knowledge-rag.local-hybrid
+    priority: 100
+permissions:
+  capabilities: [knowledge.query, knowledge.indexDocument]
+contributions:
+  skills: [skills/knowledge-search/SKILL.md]
+  documentProcessors:
+    - id: knowledge-rag.extract-text
+      name: Matter text extraction
+      config: { lifecycle: post-register, produces: text }
+legalScope:
+  jurisdictions: ["*"]
+  matterTypes: ["*"]
+  practiceAreas: ["*"]
+entrypoints:
+  runtime: src/index.ts

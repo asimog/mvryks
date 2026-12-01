@@ -183,6 +183,63 @@ export const makeMvryksTransportClient = (options: MvryksTransportClientOptions)
       })
     )
 
+  const executeWorkerCapability = (input: {
+    readonly assignmentId: string
+    readonly capability: string
+    readonly payload?: unknown
+    readonly channel?: "direct" | "codemode"
+  }) =>
+    runApi("/worker/capabilities/execute", (api) =>
+      api.worker.executeCapability({
+        headers: { "x-mvryks-assignment": input.assignmentId },
+        payload: {
+          capability: input.capability,
+          ...(input.channel !== undefined ? { channel: input.channel } : {}),
+          ...(input.payload !== undefined ? { payload: input.payload } : {})
+        }
+      })
+    )
+
+  const startCodemodeRun = (input: {
+    readonly assignmentId: string
+    readonly runId: string
+    readonly scriptSha256: string
+    readonly startedAt?: string
+  }) =>
+    runApi("/worker/codemode/runs/start", (api) =>
+      api.worker.startCodemodeRun({
+        headers: { "x-mvryks-assignment": input.assignmentId },
+        payload: {
+          runId: input.runId,
+          scriptSha256: input.scriptSha256,
+          ...(input.startedAt !== undefined ? { startedAt: input.startedAt } : {})
+        }
+      })
+    )
+
+  const finishCodemodeRun = (input: {
+    readonly assignmentId: string
+    readonly runId: string
+    readonly outcome: "ok" | "error" | "timeout" | "cancelled"
+    readonly durationMs: number
+    readonly callCount: number
+    readonly outputBytes: number
+    readonly errorTag?: string
+  }) =>
+    runApi("/worker/codemode/runs/finish", (api) =>
+      api.worker.finishCodemodeRun({
+        headers: { "x-mvryks-assignment": input.assignmentId },
+        payload: {
+          runId: input.runId,
+          outcome: input.outcome,
+          durationMs: input.durationMs,
+          callCount: input.callCount,
+          outputBytes: input.outputBytes,
+          ...(input.errorTag !== undefined ? { errorTag: input.errorTag } : {})
+        }
+      })
+    )
+
   const openEditor = (input: {
     readonly actor: string
     readonly documentId: string
@@ -250,6 +307,11 @@ export const makeMvryksTransportClient = (options: MvryksTransportClientOptions)
     readonly actor: string
     readonly workspaceCwd: string
     readonly matterId?: string
+    readonly matterIds?: ReadonlyArray<string>
+    readonly profileId?: string
+    readonly purpose?: "general" | "research" | "drafting" | "review" | "planning" | "other"
+    readonly threadId?: string
+    readonly enforceOsIsolation?: boolean
     readonly dbPath?: string
     readonly agentDir?: string
     readonly noExtensions?: boolean
@@ -433,6 +495,9 @@ export const makeMvryksTransportClient = (options: MvryksTransportClientOptions)
     listCapabilities,
     describeCapability,
     executeCapability,
+    executeWorkerCapability,
+    startCodemodeRun,
+    finishCodemodeRun,
     openEditor,
     getEditorInfo,
     downloadEditorBinary,
@@ -473,6 +538,27 @@ export const makeMvryksTransportClient = (options: MvryksTransportClientOptions)
         runPromiseWithDomainError(describeCapability(name, q)),
       executeCapability: (input: { readonly capability: string; readonly actor?: string; readonly payload?: unknown }) =>
         runPromiseWithDomainError(executeCapability(input)),
+      executeWorkerCapability: (input: {
+        readonly assignmentId: string
+        readonly capability: string
+        readonly payload?: unknown
+        readonly channel?: "direct" | "codemode"
+      }) => runPromiseWithDomainError(executeWorkerCapability(input)),
+      startCodemodeRun: (input: {
+        readonly assignmentId: string
+        readonly runId: string
+        readonly scriptSha256: string
+        readonly startedAt?: string
+      }) => runPromiseWithDomainError(startCodemodeRun(input)),
+      finishCodemodeRun: (input: {
+        readonly assignmentId: string
+        readonly runId: string
+        readonly outcome: "ok" | "error" | "timeout" | "cancelled"
+        readonly durationMs: number
+        readonly callCount: number
+        readonly outputBytes: number
+        readonly errorTag?: string
+      }) => runPromiseWithDomainError(finishCodemodeRun(input)),
       openEditor: (input: { readonly actor: string; readonly documentId: string; readonly readOnly?: boolean }) =>
         runPromiseWithDomainError(openEditor(input)),
       getEditorInfo: (sessionToken: string) =>
@@ -508,6 +594,7 @@ export const makeMvryksTransportClient = (options: MvryksTransportClientOptions)
       agentAbort: () => runPromiseWithDomainError(agentAbort()),
       submitAgentRun: (payload: {
         readonly prompt: string
+        readonly assignmentId?: string
         readonly sessionId?: string
         readonly streamingBehavior?: "steer" | "followUp"
         readonly wait?: boolean

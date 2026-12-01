@@ -43,7 +43,27 @@ import {
   type MvryksContextProvider,
 } from "./extensions/mvryks-context.js";
 import { createMvryksGuardExtension } from "./extensions/mvryks-guard.js";
-import { resolveBundledSkillsDir, resolveMcpServerEntrypoint } from "./resources.js";
+import { createMvryksCapabilityExtension } from "./extensions/mvryks-capability.js";
+import {
+  createMvryksSkillsExtension,
+  discoverMvryksSkills,
+  type MvryksSkillDescriptor,
+} from "./extensions/mvryks-skills.js";
+import {
+  resolveBundledSkillsDir,
+  resolveLegalDocsDir,
+  resolveMcpServerEntrypoint,
+  resolveSdkDocRoots,
+  resolveSkillDirs,
+} from "./resources.js";
+
+export interface AssembledAgentContext {
+  readonly profileId?: string;
+  readonly instructions?: string;
+  readonly skills?: ReadonlyArray<MvryksSkillDescriptor>;
+  readonly promptSections?: Readonly<Record<string, string>>;
+  readonly clarifications?: ReadonlyArray<{ readonly question: string; readonly reason: string }>;
+}
 
 export interface MaverickSessionHostOptions {
   /** Human actor handle (e.g., "owner", "asha") */
@@ -88,6 +108,17 @@ export interface MaverickSessionHostOptions {
   mcpServerUrl?: string | undefined;
   /** Optional headers (e.g. Bearer + assignment token) for HTTP MCP mode */
   mcpServerHeaders?: Record<string, string> | undefined;
+  /**
+   * Capability transport for CodeMode scripts. `typed` (default for assigned workers) calls the
+   * assignment-scoped `/worker/capabilities/execute` endpoint; `mcp` keeps MCP-only routing.
+   */
+  capabilityTransport?: "typed" | "mcp" | undefined;
+  /** Enable CodeMode writes for this worker (the server still enforces policy/approvals). */
+  allowCodemodeWrites?: boolean | undefined;
+  /** Host-assembled context (legal fields, instructions, skills, prompt sections). */
+  assembledContext?: AssembledAgentContext | undefined;
+  /** Staged SDK documentation root for creator workers. */
+  sdkDocsDir?: string | undefined;
 }
 
 export interface MaverickSessionHost {
@@ -120,6 +151,7 @@ export interface MaverickSessionHost {
   getRegisteredTools: () => ToolInfo[];
   getContextFiles: () => Array<{ path: string; content: string }>;
   getSkills: () => Skill[];
+  updateAssembledContext: (context?: AssembledAgentContext) => void;
 }
 
 const createHeadlessUiContext = (): ExtensionUIContext => {
@@ -273,16 +305,52 @@ export async function createMaverickSessionHost(
       })
     : undefined;
 
+  const profileId = options.profileId ?? process.env.MAVERICK_PROFILE_ID ?? "maverick-legal";
+  const effectiveAssignmentId = options.assignmentId ?? process.env.MAVERICK_ASSIGNMENT_ID;
+  const sdkDocRoots =
+    profileId === "maverick-creator"
+      ? options.sdkDocsDir
+        ? [options.sdkDocsDir]
+        : resolveSdkDocRoots()
+      : [];
+  const sdkDocsDir = sdkDocRoots[0];
+  const skillRoots = resolveSkillDirs(profileId);
+  const bundledSkills = discoverMvryksSkills(skillRoots.length > 0 ? skillRoots : [resolveBundledSkillsDir()]);
+  const assembledSkills = options.assembledContext?.skills ?? [];
+  let availableSkills = [
+    ...bundledSkills,
+    ...assembledSkills.filter((skill) => !bundledSkills.some((existing) => existing.name === skill.name)),
+  ];
   const contextProvider: MvryksContextProvider = {
     actorHandle: options.actorHandle,
     actorRole: options.actorRole,
     matterId: options.matterId,
-    profileId: process.env.MAVERICK_PROFILE_ID,
+    profileId,
     assignmentId: options.assignmentId ?? process.env.MAVERICK_ASSIGNMENT_ID,
+    instructions: options.assembledContext?.instructions,
+    skills: availableSkills,
+    promptSections: options.assembledContext?.promptSections,
+    legalDocsDir: resolveLegalDocsDir(),
+    sdkDocsDir,
   };
 
+  const mcpUrl = options.mcpServerUrl ?? process.env.MVRYKS_MCP_URL;
+  const authHeader =
+    options.mcpServerHeaders?.Authorization ??
+    (process.env.MVRYKS_MCP_TOKEN ? `Bearer ${process.env.MVRYKS_MCP_TOKEN}` : undefined);
+  const serviceToken = authHeader?.replace(/^Bearer\s+/i, "");
+  const serviceBaseUrl = mcpUrl ? new URL(mcpUrl).origin : undefined;
+  const capabilityTransport =
+    options.capabilityTransport ??
+    (effectiveAssignmentId && serviceBaseUrl && serviceToken ? "typed" : "mcp");
+  const allowCodemodeWrites =
+    options.allowCodemodeWrites ?? process.env.MVRYKS_CODEMODE_WRITE === "1";
+
   const extensionFactories: InlineExtension[] = [
-    { name: "codemode", factory: createCodemodeExtension() },
+    {
+      name: "codemode",
+      factory: createCodemodeExtension({ models: profileId === "maverick-creator" }),
+    },
     { name: "tool-search", factory: createToolSearchExtension() },
     {
       name: "mcp",
@@ -309,6 +377,30 @@ export async function createMaverickSessionHost(
               : undefined),
         }),
         startupWaitMs: options.mcpStartupWaitMs ?? 10_000,
+      }),
+    },
+    ...(capabilityTransport === "typed" && serviceBaseUrl && serviceToken && effectiveAssignmentId
+      ? [
+          {
+            name: "mvryks-capability",
+            factory: createMvryksCapabilityExtension({
+              baseUrl: serviceBaseUrl,
+              token: serviceToken,
+              assignmentId: effectiveAssignmentId,
+              allowWrites: allowCodemodeWrites,
+            }),
+          } satisfies InlineExtension,
+        ]
+      : []),
+    {
+      name: "mvryks-skills",
+      factory: createMvryksSkillsExtension({
+        roots: skillRoots.length > 0 ? skillRoots : [resolveBundledSkillsDir()],
+        getSkills: () => availableSkills,
+        docsRoots: [
+          resolveLegalDocsDir(),
+          ...(profileId === "maverick-creator" ? sdkDocRoots : [])
+        ]
       }),
     },
     { name: "mvryks-context", factory: createMvryksContextExtension(() => contextProvider) },
@@ -359,15 +451,16 @@ export async function createMaverickSessionHost(
       ...(sharedModelRuntime !== undefined ? { modelRuntime: sharedModelRuntime } : {}),
       resourceLoaderOptions: {
         extensionFactories,
-        additionalSkillPaths: [bundledSkillsDir],
+        additionalSkillPaths: skillRoots.length > 0 ? skillRoots : [bundledSkillsDir],
+        noSkills: true,
         noExtensions: options.noExtensions ?? false,
+        noContextFiles: profileId !== "maverick-creator",
       },
     });
     const sessionResult = await createAgentSessionFromServices({
       services,
       sessionManager,
       ...(sessionStartEvent !== undefined ? { sessionStartEvent } : {}),
-      noTools: "builtin",
     });
     return {
       ...sessionResult,
@@ -493,6 +586,17 @@ export async function createMaverickSessionHost(
     return runtime.services.resourceLoader.getSkills().skills;
   };
 
+  const updateAssembledContext = (next?: AssembledAgentContext): void => {
+    contextProvider.instructions = next?.instructions;
+    contextProvider.promptSections = next?.promptSections;
+    const nextSkills = next?.skills ?? [];
+    availableSkills = [
+      ...bundledSkills,
+      ...nextSkills.filter((skill) => !bundledSkills.some((existing) => existing.name === skill.name)),
+    ];
+    contextProvider.skills = availableSkills;
+  };
+
   return {
     get runtime() {
       return runtime;
@@ -517,5 +621,6 @@ export async function createMaverickSessionHost(
     getRegisteredTools,
     getContextFiles,
     getSkills,
+    updateAssembledContext,
   };
 }

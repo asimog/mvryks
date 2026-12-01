@@ -4,8 +4,8 @@ import * as Layer from "effect/Layer"
 import type { NotFound, StorageError, Unauthorized } from "../domain/errors.ts"
 import type { ActorContext, CalendarEntry, Client, Matter, MatterAssignment, Task } from "../domain/models.ts"
 import { ClientService } from "./ClientService.ts"
-import { HearingService } from "./HearingService.ts"
 import { MatterService } from "./MatterService.ts"
+import { ScheduleService } from "./ScheduleService.ts"
 import { TaskService } from "./TaskService.ts"
 
 export interface MatterContextBundle {
@@ -47,13 +47,13 @@ export class MatterContextService extends Context.Service<
   static readonly layer: Layer.Layer<
     MatterContextService,
     never,
-    MatterService | ClientService | HearingService | TaskService
+    MatterService | ClientService | ScheduleService | TaskService
   > = Layer.effect(
     MatterContextService,
     Effect.gen(function*() {
       const matters = yield* MatterService
       const clients = yield* ClientService
-      const hearings = yield* HearingService
+      const schedule = yield* ScheduleService
       const tasks = yield* TaskService
 
       const getMatterContext = Effect.fn("MatterContextService.getMatterContext")(function*(
@@ -95,7 +95,7 @@ export class MatterContextService extends Context.Service<
 
       const getTodayQueue = Effect.fn("MatterContextService.getTodayQueue")(function*(actor: ActorContext) {
         const [calendar, openTasks] = yield* Effect.all([
-          hearings.getUpcomingCalendar(actor),
+          schedule.agenda(actor, { days: 365 }),
           tasks.getTodayQueue(actor)
         ])
         return { calendar, openTasks }

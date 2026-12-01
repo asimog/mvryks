@@ -3,6 +3,7 @@ import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as NetAddress from "effect/net/NetAddress"
+import * as Option from "effect/Option"
 import * as Queue from "effect/Queue"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
@@ -13,6 +14,7 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import * as McpServer from "effect/ai/McpServer"
 import { HttpApiBuilder } from "effect/http-api"
+import { toAguiEvents } from "@mvryks/maverick-runtime"
 import { randomBytes, timingSafeEqual } from "node:crypto"
 import * as fs from "node:fs"
 import * as fsp from "node:fs/promises"
@@ -33,16 +35,20 @@ import {
   CapabilityEnvelopeSchema
 } from "../capabilities/schemas.ts"
 import type { DomainError } from "../domain/errors.ts"
-import { StorageError, ValidationFailed } from "../domain/errors.ts"
+import { StorageError, Unauthorized, ValidationFailed } from "../domain/errors.ts"
+import { CurrentAuth, type AuthPrincipal } from "../domain/auth.ts"
 import type { ActorContext } from "../domain/models.ts"
 import { makeMvryksMcpRegistrations, MVRYKS_MCP_PROTOCOLS } from "../mcp/server.ts"
 import { ActorService } from "../services/ActorService.ts"
 import { makeRuntimeAppLayer } from "../services/AppLayer.ts"
 import { AssignmentProfileService } from "../services/AssignmentProfileService.ts"
+import { AuthService } from "../services/AuthService.ts"
+import { CodeModeService } from "../services/CodeModeService.ts"
 import { ConverterService } from "../services/ConverterService.ts"
 import { EditorSessionService } from "../services/EditorSessionService.ts"
 import { JobService } from "../services/JobService.ts"
 import { MaverickSupervisor } from "../services/MaverickSupervisor.ts"
+import { PolicyService } from "../services/PolicyService.ts"
 import { WorkspaceService } from "../services/WorkspaceService.ts"
 import {
   BearerAuthMiddleware,
@@ -84,10 +90,22 @@ const verifyTokenConstantTime = (expectedToken: string, candidateToken: string):
   return timingSafeEqual(expectedBuf, candidateBuf)
 }
 
-const verifyBearerToken = (req: HttpServerRequest.HttpServerRequest, expectedToken: string): boolean => {
+const writeUserTokenFile = (dbPath: string, token: string): void => {
+  const tokenFile = path.join(path.dirname(dbPath), "user.token")
+  fs.mkdirSync(path.dirname(tokenFile), { recursive: true })
+  fs.writeFileSync(tokenFile, token, { encoding: "utf8", mode: 0o600 })
+  try {
+    fs.chmodSync(tokenFile, 0o600)
+  } catch {
+    // Best-effort on Windows
+  }
+}
+
+const extractBearerToken = (req: HttpServerRequest.HttpServerRequest): string | undefined => {
   const header = req.headers.authorization
-  if (!header || !header.startsWith("Bearer ")) return false
-  return verifyTokenConstantTime(expectedToken, header.slice("Bearer ".length).trim())
+  if (!header || !header.startsWith("Bearer ")) return undefined
+  const token = header.slice("Bearer ".length).trim()
+  return token.length > 0 ? token : undefined
 }
 
 const unauthorizedResponse = () =>
@@ -139,13 +157,23 @@ const safeDecodeParam = (raw: string): string => {
   }
 }
 
-const resolveOptionalActor = (actorInput: string | undefined) =>
+const resolveOptionalActor = (_actorInput: string | undefined) =>
   Effect.gen(function*() {
-    const trimmed = actorInput?.trim()
-    if (!trimmed) return undefined as ActorContext | undefined
-    const actors = yield* ActorService
-    return yield* actors.resolveActor(trimmed, "human")
+    const auth = yield* CurrentAuth
+    return auth.kind === "user" ? auth.actor : (undefined as ActorContext | undefined)
   })
+
+const requireUserActor: Effect.Effect<ActorContext, Unauthorized, CurrentAuth> = Effect.gen(function*() {
+  const auth = yield* CurrentAuth
+  if (auth.kind !== "user") {
+    return yield* new Unauthorized({
+      actorId: "service",
+      action: "auth.user",
+      reason: "A per-user bearer token is required for this operation"
+    })
+  }
+  return auth.actor
+})
 
 const formatSseEvent = (eventName: string, payload: MvryksServerEvent): string =>
   `event: ${eventName}\ndata: ${JSON.stringify(payload)}\n\n`
@@ -159,15 +187,34 @@ const makeApiLayer = (params: {
   const { token, dbPath, startedAt, triggerShutdown } = params
   const defaultFontsDir = path.join(path.dirname(dbPath), "euro-office-fonts")
 
-  const BearerAuthLive = Layer.succeed(BearerAuthMiddleware)({
-    bearer: (effect, { credential }) => {
-      const candidate = Redacted.value(credential).trim()
-      if (!verifyTokenConstantTime(token, candidate)) {
-        return Effect.fail(new BearerUnauthorized({ reason: "Missing or invalid bearer token" }))
+  const BearerAuthLive = Layer.effect(
+    BearerAuthMiddleware,
+    Effect.gen(function*() {
+      const auth = yield* AuthService
+      return {
+        bearer: (effect, { credential }) =>
+          Effect.gen(function*() {
+            const candidate = Redacted.value(credential).trim()
+            if (verifyTokenConstantTime(token, candidate)) {
+              return yield* Effect.provideService(effect, CurrentAuth, { kind: "service" })
+            }
+            const principal = yield* auth.resolveToken(candidate).pipe(
+              Effect.catchTag("StorageError", () =>
+                Effect.fail(new BearerUnauthorized({ reason: "Token lookup failed" }))
+              )
+            )
+            if (!principal) {
+              return yield* new BearerUnauthorized({ reason: "Missing or invalid bearer token" })
+            }
+            return yield* Effect.provideService(effect, CurrentAuth, {
+              kind: "user",
+              actor: principal.actor,
+              tokenId: principal.tokenId
+            })
+          })
       }
-      return effect
-    }
-  })
+    })
+  )
 
   const SystemGroupLive = HttpApiBuilder.group(MvryksApi, "system", (handlers) =>
     handlers
@@ -221,7 +268,29 @@ const makeApiLayer = (params: {
         })
       )
       .handle("execute", ({ payload }) =>
-        executeCapability(payload.capability, payload.actor, payload.payload)
+        Effect.gen(function*() {
+          const auth = yield* CurrentAuth
+          if (auth.kind !== "user") {
+            const bootstrapCapabilities = new Set(["workspace.init", "workspace.status", "system.status"])
+            if (!bootstrapCapabilities.has(payload.capability)) {
+              return yield* new Unauthorized({
+                actorId: "service",
+                action: "capability.execute",
+                reason: "A per-user bearer token is required for direct capability execution"
+              })
+            }
+            const result = yield* executeCapability(payload.capability, undefined, payload.payload)
+            if (payload.capability === "workspace.init") {
+              const authSvc = yield* AuthService
+              const issued = yield* Effect.option(authSvc.ensureOwnerBootstrapToken)
+              if (Option.isSome(issued) && issued.value !== null) {
+                writeUserTokenFile(dbPath, issued.value.token)
+              }
+            }
+            return result
+          }
+          return yield* executeCapability(payload.capability, auth.actor.handle, payload.payload)
+        })
       )
   )
 
@@ -229,9 +298,8 @@ const makeApiLayer = (params: {
     handlers
       .handle("open", ({ payload }) =>
         Effect.gen(function*() {
-          const actors = yield* ActorService
           const editorSessions = yield* EditorSessionService
-          const actor = yield* actors.resolveActor(payload.actor, "human")
+          const actor = yield* requireUserActor
           return yield* editorSessions.openSession(actor, {
             documentId: payload.documentId,
             ...(payload.readOnly !== undefined ? { readOnly: payload.readOnly } : {})
@@ -246,9 +314,8 @@ const makeApiLayer = (params: {
       )
       .handle("save", ({ payload }) =>
         Effect.gen(function*() {
-          const actors = yield* ActorService
           const editorSessions = yield* EditorSessionService
-          const actor = yield* actors.resolveActor(payload.actor, "human")
+          const actor = yield* requireUserActor
           const bytes = new Uint8Array(Buffer.from(payload.bytesBase64, "base64"))
           return yield* editorSessions.saveSessionBytes(actor, {
             token: payload.token,
@@ -307,20 +374,33 @@ const makeApiLayer = (params: {
       .handle("status", () => MaverickSupervisor.use((s) => s.getSupervisorStatus))
       .handle("start", ({ payload }) =>
         Effect.gen(function*() {
-          const actors = yield* ActorService
-          const maverick = yield* MaverickSupervisor
-          const actor = yield* actors.resolveActor(payload.actor, "human")
-          const targetDb = payload.dbPath?.trim() || dbPath
-          return yield* maverick.startSession({
+          const profiles = yield* AssignmentProfileService
+          const actor = yield* requireUserActor
+          const matterIds = payload.matterIds ?? (payload.matterId ? [payload.matterId] : [])
+          const server = yield* HttpServer.HttpServer
+          const port = NetAddress.isInetAddress(server.address) ? server.address.port : 0
+          const result = yield* profiles.assignWorker({
             actorHandle: actor.handle,
-            actorRole: actor.role,
-            dbPath: targetDb,
-            workspaceCwd: payload.workspaceCwd,
-            ...(payload.matterId !== undefined ? { matterId: payload.matterId } : {}),
+            profileId: payload.profileId ?? "maverick-legal",
+            matterIds,
+            purpose: payload.purpose ?? "general",
+            dbPath: payload.dbPath?.trim() || dbPath,
+            startWorker: true,
+            ...(payload.enforceOsIsolation !== undefined
+              ? { enforceOsIsolation: payload.enforceOsIsolation }
+              : {}),
+            mcpServerUrl: `http://127.0.0.1:${port}/mcp`,
+            mcpServerHeaders: { Authorization: `Bearer ${token}` },
+            ...(payload.threadId !== undefined ? { threadId: payload.threadId } : {}),
             ...(payload.agentDir !== undefined ? { agentDir: payload.agentDir } : {}),
-            ...(payload.noExtensions !== undefined ? { noExtensions: payload.noExtensions } : {}),
-            ...(payload.noSession !== undefined ? { noSession: payload.noSession } : {})
+            ...(payload.noExtensions !== undefined ? { noExtensions: payload.noExtensions } : {})
           })
+          return {
+            assignment: result.context,
+            worker: result.worker,
+            state: result.worker?.session ?? null,
+            sessionId: result.worker?.session?.sessionId ?? null
+          }
         })
       )
       .handle("stop", () => MaverickSupervisor.use((s) => s.stop).pipe(Effect.as({ stopped: true })))
@@ -365,15 +445,24 @@ const makeApiLayer = (params: {
         MaverickSupervisor.use((s) => s.disposeSession(safeDecodeParam(params.id)))
       )
       .handle("submitRun", ({ payload }) =>
-        MaverickSupervisor.use((s) =>
-          s.submitRun({
+        Effect.gen(function*() {
+          const maverick = yield* MaverickSupervisor
+          if (payload.assignmentId !== undefined) {
+            const assignmentId = payload.assignmentId
+            yield* Effect.gen(function*() {
+              const profiles = yield* AssignmentProfileService
+              const assembled = yield* profiles.assembleContextForAssignment(assignmentId)
+              yield* maverick.updateWorkerContext(assignmentId, assembled)
+            }).pipe(Effect.ignore)
+          }
+          return yield* maverick.submitRun({
             prompt: payload.prompt,
             ...(payload.assignmentId !== undefined ? { assignmentId: payload.assignmentId } : {}),
             ...(payload.sessionId !== undefined ? { sessionId: payload.sessionId } : {}),
             ...(payload.streamingBehavior !== undefined ? { streamingBehavior: payload.streamingBehavior } : {}),
             ...(payload.wait !== undefined ? { wait: payload.wait } : {})
           })
-        )
+        })
       )
       .handle("getRunStatus", ({ params }) =>
         MaverickSupervisor.use((s) => s.getRunStatus(safeDecodeParam(params.runId)))
@@ -389,10 +478,12 @@ const makeApiLayer = (params: {
       )
       .handle("listProfiles", () => AssignmentProfileService.use((s) => s.listProfiles))
       .handle("assignWorker", ({ payload }) =>
-        AssignmentProfileService.use((s) =>
-          s
+        Effect.gen(function*() {
+          const actor = yield* requireUserActor
+          const profiles = yield* AssignmentProfileService
+          return yield* profiles
             .assignWorker({
-              actorHandle: payload.actor,
+              actorHandle: actor.handle,
               profileId: payload.profileId,
               dbPath,
               ...(payload.matterIds !== undefined ? { matterIds: payload.matterIds } : {}),
@@ -403,7 +494,7 @@ const makeApiLayer = (params: {
               ...(payload.noExtensions !== undefined ? { noExtensions: payload.noExtensions } : {})
             })
             .pipe(Effect.map((r) => ({ ...r })))
-        )
+        })
       )
       .handle("listAssignments", ({ query }) =>
         AssignmentProfileService.use((s) =>
@@ -414,13 +505,15 @@ const makeApiLayer = (params: {
         )
       )
       .handle("listWorkers", () => MaverickSupervisor.use((s) => s.listWorkers))
-      .handle("stopWorker", ({ params, payload }) =>
-        AssignmentProfileService.use((s) =>
-          s.stopAssignment({
-            actorHandle: payload.actor,
+      .handle("stopWorker", ({ params }) =>
+        Effect.gen(function*() {
+          const actor = yield* requireUserActor
+          const profiles = yield* AssignmentProfileService
+          return yield* profiles.stopAssignment({
+            actorHandle: actor.handle,
             assignmentId: safeDecodeParam(params.assignmentId)
           })
-        )
+        })
       )
       .handle("listProviderCredentials", ({ query }) =>
         AssignmentProfileService.use((s) =>
@@ -430,30 +523,97 @@ const makeApiLayer = (params: {
         )
       )
       .handle("setProviderCredential", ({ payload }) =>
-        AssignmentProfileService.use((s) =>
-          s.setProviderCredential({
-            actorHandle: payload.actor,
+        Effect.gen(function*() {
+          const actor = yield* requireUserActor
+          const profiles = yield* AssignmentProfileService
+          return yield* profiles.setProviderCredential({
+            actorHandle: actor.handle,
             providerId: payload.providerId,
             apiKey: payload.apiKey,
             ...(payload.env !== undefined ? { env: payload.env } : {}),
             ...(payload.sharedAgentDir !== undefined ? { sharedAgentDir: payload.sharedAgentDir } : {})
           })
-        )
+        })
       )
       .handle("removeProviderCredential", ({ params, payload }) =>
-        AssignmentProfileService.use((s) =>
-          s.removeProviderCredential({
-            actorHandle: payload.actor,
+        Effect.gen(function*() {
+          const actor = yield* requireUserActor
+          const profiles = yield* AssignmentProfileService
+          return yield* profiles.removeProviderCredential({
+            actorHandle: actor.handle,
             providerId: safeDecodeParam(params.providerId),
             ...(payload.sharedAgentDir !== undefined ? { sharedAgentDir: payload.sharedAgentDir } : {})
           })
-        )
+        })
+      )
+  )
+
+  const WorkerGroupLive = HttpApiBuilder.group(MvryksApi, "worker", (handlers) =>
+    handlers
+      .handle("executeCapability", ({ headers, payload }) =>
+        Effect.gen(function*() {
+          const policy = yield* PolicyService
+          const assignment = yield* policy.resolveTrustedAssignment(headers["x-mvryks-assignment"])
+          return yield* executeCapability(payload.capability, assignment.actorHandle, payload.payload, {
+            assignment,
+            channel: "codemode"
+          })
+        })
+      )
+      .handle("startCodemodeRun", ({ headers, payload }) =>
+        Effect.gen(function*() {
+          const policy = yield* PolicyService
+          const actors = yield* ActorService
+          const codeMode = yield* CodeModeService
+          const assignment = yield* policy.resolveTrustedAssignment(headers["x-mvryks-assignment"])
+          const actor = yield* actors.resolveActor(assignment.actorHandle, "agent")
+          yield* policy.enforce({
+            assignment,
+            actor,
+            capability: "codemode.run.start",
+            action: "codemode.run.start",
+            channel: "codemode"
+          })
+          return yield* codeMode.startRun({
+            actor,
+            assignment,
+            runId: payload.runId,
+            scriptSha256: payload.scriptSha256,
+            ...(payload.startedAt !== undefined ? { startedAt: payload.startedAt } : {})
+          })
+        })
+      )
+      .handle("finishCodemodeRun", ({ headers, payload }) =>
+        Effect.gen(function*() {
+          const policy = yield* PolicyService
+          const actors = yield* ActorService
+          const codeMode = yield* CodeModeService
+          const assignment = yield* policy.resolveTrustedAssignment(headers["x-mvryks-assignment"])
+          const actor = yield* actors.resolveActor(assignment.actorHandle, "agent")
+          yield* policy.enforce({
+            assignment,
+            actor,
+            capability: "codemode.run.finish",
+            action: "codemode.run.finish",
+            channel: "codemode"
+          })
+          return yield* codeMode.finishRun({
+            actor,
+            assignment,
+            runId: payload.runId,
+            outcome: payload.outcome,
+            durationMs: payload.durationMs,
+            callCount: payload.callCount,
+            outputBytes: payload.outputBytes,
+            ...(payload.errorTag !== undefined ? { errorTag: payload.errorTag } : {})
+          })
+        })
       )
   )
 
   return HttpApiBuilder.layer(MvryksApi).pipe(
     Layer.provide(
-      Layer.mergeAll(SystemGroupLive, CapabilitiesGroupLive, EditorGroupLive, AgentGroupLive)
+      Layer.mergeAll(SystemGroupLive, CapabilitiesGroupLive, EditorGroupLive, AgentGroupLive, WorkerGroupLive)
     ),
     Layer.provide(BearerAuthLive)
   )
@@ -462,15 +622,29 @@ const makeApiLayer = (params: {
 const makeExtraRoutes = (params: { readonly token: string }) => {
   const { token } = params
 
+  const resolveAuth = (req: HttpServerRequest.HttpServerRequest) =>
+    Effect.gen(function*() {
+      const candidate = extractBearerToken(req)
+      if (!candidate) return null as AuthPrincipal | null
+      if (verifyTokenConstantTime(token, candidate)) return { kind: "service" } as AuthPrincipal
+      const auth = yield* AuthService
+      const principal = yield* auth.resolveToken(candidate)
+      return principal === null
+        ? null
+        : ({ kind: "user", actor: principal.actor, tokenId: principal.tokenId } as AuthPrincipal)
+    })
+
   const withAuth = <E, R>(
-    handler: (req: HttpServerRequest.HttpServerRequest) => Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>
+    handler: (
+      req: HttpServerRequest.HttpServerRequest,
+      auth: AuthPrincipal
+    ) => Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>
   ) =>
     Effect.gen(function*() {
       const req = yield* HttpServerRequest.HttpServerRequest
-      if (!verifyBearerToken(req, token)) {
-        return unauthorizedResponse()
-      }
-      return yield* handler(req)
+      const auth = yield* resolveAuth(req)
+      if (!auth) return unauthorizedResponse()
+      return yield* handler(req, auth)
     })
 
   const runDomain = <A, R>(effect: Effect.Effect<A, DomainError, R>) =>
@@ -501,13 +675,23 @@ const makeExtraRoutes = (params: { readonly token: string }) => {
               push(": connected\n\n")
 
               const unsubMaverick = maverick.subscribe((event) => {
+                const timestamp = new Date().toISOString()
                 push(
                   formatSseEvent("maverick", {
                     channel: "maverick",
                     event,
-                    timestamp: new Date().toISOString()
+                    timestamp
                   })
                 )
+                for (const aguiEvent of toAguiEvents(event)) {
+                  push(
+                    formatSseEvent("agui", {
+                      channel: "agui",
+                      event: aguiEvent,
+                      timestamp
+                    })
+                  )
+                }
               })
 
               const unsubJobs = jobs.subscribe((job) => {
@@ -550,11 +734,18 @@ const makeExtraRoutes = (params: { readonly token: string }) => {
     HttpRouter.route(
       "POST",
       "/capability",
-      withAuth((req) =>
+      withAuth((req, auth) =>
         runDomain(
           Effect.gen(function*() {
+            if (auth.kind !== "user") {
+              return yield* new Unauthorized({
+                actorId: "service",
+                action: "capability.execute",
+                reason: "A per-user bearer token is required for direct capability execution"
+              })
+            }
             const env = yield* decodeJsonBody(req, CapabilityEnvelopeSchema)
-            return yield* executeCapability(env.capability, env.actor, env.payload)
+            return yield* executeCapability(env.capability, auth.actor.handle, env.payload)
           })
         )
       )
@@ -717,7 +908,16 @@ export const runServiceDaemon = (options: ServiceDaemonOptions) =>
       })
     )
 
-    const fullLayer = Layer.mergeAll(serveLayer, discoveryLayer).pipe(
+    const bootstrapAuthLayer = Layer.effectDiscard(
+      Effect.gen(function*() {
+        const auth = yield* AuthService
+        const issued = yield* Effect.option(auth.ensureOwnerBootstrapToken)
+        if (Option.isNone(issued) || issued.value === null) return
+        writeUserTokenFile(options.dbPath, issued.value.token)
+      })
+    )
+
+    const fullLayer = Layer.mergeAll(serveLayer, discoveryLayer, bootstrapAuthLayer).pipe(
       Layer.provideMerge(Layer.mergeAll(runtimeLayer, httpServerLayer))
     )
 

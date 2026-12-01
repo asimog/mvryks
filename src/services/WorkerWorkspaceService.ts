@@ -286,13 +286,6 @@ export class WorkerWorkspaceService extends Context.Service<
           let scratchDir: string
 
           if (mode === "matter") {
-            if (context.matterIds.length === 0) {
-              return yield* new ValidationFailed({
-                field: "matterIds",
-                reason: `Profile "${context.profileId}" requires at least one assigned matterId`
-              })
-            }
-
             for (const matterId of context.matterIds) {
               const safeMatterId = matterId.replace(/[^a-zA-Z0-9_-]/g, "")
               if (!safeMatterId) {
@@ -341,19 +334,44 @@ export class WorkerWorkspaceService extends Context.Service<
               })
             }
 
-            const primary = matterDirs[0]!
-            workspaceRoot = primary.rootDir
-            evidenceDir = primary.evidenceDir
-            approvedContextDir = primary.approvedContextDir
-            workingDraftsDir = primary.workingDraftsDir
-            proposedChangesDir = primary.proposedChangesDir
-            scratchDir = primary.scratchDir
+            if (matterDirs.length === 0) {
+              workspaceRoot = path.resolve(maverickDataRoot, "assignments", context.assignmentId)
+              scratchDir = path.join(workspaceRoot, "scratch")
+              yield* ensureDir(workspaceRoot, "WorkerWorkspaceService.mkdirGeneralLegalRoot")
+              yield* ensureDir(scratchDir, "WorkerWorkspaceService.mkdirGeneralLegalScratch")
+              yield* assertNoReparsePoints(maverickDataRoot, workspaceRoot)
+            } else {
+              const primary = matterDirs[0]!
+              workspaceRoot = primary.rootDir
+              evidenceDir = primary.evidenceDir
+              approvedContextDir = primary.approvedContextDir
+              workingDraftsDir = primary.workingDraftsDir
+              proposedChangesDir = primary.proposedChangesDir
+              scratchDir = primary.scratchDir
+            }
           } else if (mode === "creator-staging") {
             workspaceRoot = path.resolve(maverickDataRoot, "creator", context.assignmentId)
             scratchDir = path.join(workspaceRoot, "scratch")
             yield* ensureDir(workspaceRoot, "WorkerWorkspaceService.mkdirCreatorRoot")
             yield* ensureDir(scratchDir, "WorkerWorkspaceService.mkdirCreatorScratch")
             yield* ensureDir(path.join(workspaceRoot, "staging"), "WorkerWorkspaceService.mkdirCreatorStaging")
+            const sdkDir = path.join(workspaceRoot, "sdk")
+            yield* ensureDir(sdkDir, "WorkerWorkspaceService.mkdirCreatorSdk")
+            yield* Effect.try({
+              try: () => {
+                for (const entry of ["docs", "examples", "schemas"]) {
+                  const source = nodePath.resolve("packages/maverick", entry)
+                  if (fs.existsSync(source)) {
+                    fs.cpSync(source, path.join(sdkDir, entry), { recursive: true })
+                  }
+                }
+              },
+              catch: (err) =>
+                new StorageError({
+                  operation: "WorkerWorkspaceService.copyCreatorSdk",
+                  detail: err instanceof Error ? err.message : String(err)
+                })
+            })
             yield* assertNoReparsePoints(maverickDataRoot, workspaceRoot)
           } else {
             workspaceRoot = path.resolve(maverickDataRoot, "admin", context.assignmentId)

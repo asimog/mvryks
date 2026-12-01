@@ -20,3 +20,11 @@ if (existsSync(src)) {
 } else {
   console.warn(`Warning: ${src} does not exist, skipping asset copy.`);
 }
+
+const legalDocsSrc = join(packageRoot, "assets", "legal-docs");
+const legalDocsDest = join(packageRoot, "dist", "assets", "legal-docs");
+if (existsSync(legalDocsSrc)) {
+  mkdirSync(legalDocsDest, { recursive: true });
+  cpSync(legalDocsSrc, legalDocsDest, { recursive: true });
+  console.log(`Copied legal docs to ${legalDocsDest}`);
+}

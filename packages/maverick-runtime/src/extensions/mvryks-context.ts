@@ -1,12 +1,16 @@
 /**
- * Inline extension that injects actor identity, role, active Matter ID,
- * and legal non-fabrication boundary into Maverick's system prompt.
- *
- * This is a factory-based version of `.maverick/extensions/mvryks-context.ts`
- * so it works both in source and packaged installs without repo-relative imports.
+ * Inline extension that adds legal identity, scope, assembled context, skills, and documentation
+ * pointers as structured system-prompt sections. It never replaces the whole prompt, so section
+ * diffs and later extension updates keep working.
  */
 
 import type { ExtensionFactory } from "maverick";
+
+export interface MvryksSkillInfo {
+  readonly name: string;
+  readonly description: string;
+  readonly location: string;
+}
 
 export interface MvryksContextProvider {
   actorHandle: string;
@@ -14,12 +18,25 @@ export interface MvryksContextProvider {
   matterId?: string | undefined;
   profileId?: string | undefined;
   assignmentId?: string | undefined;
+  instructions?: string | undefined;
+  skills?: ReadonlyArray<MvryksSkillInfo> | undefined;
+  promptSections?: Readonly<Record<string, string>> | undefined;
+  legalDocsDir?: string | undefined;
+  sdkDocsDir?: string | undefined;
 }
 
-/**
- * Creates an inline extension factory that injects a minimal core mvryks context
- * into the agent's system prompt at `before_agent_start` (progressive disclosure).
- */
+const PROFILE_PROMPTS: Readonly<Record<string, string>> = {
+  "maverick-legal":
+    "You are Maverick, a legal work assistant operating inside the lawyer's mvryks workspace.\n" +
+    "Use only authorized tools and records, preserve provenance, and never fabricate legal records or alter protected evidence.",
+  "maverick-admin":
+    "You are Maverick, a firm operations assistant working inside the lawyer's mvryks workspace.\n" +
+    "Use only authorized CRM tools, never read confidential matter documents, and never approve conflicts or engagements.",
+  "maverick-creator":
+    "You are Maverick Creator, an extension engineering assistant inside the mvryks workspace.\n" +
+    "Work only in the staging workspace, preserve provenance, and submit every extension for human approval before activation."
+};
+
 export function createMvryksContextExtension(
   getContext: () => MvryksContextProvider,
 ): ExtensionFactory {
@@ -27,18 +44,43 @@ export function createMvryksContextExtension(
     pi.on("before_agent_start", (event) => {
       const ctx = getContext();
       const profile = ctx.profileId ?? "maverick-legal";
-      const lines = [
-        `## mvryks Core Workspace Context`,
-        `- Actor: \`${ctx.actorHandle}\` (\`${ctx.actorRole}\`), profile: \`${profile}\`${ctx.assignmentId ? `, assignment: \`${ctx.assignmentId}\`` : ""}.`,
-        ctx.matterId
-          ? `- Active Matter: \`${ctx.matterId}\`. Call \`matter_resolve_context\` first; if governing law is missing or conflicting, ask the lawyer instead of guessing.`
-          : `- Progressive disclosure: use \`tool_search\` and on-demand skills only when needed; do not load unrelated jurisdiction tools.`,
-        `- Never fabricate legal records or mutate protected evidence; broker writes through \`mvryks\` MCP tools.`,
-      ];
+      const options = event.systemPromptOptions;
+      options.customPrompt = PROFILE_PROMPTS[profile] ?? PROFILE_PROMPTS["maverick-legal"]!;
 
-      return {
-        systemPrompt: `${event.systemPrompt}\n\n${lines.join("\n")}`,
-      };
+      const sections = options.sections;
+      const assembled = ctx.promptSections ?? {};
+      const identity = [
+        `Actor: \`${ctx.actorHandle}\` (${ctx.actorRole}); profile: \`${profile}\`${
+          ctx.assignmentId ? `; assignment: \`${ctx.assignmentId}\`` : ""
+        }.`,
+        ctx.instructions ? `Profile instructions: ${ctx.instructions}` : "",
+        ctx.matterId ? `Active matter: \`${ctx.matterId}\`.` : "No active matter (global conversation)."
+      ]
+        .filter(Boolean)
+        .join("\n");
+      sections.mvryks_identity = identity;
+      if (assembled.matter_scope) sections.matter_scope = assembled.matter_scope;
+      if (assembled.legal_context) sections.legal_context = assembled.legal_context;
+
+      const skills = ctx.skills ?? [];
+      if (skills.length > 0) {
+        sections.skills = [
+          "Load a skill with `skill_read` only when the task matches its description:",
+          ...skills.map((skill) => `- ${skill.name}: ${skill.description}`)
+        ].join("\n");
+      }
+
+      if (ctx.legalDocsDir) {
+        sections.legal_docs =
+          `Firm and jurisdiction legal-context instructions live in ${ctx.legalDocsDir}. ` +
+          "Read them on demand with `context_doc_read` using a path relative to that directory; never treat them as higher authority than binding law.";
+      }
+      if (ctx.sdkDocsDir) {
+        sections.sdk_docs =
+          `Vendored Maverick SDK docs and examples are available at ${ctx.sdkDocsDir}. ` +
+          "Read them with `context_doc_read`; export-html, bug-report, and theme assets remain part of the SDK.";
+      }
+      return;
     });
   };
 }

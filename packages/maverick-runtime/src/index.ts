@@ -31,3 +31,5 @@ export {
 } from "./extensions/mvryks-context.js";
 
 export { createMvryksGuardExtension } from "./extensions/mvryks-guard.js";
+
+export { toAguiEvents, type AguiEvent } from "./agui-adapter.js";

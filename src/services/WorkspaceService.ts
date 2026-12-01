@@ -8,6 +8,7 @@ import { toStorageError } from "../db/errors.ts"
 import { NotFound, StorageError, ValidationFailed } from "../domain/errors.ts"
 import { asUserId, makeId } from "../domain/ids.ts"
 import type { User, Workspace } from "../domain/models.ts"
+import { isUncPath, isUnsafeWorkspaceRoot } from "../domain/workspacePath.ts"
 import { AuditService } from "./AuditService.ts"
 
 export interface InitWorkspaceInput {
@@ -78,7 +79,8 @@ export class WorkspaceService extends Context.Service<
 
       const initWorkspace = Effect.fn("WorkspaceService.initWorkspace")(function*(input: InitWorkspaceInput) {
         const firmName = input.firmName.trim()
-        const rootPath = path.resolve(input.rootPath.trim())
+        const rawRootPath = input.rootPath.trim()
+        const rootPath = path.resolve(rawRootPath)
         const ownerHandle = input.ownerHandle.trim().toLowerCase()
         const ownerDisplayName = input.ownerDisplayName.trim()
         const ownerEmail = input.ownerEmail?.trim() || null
@@ -86,8 +88,20 @@ export class WorkspaceService extends Context.Service<
         if (!firmName) {
           return yield* new ValidationFailed({ field: "firmName", reason: "Firm name is required" })
         }
-        if (!rootPath) {
+        if (!rawRootPath) {
           return yield* new ValidationFailed({ field: "rootPath", reason: "Root path is required" })
+        }
+        if (isUncPath(rawRootPath)) {
+          return yield* new ValidationFailed({
+            field: "rootPath",
+            reason: "Workspace root must be a local folder, not a UNC/SMB path"
+          })
+        }
+        if (isUnsafeWorkspaceRoot(rootPath, path.resolve(process.cwd()))) {
+          return yield* new ValidationFailed({
+            field: "rootPath",
+            reason: "Workspace root must be outside the mvryks install tree and must not be a drive root"
+          })
         }
         if (!ownerHandle) {
           return yield* new ValidationFailed({ field: "ownerHandle", reason: "Owner handle is required" })

@@ -46,6 +46,16 @@ export function createMvryksGuardExtension(options: MvryksGuardOptions = {}): Ex
 
       const profileId = options.profileId ?? process.env.MAVERICK_PROFILE_ID ?? "maverick-legal";
 
+      // Scripts must use the typed assignment-scoped capability client, not MCP tools, so the
+      // CodeMode read-only gate and channel audit cannot be bypassed.
+      if (event.parentToolCallId && event.toolName.startsWith("mcp__mvryks__")) {
+        return {
+          block: true,
+          reason:
+            "CodeMode scripts must call mvryks capabilities through `mvryks_capability`, not MCP tools.",
+        };
+      }
+
       if (BLOCKED_BYPASS_TOOLS.has(event.toolName)) {
         if (profileId === "maverick-creator" && CREATOR_ALLOWED_DEV_TOOLS.has(event.toolName)) {
           return;

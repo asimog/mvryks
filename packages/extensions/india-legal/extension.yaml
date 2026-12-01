@@ -1,0 +1,38 @@
+schemaVersion: 1
+id: mvryks.india-legal
+name: India Legal Pack
+version: 0.1.0
+kind: domain-package
+publicCategory: Legal
+trustLevel: Official
+description: Indian legal taxonomy, Supreme Court adapter, citation conventions, and procedural metadata.
+publisher: mvryks
+keywords: [india, delhi, mumbai, supreme court, bnss, crpc, constitution]
+requires: []
+provides:
+  - contract: court.adapter
+    id: in.supreme-court
+    priority: 90
+  - contract: citation.resolver
+    id: in.citation
+    priority: 90
+  - contract: procedure.provider
+    id: in.criminal.procedure
+    priority: 90
+  - contract: legal.source
+    id: in.legislation
+    priority: 90
+permissions:
+  capabilities: [authority.resolveCitation, authority.compare]
+contributions:
+  skills: [skills/india-legal/SKILL.md]
+  jurisdictionProviders:
+    - id: in.jurisdiction
+      name: India
+      config: { country: IN, languages: [en, hi] }
+legalScope:
+  jurisdictions: [IN, India]
+  matterTypes: [litigation, advisory, compliance]
+  practiceAreas: [criminal, civil, constitutional, tax, commercial]
+entrypoints:
+  runtime: src/index.ts

@@ -17,6 +17,7 @@ import type {
   WorkerWorkspaceMode
 } from "../domain/assignment.ts"
 import { NotFound, StorageError, Unauthorized, ValidationFailed } from "../domain/errors.ts"
+import { resolveEnforceOsIsolation } from "../domain/assignmentPolicy.ts"
 import {
   asAssignmentId,
   asMatterId,
@@ -29,8 +30,8 @@ import type { Role } from "../domain/models.ts"
 import { ActorService } from "./ActorService.ts"
 import { AuditService } from "./AuditService.ts"
 import { requireOwner } from "./Authorization.ts"
+import { ContextAssembler } from "./ContextAssembler.ts"
 import { type ManagedWorkerSnapshot, MaverickSupervisor } from "./MaverickSupervisor.ts"
-import { DEFAULT_POLICY_VERSION } from "./PolicyService.ts"
 import { WorkerWorkspaceService } from "./WorkerWorkspaceService.ts"
 import { WorkspaceService } from "./WorkspaceService.ts"
 
@@ -70,6 +71,8 @@ export interface AssignWorkerInput {
   readonly profileId: string
   readonly matterIds?: ReadonlyArray<string>
   readonly capabilities?: ReadonlyArray<string>
+  readonly purpose?: "general" | "research" | "drafting" | "review" | "planning" | "other"
+  readonly threadId?: string
   readonly dbPath?: string
   readonly maverickDataRoot?: string
   readonly sharedAgentDir?: string
@@ -146,6 +149,8 @@ const BUILTIN_PROFILE_DEFINITIONS: ReadonlyArray<AssignmentProfileDefinition> = 
       "jobs.result",
       "approval.request",
       "approval.list",
+      "codemode.run.start",
+      "codemode.run.finish",
       "capabilities.list",
       "today.queue",
       "workspace.status"
@@ -163,12 +168,10 @@ const BUILTIN_PROFILE_DEFINITIONS: ReadonlyArray<AssignmentProfileDefinition> = 
       "Isolated extension, skill, and workflow engineering profile with staging workspace tools and zero client matter or production SQLite access.",
     workspaceMode: "creator-staging",
     capabilityAllowlist: [
-      "creator.scaffold",
-      "creator.validate",
-      "creator.test",
       "extension.validate",
       "extension.stage",
-      "extension.test",
+      "codemode.run.start",
+      "codemode.run.finish",
       "capabilities.list",
       "workspace.status"
     ],
@@ -188,7 +191,6 @@ const BUILTIN_PROFILE_DEFINITIONS: ReadonlyArray<AssignmentProfileDefinition> = 
       "client.create",
       "client.list",
       "client.get",
-      "client.update",
       "matter.open",
       "matter.list",
       "matter.get",
@@ -206,7 +208,9 @@ const BUILTIN_PROFILE_DEFINITIONS: ReadonlyArray<AssignmentProfileDefinition> = 
       "workspace.status",
       "capabilities.list",
       "approval.request",
-      "approval.list"
+      "approval.list",
+      "codemode.run.start",
+      "codemode.run.finish"
     ],
     policyRuleset: "firm-crm-v1",
     defaultSkills: ["firm-crm-ops"],
@@ -292,6 +296,12 @@ export class AssignmentProfileService extends Context.Service<
       readonly status?: AssignmentStatus
     }) => Effect.Effect<ReadonlyArray<AssignmentRecord>, StorageError>
     readonly getAssignment: (assignmentId: string) => Effect.Effect<AssignmentRecord, NotFound | StorageError>
+    readonly assembleContextForAssignment: (
+      assignmentId: string
+    ) => Effect.Effect<
+      import("./ContextAssembler.ts").AssembledContext,
+      NotFound | Unauthorized | ValidationFailed | StorageError
+    >
     readonly stopAssignment: (input: {
       readonly actorHandle: string
       readonly assignmentId: string
@@ -328,7 +338,7 @@ export class AssignmentProfileService extends Context.Service<
   static readonly layer: Layer.Layer<
     AssignmentProfileService,
     never,
-    SqlClient.SqlClient | WorkspaceService | ActorService | WorkerWorkspaceService | AuditService
+    SqlClient.SqlClient | WorkspaceService | ActorService | WorkerWorkspaceService | AuditService | ContextAssembler
   > = Layer.effect(
     AssignmentProfileService,
     Effect.gen(function*() {
@@ -337,11 +347,42 @@ export class AssignmentProfileService extends Context.Service<
       const actorService = yield* ActorService
       const workerWorkspace = yield* WorkerWorkspaceService
       const audit = yield* AuditService
+      const assembler = yield* ContextAssembler
       const supervisorOpt = yield* Effect.serviceOption(MaverickSupervisor)
 
       const profiles = new Map<string, AssignmentProfileDefinition>(
         BUILTIN_PROFILE_DEFINITIONS.map((p) => [p.profileId, p])
       )
+
+      const persistedProfiles = yield* sql<{
+        readonly profile_id: string
+        readonly display_name: string
+        readonly description: string
+        readonly workspace_mode: WorkerWorkspaceMode
+        readonly capability_allowlist_json: string
+        readonly policy_ruleset: string
+        readonly default_skills_json: string
+        readonly instruction_summary: string
+        readonly builtin: number
+      }>`
+        SELECT profile_id, display_name, description, workspace_mode, capability_allowlist_json,
+               policy_ruleset, default_skills_json, instruction_summary, builtin
+        FROM assignment_profiles
+      `.pipe(Effect.mapError(toStorageError("AssignmentProfileService.loadProfiles")))
+      for (const row of persistedProfiles) {
+        if (profiles.has(row.profile_id)) continue
+        profiles.set(row.profile_id, {
+          profileId: row.profile_id,
+          displayName: row.display_name,
+          description: row.description,
+          workspaceMode: row.workspace_mode,
+          capabilityAllowlist: JSON.parse(row.capability_allowlist_json) as ReadonlyArray<string>,
+          policyRuleset: row.policy_ruleset,
+          defaultSkills: JSON.parse(row.default_skills_json) as ReadonlyArray<string>,
+          instructionSummary: row.instruction_summary,
+          builtin: row.builtin === 1
+        })
+      }
 
       const listProfiles = Effect.sync(() => Array.from(profiles.values()))
 
@@ -391,6 +432,22 @@ export class AssignmentProfileService extends Context.Service<
           builtin: false
         }
         profiles.set(profileId, def)
+        const now = new Date().toISOString()
+        yield* sql`
+          INSERT INTO assignment_profiles (
+            profile_id, display_name, description, workspace_mode, capability_allowlist_json,
+            policy_ruleset, default_skills_json, instruction_summary, builtin, created_by, created_at, updated_at
+          ) VALUES (
+            ${def.profileId}, ${def.displayName}, ${def.description}, ${def.workspaceMode},
+            ${JSON.stringify(def.capabilityAllowlist)}, ${def.policyRuleset},
+            ${JSON.stringify(def.defaultSkills)}, ${def.instructionSummary}, 0, ${actor.userId}, ${now}, ${now}
+          )
+          ON CONFLICT(profile_id) DO UPDATE SET
+            display_name = excluded.display_name, description = excluded.description,
+            workspace_mode = excluded.workspace_mode, capability_allowlist_json = excluded.capability_allowlist_json,
+            policy_ruleset = excluded.policy_ruleset, default_skills_json = excluded.default_skills_json,
+            instruction_summary = excluded.instruction_summary, updated_at = excluded.updated_at
+        `.pipe(Effect.mapError(toStorageError("AssignmentProfileService.registerProfile.persist")))
         yield* audit.append({
           actorUserId: actor.userId,
           performerKind: "human",
@@ -430,12 +487,6 @@ export class AssignmentProfileService extends Context.Service<
             reason: "maverick-creator assignments cannot bind client matters"
           })
         }
-        if (profile.profileId === "maverick-legal" && rawMatterIds.length === 0) {
-          return yield* new ValidationFailed({
-            field: "matterIds",
-            reason: "maverick-legal assignment requires at least one matterId"
-          })
-        }
 
         for (const mId of rawMatterIds) {
           const rows = yield* sql<{ readonly id: string }>`SELECT id FROM matters WHERE id = ${mId}`.pipe(
@@ -471,7 +522,7 @@ export class AssignmentProfileService extends Context.Service<
           workspaceId,
           matterIds,
           capabilities: requestedCaps,
-          policyVersion: DEFAULT_POLICY_VERSION,
+          policyVersion: profile.policyRuleset,
           correlationId,
           issuedAt
         }
@@ -482,6 +533,14 @@ export class AssignmentProfileService extends Context.Service<
           ...(input.maverickDataRoot !== undefined ? { maverickDataRoot: input.maverickDataRoot } : {})
         })
 
+        const assembledContext = yield* assembler.assemble({
+          actorHandle: actor.handle,
+          assignment: context,
+          purpose: input.purpose ?? "general",
+          ...(input.threadId !== undefined ? { threadId: input.threadId } : {}),
+          matterIds: matterIds
+        })
+
         yield* sql`
           INSERT INTO assignments (
             assignment_id, worker_id, profile_id, actor_id, actor_handle, actor_role,
@@ -489,7 +548,7 @@ export class AssignmentProfileService extends Context.Service<
             correlation_id, workspace_root, status, issued_at, updated_at
           ) VALUES (
             ${assignmentId}, ${workerId}, ${profile.profileId}, ${actor.userId}, ${actor.handle}, ${actor.role},
-            ${workspaceId}, ${JSON.stringify(matterIds)}, ${JSON.stringify(requestedCaps)}, ${DEFAULT_POLICY_VERSION},
+            ${workspaceId}, ${JSON.stringify(matterIds)}, ${JSON.stringify(requestedCaps)}, ${profile.policyRuleset},
             ${correlationId}, ${provisioned.layout.workspaceRoot}, ${input.startWorker === false ? "pending" : "running"}, ${issuedAt}, ${issuedAt}
           )
         `.pipe(Effect.mapError(toStorageError("AssignmentProfileService.assignWorker.insert")))
@@ -523,10 +582,17 @@ export class AssignmentProfileService extends Context.Service<
             context,
             layout: provisioned.layout,
             denyPaths: profileDenyPaths,
+            assembledContext,
+            ...(profile.workspaceMode === "creator-staging"
+              ? { sdkDocsDir: nodePath.join(provisioned.layout.workspaceRoot, "sdk") }
+              : {}),
+            enforceOsIsolation: resolveEnforceOsIsolation({
+              requested: input.enforceOsIsolation,
+              allowUnsandboxed: process.env.MVRYKS_ALLOW_UNSANDBOXED_WORKERS === "1"
+            }),
             ...(input.mcpServerUrl !== undefined ? { mcpServerUrl: input.mcpServerUrl } : {}),
             ...(input.mcpServerHeaders !== undefined ? { mcpServerHeaders: input.mcpServerHeaders } : {}),
             ...(input.allowedEgressHosts !== undefined ? { allowedEgressHosts: input.allowedEgressHosts } : {}),
-            ...(input.enforceOsIsolation !== undefined ? { enforceOsIsolation: input.enforceOsIsolation } : {}),
             ...(input.noExtensions !== undefined ? { noExtensions: input.noExtensions } : {})
           })
           worker = startRes
@@ -541,7 +607,7 @@ export class AssignmentProfileService extends Context.Service<
           correlationId,
           assignmentId,
           workerId,
-          policyVersion: DEFAULT_POLICY_VERSION,
+          policyVersion: profile.policyRuleset,
           detail: {
             profileId: profile.profileId,
             workspaceMode: profile.workspaceMode,
@@ -624,6 +690,31 @@ export class AssignmentProfileService extends Context.Service<
         const workerMap = new Map(liveWorkers.map((w) => [w.assignmentId, w]))
         return mapDbRow(row, workerMap)
       })
+
+      const assembleContextForAssignment = Effect.fn("AssignmentProfileService.assembleContextForAssignment")(
+        function*(assignmentId: string) {
+          const assignment = yield* getAssignment(assignmentId)
+          const context: TrustedAssignmentContext = {
+            actorId: asUserId(assignment.actorId),
+            actorHandle: assignment.actorHandle,
+            actorRole: assignment.actorRole,
+            assignmentId: asAssignmentId(assignment.assignmentId),
+            workerId: asWorkerId(assignment.workerId),
+            profileId: assignment.profileId,
+            workspaceId: asWorkspaceId(assignment.workspaceId),
+            matterIds: assignment.matterIds.map(asMatterId),
+            capabilities: assignment.capabilities,
+            policyVersion: assignment.policyVersion,
+            correlationId: assignment.correlationId,
+            issuedAt: assignment.issuedAt
+          }
+          return yield* assembler.assemble({
+            actorHandle: assignment.actorHandle,
+            assignment: context,
+            purpose: "general"
+          })
+        }
+      )
 
       const stopAssignment = Effect.fn("AssignmentProfileService.stopAssignment")(function*(input: {
         readonly actorHandle: string
@@ -817,6 +908,7 @@ export class AssignmentProfileService extends Context.Service<
         assignWorker,
         listAssignments,
         getAssignment,
+        assembleContextForAssignment,
         stopAssignment,
         resolveSharedAgentDir,
         listProviderCredentials,
@@ -824,5 +916,5 @@ export class AssignmentProfileService extends Context.Service<
         removeProviderCredential
       })
     })
-  )
+  ).pipe(Layer.orDie)
 }

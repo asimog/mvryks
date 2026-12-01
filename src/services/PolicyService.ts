@@ -18,6 +18,7 @@ import {
 import type {
   ActorContext,
   DocumentLifecycleState,
+  ExecutionChannel,
   PolicyDecision,
   Role
 } from "../domain/models.ts"
@@ -47,6 +48,7 @@ export interface PolicyEvaluationInput {
   readonly action: string
   readonly resource?: PolicyResource | undefined
   readonly ownership?: PolicyOwnership | undefined
+  readonly channel?: ExecutionChannel | undefined
 }
 
 export interface PolicyDecisionResult {
@@ -98,6 +100,28 @@ const LEGAL_ALLOWED_PREFIXES = [
   "approval.request",
   "approval.list",
   "capabilities.",
+  "customField.",
+  "party.",
+  "context.",
+  "matterType.",
+  "practiceArea.",
+  "knowledge.",
+  "authority.",
+  "extension.list",
+  "extension.inspect",
+  "extension.contributions",
+  "practice.plan",
+  "codemode.run.",
+  "dashboard.",
+  "schedule.",
+  "memory.",
+  "reviewTable.",
+  "thread.",
+  "workspaceSession.",
+  "task.listAll",
+  "jobs.submitWorker",
+  "matter.setLegalContext",
+  "matter.practiceAreas.set",
   "today.queue",
   "workspace.status"
 ] as const
@@ -113,6 +137,61 @@ const LEGAL_APPROVAL_ACTIONS = new Set([
   "court.file_document"
 ])
 
+const CODEMODE_READ_ALLOWED_PREFIXES = [
+  "matter.list_assigned_files",
+  "matter.read_evidence",
+  "matter.read_document",
+  "matter.extract_text",
+  "matter.get",
+  "matter.list",
+  "matter.context",
+  "matter.resolveContext",
+  "matter.summarize",
+  "matter.folder",
+  "note.list",
+  "task.list",
+  "task.today",
+  "hearing.list",
+  "calendar.upcoming",
+  "document.list",
+  "document.history",
+  "document.resolvePath",
+  "approval.request",
+  "approval.list",
+  "jobs.list",
+  "jobs.get",
+  "jobs.result",
+  "capabilities.",
+  "codemode.run.start",
+  "codemode.run.finish",
+  "customField.list",
+  "customField.getValues",
+  "knowledge.query",
+  "knowledge.status",
+  "knowledge.indexDocument",
+  "knowledge.removeDocument",
+  "authority.",
+  "party.list",
+  "matterType.list",
+  "practiceArea.list",
+  "extension.list",
+  "extension.inspect",
+  "extension.contributions",
+  "dashboard.",
+  "schedule.list",
+  "schedule.agenda",
+  "memory.list",
+  "reviewTable.list",
+  "reviewTable.get",
+  "thread.list",
+  "thread.get",
+  "workspaceSession.list",
+  "workspaceSession.get",
+  "task.listAll",
+  "today.queue",
+  "workspace.status"
+] as const
+
 const ALWAYS_DENIED_FOR_AGENTS = new Set([
   "actor.createStaff",
   "actor.setUserActive",
@@ -122,6 +201,23 @@ const ALWAYS_DENIED_FOR_AGENTS = new Set([
   "matter.archive",
   "extension.modify_trusted",
   "extension.activate",
+  "extension.install",
+  "extension.enable",
+  "extension.disable",
+  "extension.rollback",
+  "extension.approve",
+  "customField.define",
+  "customField.updateDefinition",
+  "customField.deactivate",
+  "customField.acceptSuggestion",
+  "reviewTable.approve",
+  "matterType.create",
+  "matterType.update",
+  "matterType.deactivate",
+  "practiceArea.create",
+  "practiceArea.update",
+  "practiceArea.deactivate",
+  "practice.install",
   "policy.modify",
   "approval.decide",
   "approval.revoke",
@@ -136,6 +232,11 @@ const CREATOR_ALLOWED_PREFIXES = [
   "extension.validate",
   "extension.stage",
   "extension.test",
+  "extension.candidate",
+  "extension.inspect",
+  "extension.propose",
+  "extension.contributions",
+  "codemode.run.",
   "capabilities.",
   "workspace.status"
 ] as const
@@ -154,7 +255,13 @@ const ADMIN_ALLOWED_PREFIXES = [
   "workspace.status",
   "capabilities.",
   "approval.request",
-  "approval.list"
+  "approval.list",
+  "codemode.run.",
+  "dashboard.",
+  "schedule.",
+  "thread.",
+  "workspaceSession.",
+  "task.listAll"
 ] as const
 
 const ADMIN_APPROVAL_ACTIONS = new Set([
@@ -281,6 +388,9 @@ export const evaluatePolicyDecision = (input: PolicyEvaluationInput): PolicyDeci
 
   // 5. Assignment-scoped worker evaluation
   const profileId = assignment.profileId
+  const ruleset = assignment.policyVersion.toLowerCase()
+  const isCreatorPolicy = ruleset.startsWith("creator")
+  const isAdminPolicy = ruleset.startsWith("firm-crm") || ruleset.startsWith("admin")
 
   // Enforce TrustedAssignmentContext capability allowlist if non-empty
   if (
@@ -309,8 +419,23 @@ export const evaluatePolicyDecision = (input: PolicyEvaluationInput): PolicyDeci
     }
   }
 
+  // CodeMode starts read-only. Writes require the host-issued "codemode:write" grant.
+  if (
+    input.channel === "codemode" &&
+    !matchesPrefix(capability, CODEMODE_READ_ALLOWED_PREFIXES) &&
+    !matchesPrefix(op, CODEMODE_READ_ALLOWED_PREFIXES) &&
+    !assignment.capabilities.includes("codemode:write")
+  ) {
+    return {
+      decision: "DENY",
+      reason: `CodeMode is read-only for assignment "${assignment.assignmentId}"; capability "${capability}" requires the "codemode:write" grant`,
+      policyVersion,
+      ruleId: "codemode.read_only"
+    }
+  }
+
   // Profile-specific rules
-  if (profileId === "maverick-creator") {
+  if (isCreatorPolicy) {
     if (
       resource?.matterId ||
       capability.startsWith("matter.") ||
@@ -352,7 +477,7 @@ export const evaluatePolicyDecision = (input: PolicyEvaluationInput): PolicyDeci
     }
   }
 
-  if (profileId === "maverick-admin") {
+  if (isAdminPolicy) {
     if (ADMIN_CONFIDENTIAL_MATTER_ACTIONS.has(capability) || ADMIN_CONFIDENTIAL_MATTER_ACTIONS.has(op)) {
       return {
         decision: "DENY",

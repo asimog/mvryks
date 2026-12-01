@@ -7,6 +7,7 @@ import {
   HttpApiSchema,
   HttpApiSecurity
 } from "effect/http-api"
+import { CurrentAuth } from "../domain/auth.ts"
 import {
   AgentMessageInputSchema,
   AgentPromptInputSchema,
@@ -14,6 +15,9 @@ import {
   AgentStartInputSchema,
   CapabilityDescriptorOutputSchema,
   CapabilityEnvelopeSchema,
+  CodemodeRunFinishInputSchema,
+  CodemodeRunOutputSchema,
+  CodemodeRunStartInputSchema,
   EditorCloseOutputSchema,
   EditorOpenOutputSchema,
   EditorSaveInputSchema,
@@ -115,7 +119,7 @@ export const WireBearerUnauthorized = Schema.Struct({
   HttpApiSchema.status(401)
 )
 
-export class BearerAuthMiddleware extends HttpApiMiddleware.Service<BearerAuthMiddleware>()(
+export class BearerAuthMiddleware extends HttpApiMiddleware.Service<BearerAuthMiddleware, { provides: CurrentAuth }>()(
   "mvryks/BearerAuth",
   {
     error: WireBearerUnauthorized,
@@ -274,9 +278,16 @@ export const MvryksJobServerEventSchema = Schema.Struct({
   timestamp: Schema.String
 })
 
+export const MvryksAguiServerEventSchema = Schema.Struct({
+  channel: Schema.Literal("agui"),
+  event: Schema.Unknown,
+  timestamp: Schema.String
+})
+
 export const MvryksServerEventSchema = Schema.Union([
   MvryksMaverickServerEventSchema,
-  MvryksJobServerEventSchema
+  MvryksJobServerEventSchema,
+  MvryksAguiServerEventSchema
 ])
 export type MvryksServerEvent = typeof MvryksServerEventSchema.Type
 
@@ -367,7 +378,7 @@ export const AgentGroup = HttpApiGroup.make("agent")
     }),
     HttpApiEndpoint.post("start", "/agent/start", {
       payload: AgentStartInputSchema,
-      success: wireOkEnvelope(RpcSessionStateSchema),
+      success: wireOkEnvelope(GenericRecordOutputSchema),
       error: [...DomainErrorWireSchemas]
     }),
     HttpApiEndpoint.post("stop", "/agent/stop", {
@@ -507,9 +518,39 @@ export const AgentGroup = HttpApiGroup.make("agent")
   )
   .middleware(BearerAuthMiddleware)
 
+export const WorkerGroup = HttpApiGroup.make("worker")
+  .add(
+    HttpApiEndpoint.post("executeCapability", "/worker/capabilities/execute", {
+      headers: {
+        "x-mvryks-assignment": Schema.String
+      },
+      payload: CapabilityEnvelopeSchema,
+      success: Schema.Unknown,
+      error: [...DomainErrorWireSchemas]
+    }),
+    HttpApiEndpoint.post("startCodemodeRun", "/worker/codemode/runs/start", {
+      headers: {
+        "x-mvryks-assignment": Schema.String
+      },
+      payload: CodemodeRunStartInputSchema,
+      success: CodemodeRunOutputSchema,
+      error: [...DomainErrorWireSchemas]
+    }),
+    HttpApiEndpoint.post("finishCodemodeRun", "/worker/codemode/runs/finish", {
+      headers: {
+        "x-mvryks-assignment": Schema.String
+      },
+      payload: CodemodeRunFinishInputSchema,
+      success: CodemodeRunOutputSchema,
+      error: [...DomainErrorWireSchemas]
+    })
+  )
+  .middleware(BearerAuthMiddleware)
+
 export const MvryksApi = HttpApi.make("MvryksApi").add(
   SystemGroup,
   CapabilitiesGroup,
   EditorGroup,
-  AgentGroup
+  AgentGroup,
+  WorkerGroup
 )

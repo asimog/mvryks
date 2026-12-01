@@ -14,6 +14,7 @@ export interface MatterRow {
   readonly summary: string
   readonly close_disposition: string | null
   readonly opened_by: string
+  readonly matter_type_id: string | null
   readonly created_at: string
   readonly updated_at: string
 }
@@ -27,6 +28,7 @@ export const mapMatterRow = (row: MatterRow): Matter => ({
   summary: row.summary,
   closeDisposition: row.close_disposition,
   openedBy: asUserId(row.opened_by),
+  matterTypeId: row.matter_type_id,
   createdAt: row.created_at,
   updatedAt: row.updated_at
 })
@@ -50,7 +52,7 @@ export const requireMatterAccess = (
 ): Effect.Effect<Matter, NotFound | Unauthorized | StorageError> =>
   Effect.gen(function*() {
     const rows = yield* sql<MatterRow>`
-      SELECT id, title, slug, client_id, status, summary, close_disposition, opened_by, created_at, updated_at
+      SELECT id, title, slug, client_id, status, summary, close_disposition, opened_by, matter_type_id, created_at, updated_at
       FROM matters
       WHERE id = ${matterId} OR slug = ${matterId}
       LIMIT 1

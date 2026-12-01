@@ -5,12 +5,23 @@ import * as Layer from "effect/Layer"
 import * as Migrator from "effect/sql/Migrator"
 import * as SqlClient from "effect/sql/SqlClient"
 import type { SqlError } from "effect/sql/SqlError"
+import { isUncPath } from "../domain/workspacePath.ts"
 import { migration0001 } from "./migrations/0001_workspace_and_staff.ts"
 import { migration0002 } from "./migrations/0002_clients_matters_assignments.ts"
 import { migration0003 } from "./migrations/0003_notes_tasks_hearings.ts"
 import { migration0004 } from "./migrations/0004_documents_and_versions.ts"
 import { migration0005 } from "./migrations/0005_jobs.ts"
 import { migration0006 } from "./migrations/0006_document_states_and_approvals.ts"
+import { migration0007 } from "./migrations/0007_extensions_and_packages.ts"
+import { migration0008 } from "./migrations/0008_extensible_legal_domain.ts"
+import { migration0009 } from "./migrations/0009_custom_fields.ts"
+import { migration0010 } from "./migrations/0010_unified_scheduling.ts"
+import { migration0011 } from "./migrations/0011_structured_memory.ts"
+import { migration0012 } from "./migrations/0012_review_tables_and_sessions.ts"
+import { migration0013 } from "./migrations/0013_context_and_profiles.ts"
+import { migration0014 } from "./migrations/0014_normalize_custom_field_matter_types.ts"
+import { migration0015 } from "./migrations/0015_thread_matters.ts"
+import { migration0016 } from "./migrations/0016_user_tokens.ts"
 
 export const migrations: Record<string, Effect.Effect<void, SqlError, SqlClient.SqlClient>> = {
   "0001_workspace_and_staff": migration0001,
@@ -18,7 +29,17 @@ export const migrations: Record<string, Effect.Effect<void, SqlError, SqlClient.
   "0003_notes_tasks_hearings": migration0003,
   "0004_documents_and_versions": migration0004,
   "0005_jobs": migration0005,
-  "0006_document_states_and_approvals": migration0006
+  "0006_document_states_and_approvals": migration0006,
+  "0007_extensions_and_packages": migration0007,
+  "0008_extensible_legal_domain": migration0008,
+  "0009_custom_fields": migration0009,
+  "0010_unified_scheduling": migration0010,
+  "0011_structured_memory": migration0011,
+  "0012_review_tables_and_sessions": migration0012,
+  "0013_context_and_profiles": migration0013,
+  "0014_normalize_custom_field_matter_types": migration0014,
+  "0015_thread_matters": migration0015,
+  "0016_user_tokens": migration0016
 }
 
 const enableForeignKeys = Layer.effectDiscard(
@@ -31,6 +52,11 @@ const enableForeignKeys = Layer.effectDiscard(
 export const makeDatabaseLayer = (
   filename: string
 ): Layer.Layer<SqliteClient.SqliteClient | SqlClient.SqlClient, SqlError | Migrator.MigrationError> => {
+  if (filename !== ":memory:" && isUncPath(filename)) {
+    throw new Error(
+      `Refusing to open SQLite over a UNC/SMB path: "${filename}". SQLite must stay local to the owner machine.`
+    )
+  }
   const clientLayer = SqliteClient.layer({ filename })
   const fkLayer = enableForeignKeys.pipe(Layer.provide(clientLayer))
   const migratorLayer = SqliteMigrator.layer({

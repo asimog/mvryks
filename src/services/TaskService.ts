@@ -9,17 +9,31 @@ import type { ActorContext, Task, TaskStatus } from "../domain/models.ts"
 import { AuditService } from "./AuditService.ts"
 import { requireMatterAccess } from "./Authorization.ts"
 
+export type TaskPriority = "low" | "normal" | "high" | "urgent"
+
 export interface AssignTaskInput {
-  readonly matterId: string
+  readonly matterId?: string
   readonly title: string
   readonly description?: string
   readonly assigneeIdOrHandle?: string
   readonly dueAt?: string
+  readonly priority?: TaskPriority
+}
+
+export interface ListAllTasksFilter {
+  readonly matterId?: string
+  readonly status?: TaskStatus
+  readonly scope?: "firm" | "matter"
+  readonly assigneeIdOrHandle?: string
+  readonly dueBefore?: string
 }
 
 interface TaskRow {
   readonly id: string
-  readonly matter_id: string
+  readonly matter_id: string | null
+  readonly scope: "firm" | "matter"
+  readonly owner_id: string | null
+  readonly priority: TaskPriority
   readonly title: string
   readonly description: string
   readonly assignee_id: string | null
@@ -32,7 +46,10 @@ interface TaskRow {
 
 const mapTask = (row: TaskRow): Task => ({
   id: asTaskId(row.id),
-  matterId: asMatterId(row.matter_id),
+  matterId: row.matter_id === null ? null : asMatterId(row.matter_id),
+  scope: row.scope,
+  ownerId: row.owner_id === null ? null : asUserId(row.owner_id),
+  priority: row.priority,
   title: row.title,
   description: row.description,
   assigneeId: row.assignee_id === null ? null : asUserId(row.assignee_id),
@@ -64,6 +81,10 @@ export class TaskService extends Context.Service<
       actor: ActorContext,
       matterId: string
     ) => Effect.Effect<ReadonlyArray<Task>, NotFound | Unauthorized | StorageError>
+    readonly listAll: (
+      actor: ActorContext,
+      filter?: ListAllTasksFilter
+    ) => Effect.Effect<ReadonlyArray<Task>, StorageError>
     readonly getTodayQueue: (actor: ActorContext) => Effect.Effect<ReadonlyArray<Task>, StorageError>
   }
 >()("mvryks/TaskService") {
@@ -76,10 +97,7 @@ export class TaskService extends Context.Service<
       const findTask = (taskId: string) =>
         Effect.gen(function*() {
           const rows = yield* sql<TaskRow>`
-            SELECT id, matter_id, title, description, assignee_id, assigned_by, due_at, status, created_at, updated_at
-            FROM tasks
-            WHERE id = ${taskId}
-            LIMIT 1
+            SELECT id, matter_id, scope, owner_id, priority, title, description, assignee_id, assigned_by, due_at, status, created_at, updated_at FROM tasks WHERE id = ${taskId} LIMIT 1
           `.pipe(Effect.mapError(toStorageError("TaskService.findTask")))
           const row = rows[0]
           if (!row) {
@@ -88,34 +106,48 @@ export class TaskService extends Context.Service<
           return row
         })
 
-      const assignTask = Effect.fn("TaskService.assignTask")(function*(
-        actor: ActorContext,
-        input: AssignTaskInput
-      ) {
-        const matter = yield* requireMatterAccess(sql, actor, input.matterId, "task.assign")
-        const title = input.title.trim()
-        if (!title) {
-          return yield* new ValidationFailed({ field: "title", reason: "Task title is required" })
-        }
+      const requireTaskAccess = (actor: ActorContext, row: TaskRow, action: string) =>
+        Effect.gen(function*() {
+          if (
+            actor.role === "owner" ||
+            row.owner_id === actor.userId ||
+            row.assigned_by === actor.userId ||
+            row.assignee_id === actor.userId
+          ) {
+            return
+          }
+          if (row.matter_id !== null) {
+            yield* requireMatterAccess(sql, actor, row.matter_id, action)
+            return
+          }
+          return yield* new Unauthorized({
+            actorId: actor.userId,
+            action,
+            reason: `User "${actor.handle}" is not involved in firm task "${row.id}"`
+          })
+        })
 
-        let assigneeId: string | null = null
-        if (input.assigneeIdOrHandle !== undefined && input.assigneeIdOrHandle.trim() !== "") {
-          const key = input.assigneeIdOrHandle.trim()
+      const resolveAssignee = (
+        actor: ActorContext,
+        matterId: string | null,
+        key: string | undefined
+      ) =>
+        Effect.gen(function*() {
+          if (key === undefined || key.trim() === "") return null
+          const lookup = key.trim()
           const userRows = yield* sql<{ readonly id: string; readonly role: string; readonly active: number }>`
             SELECT id, role, active FROM users
-            WHERE id = ${key} OR LOWER(handle) = ${key.toLowerCase()}
+            WHERE id = ${lookup} OR LOWER(handle) = ${lookup.toLowerCase()}
             LIMIT 1
           `.pipe(Effect.mapError(toStorageError("TaskService.assignTask.findAssignee")))
-          const u = userRows[0]
-          if (!u) {
-            return yield* new NotFound({ entity: "User", id: key })
-          }
-          if (u.active !== 1) {
+          const user = userRows[0]
+          if (!user) return yield* new NotFound({ entity: "User", id: lookup })
+          if (user.active !== 1) {
             return yield* new ValidationFailed({ field: "assignee", reason: "Cannot assign task to inactive user" })
           }
-          if (u.role !== "owner") {
+          if (user.role !== "owner" && matterId !== null) {
             const assigned = yield* sql<{ readonly user_id: string }>`
-              SELECT user_id FROM matter_assignments WHERE matter_id = ${matter.id} AND user_id = ${u.id} LIMIT 1
+              SELECT user_id FROM matter_assignments WHERE matter_id = ${matterId} AND user_id = ${user.id} LIMIT 1
             `.pipe(Effect.mapError(toStorageError("TaskService.assignTask.checkMatterAssignment")))
             if (assigned.length === 0) {
               return yield* new ValidationFailed({
@@ -124,12 +156,29 @@ export class TaskService extends Context.Service<
               })
             }
           }
-          assigneeId = u.id
-        }
+          return user.id
+        })
 
+      const assignTask = Effect.fn("TaskService.assignTask")(function*(
+        actor: ActorContext,
+        input: AssignTaskInput
+      ) {
+        const title = input.title.trim()
+        if (!title) {
+          return yield* new ValidationFailed({ field: "title", reason: "Task title is required" })
+        }
+        let matterId: string | null = null
+        if (input.matterId !== undefined && input.matterId.trim() !== "") {
+          const matter = yield* requireMatterAccess(sql, actor, input.matterId, "task.assign")
+          matterId = matter.id
+        }
+        const assigneeId = yield* resolveAssignee(actor, matterId, input.assigneeIdOrHandle)
         const id = makeId("tsk")
         const description = input.description?.trim() ?? ""
         const dueAt = input.dueAt?.trim() || null
+        const priority = input.priority ?? "normal"
+        const scope: "firm" | "matter" = matterId === null ? "firm" : "matter"
+        const ownerId = assigneeId ?? actor.userId
         const now = new Date().toISOString()
 
         yield* sql
@@ -137,19 +186,21 @@ export class TaskService extends Context.Service<
             Effect.gen(function*() {
               yield* sql`
                 INSERT INTO tasks (
-                  id, matter_id, title, description, assignee_id, assigned_by, due_at, status, created_at, updated_at
+                  id, matter_id, scope, owner_id, priority, title, description, assignee_id, assigned_by,
+                  due_at, status, created_at, updated_at
                 ) VALUES (
-                  ${id}, ${matter.id}, ${title}, ${description}, ${assigneeId}, ${actor.userId}, ${dueAt}, 'open', ${now}, ${now}
+                  ${id}, ${matterId}, ${scope}, ${ownerId}, ${priority}, ${title}, ${description}, ${assigneeId},
+                  ${actor.userId}, ${dueAt}, 'open', ${now}, ${now}
                 )
               `
               yield* audit.append({
                 actorUserId: actor.userId,
                 performerKind: actor.performerKind,
-                matterId: matter.id,
+                matterId,
                 action: "task.assigned",
                 subjectKind: "Task",
                 subjectId: id,
-                detail: { title, assigneeId, dueAt }
+                detail: { title, assigneeId, dueAt, scope, priority }
               })
             })
           )
@@ -161,7 +212,10 @@ export class TaskService extends Context.Service<
 
         return {
           id: asTaskId(id),
-          matterId: matter.id,
+          matterId: matterId === null ? null : asMatterId(matterId),
+          scope,
+          ownerId: asUserId(ownerId),
+          priority,
           title,
           description,
           assigneeId: assigneeId === null ? null : asUserId(assigneeId),
@@ -179,7 +233,7 @@ export class TaskService extends Context.Service<
         status: TaskStatus
       ) {
         const row = yield* findTask(taskId)
-        yield* requireMatterAccess(sql, actor, row.matter_id, "task.updateStatus")
+        yield* requireTaskAccess(actor, row, "task.updateStatus")
         const now = new Date().toISOString()
 
         yield* sql
@@ -212,13 +266,13 @@ export class TaskService extends Context.Service<
         dueAt: string | null
       ) {
         const row = yield* findTask(taskId)
-        yield* requireMatterAccess(sql, actor, row.matter_id, "task.reschedule")
+        yield* requireTaskAccess(actor, row, "task.reschedule")
 
         if (actor.role !== "owner" && actor.userId !== row.assigned_by) {
           return yield* new Unauthorized({
             actorId: actor.userId,
             action: "task.reschedule",
-            reason: "Only the task assignor or workspace owner may alter due dates"
+            reason: "Only the task assignor/owner or workspace owner may alter due dates"
           })
         }
 
@@ -255,7 +309,7 @@ export class TaskService extends Context.Service<
       ) {
         const matter = yield* requireMatterAccess(sql, actor, matterId, "task.list")
         const rows = yield* sql<TaskRow>`
-          SELECT id, matter_id, title, description, assignee_id, assigned_by, due_at, status, created_at, updated_at
+          SELECT id, matter_id, scope, owner_id, priority, title, description, assignee_id, assigned_by, due_at, status, created_at, updated_at
           FROM tasks
           WHERE matter_id = ${matter.id}
           ORDER BY CASE WHEN due_at IS NULL THEN 1 ELSE 0 END, due_at ASC, created_at ASC
@@ -263,24 +317,46 @@ export class TaskService extends Context.Service<
         return rows.map(mapTask)
       })
 
-      const getTodayQueue = Effect.fn("TaskService.getTodayQueue")(function*(actor: ActorContext) {
-        const rows =
-          actor.role === "owner"
-            ? yield* sql<TaskRow>`
-                SELECT id, matter_id, title, description, assignee_id, assigned_by, due_at, status, created_at, updated_at
-                FROM tasks
-                WHERE status IN ('open', 'in_progress')
-                ORDER BY CASE WHEN due_at IS NULL THEN 1 ELSE 0 END, due_at ASC
-              `.pipe(Effect.mapError(toStorageError("TaskService.getTodayQueue.owner")))
-            : yield* sql<TaskRow>`
-                SELECT t.id, t.matter_id, t.title, t.description, t.assignee_id, t.assigned_by, t.due_at, t.status, t.created_at, t.updated_at
-                FROM tasks t
-                JOIN matter_assignments ma ON ma.matter_id = t.matter_id
-                WHERE ma.user_id = ${actor.userId} AND t.status IN ('open', 'in_progress')
-                ORDER BY CASE WHEN t.due_at IS NULL THEN 1 ELSE 0 END, t.due_at ASC
-              `.pipe(Effect.mapError(toStorageError("TaskService.getTodayQueue.staff")))
+      const listAll = Effect.fn("TaskService.listAll")(function*(actor: ActorContext, filter?: ListAllTasksFilter) {
+        const status = filter?.status ?? null
+        const scope = filter?.scope ?? null
+        const matterId = filter?.matterId ?? null
+        const dueBefore = filter?.dueBefore ?? null
+        let assigneeId: string | null = null
+        if (filter?.assigneeIdOrHandle?.trim()) {
+          const key = filter.assigneeIdOrHandle.trim()
+          const rows = yield* sql<{ readonly id: string }>`
+            SELECT id FROM users WHERE id = ${key} OR LOWER(handle) = ${key.toLowerCase()} LIMIT 1
+          `.pipe(Effect.mapError(toStorageError("TaskService.listAll.assignee")))
+          assigneeId = rows[0]?.id ?? "none"
+        }
+        const actorFilter = actor.role === "owner" ? null : actor.userId
 
+        const rows = yield* sql<TaskRow>`
+          SELECT id, matter_id, scope, owner_id, priority, title, description, assignee_id, assigned_by, due_at, status, created_at, updated_at
+          FROM tasks t
+          WHERE (${status} IS NULL OR t.status = ${status})
+            AND (${scope} IS NULL OR t.scope = ${scope})
+            AND (${matterId} IS NULL OR t.matter_id = ${matterId})
+            AND (${assigneeId} IS NULL OR t.assignee_id = ${assigneeId})
+            AND (${dueBefore} IS NULL OR (t.due_at IS NOT NULL AND t.due_at <= ${dueBefore}))
+            AND (
+              ${actorFilter} IS NULL
+              OR t.owner_id = ${actorFilter}
+              OR t.assigned_by = ${actorFilter}
+              OR t.assignee_id = ${actorFilter}
+              OR (t.matter_id IS NOT NULL AND t.matter_id IN (
+                SELECT matter_id FROM matter_assignments WHERE user_id = ${actorFilter}
+              ))
+            )
+          ORDER BY CASE WHEN t.due_at IS NULL THEN 1 ELSE 0 END, t.due_at ASC, t.created_at ASC
+        `.pipe(Effect.mapError(toStorageError("TaskService.listAll")))
         return rows.map(mapTask)
+      })
+
+      const getTodayQueue = Effect.fn("TaskService.getTodayQueue")(function*(actor: ActorContext) {
+        const all = yield* listAll(actor)
+        return all.filter((task) => task.status === "open" || task.status === "in_progress")
       })
 
       return TaskService.of({
@@ -288,6 +364,7 @@ export class TaskService extends Context.Service<
         updateTaskStatus,
         rescheduleTask,
         listTasks,
+        listAll,
         getTodayQueue
       })
     })

@@ -15,6 +15,7 @@ import {
   desktopChannels,
   isCapabilityDesktopChannel
 } from "../../../src/transport/DesktopChannels.ts"
+import { buildDesktopAgentStartPayload } from "../../../src/transport/DesktopStartPayload.ts"
 import {
   pathsMatch,
   readRuntimeDiscovery,
@@ -28,6 +29,24 @@ registerEditorScheme()
 
 const resolveDbPath = (): string =>
   path.resolve(process.env.MVRYKS_DB?.trim() || path.join(os.homedir(), ".mvryks", "mvryks.db"))
+
+const resolveUserToken = (dbPath: string): string | undefined => {
+  const fromEnv = process.env.MVRYKS_USER_TOKEN?.trim()
+  if (fromEnv) return fromEnv
+  const tokenFile = path.join(path.dirname(dbPath), "user.token")
+  try {
+    return fs.existsSync(tokenFile) ? fs.readFileSync(tokenFile, "utf8").trim() || undefined : undefined
+  } catch {
+    return undefined
+  }
+}
+
+const resolveAuthClient = (client: MvryksTransportClient, dbPath: string): MvryksTransportClient => {
+  const userToken = resolveUserToken(dbPath)
+  return userToken !== undefined && userToken !== client.token
+    ? makeMvryksTransportClient({ baseUrl: client.baseUrl, token: userToken })
+    : client
+}
 
 const resolveServiceBinPath = (): string => {
   const override = process.env.MVRYKS_SERVICE_BIN?.trim()
@@ -128,6 +147,7 @@ const invokeDesktopChannelViaTransport = async (
   channel: DesktopChannel,
   rawPayload: unknown
 ): Promise<unknown> => {
+  const transport = resolveAuthClient(client, dbPath)
   if (isCapabilityDesktopChannel(channel)) {
     const mapping = CAPABILITY_CHANNEL_MAP[channel]
     const obj = isRecord(rawPayload) ? rawPayload : {}
@@ -138,7 +158,7 @@ const invokeDesktopChannelViaTransport = async (
     if (mapping.actorRequired && (!actorInput || actorInput.trim().length === 0)) {
       throw new Error(`ValidationFailed: missing actor for channel "${channel}"`)
     }
-    return await client.promise.executeCapability({
+    return await transport.promise.executeCapability({
       capability: mapping.capability,
       ...(actorInput !== undefined ? { actor: actorInput } : {}),
       payload: mapping.emptyPayload ? {} : rawPayload
@@ -148,42 +168,54 @@ const invokeDesktopChannelViaTransport = async (
   const obj = isRecord(rawPayload) ? rawPayload : {}
   switch (channel) {
     case "mvryks:maverick:start": {
-      const actor = typeof obj.actor === "string" ? obj.actor : ""
-      const workspaceCwd = typeof obj.workspaceCwd === "string" ? obj.workspaceCwd : ""
-      const resolvedDb =
-        typeof obj.dbPath === "string" && obj.dbPath.trim().length > 0 ? obj.dbPath : dbPath
-      return await client.promise.agentStart({
-        actor,
-        workspaceCwd,
-        dbPath: resolvedDb,
-        ...(typeof obj.matterId === "string" ? { matterId: obj.matterId } : {}),
-        ...(typeof obj.agentDir === "string" ? { agentDir: obj.agentDir } : {}),
-        ...(typeof obj.noExtensions === "boolean" ? { noExtensions: obj.noExtensions } : {}),
-        ...(typeof obj.noSession === "boolean" ? { noSession: obj.noSession } : {})
-      })
+      return await transport.promise.agentStart(buildDesktopAgentStartPayload(rawPayload, dbPath))
     }
 
     case "mvryks:maverick:prompt": {
       const message = typeof obj.message === "string" ? obj.message : ""
-      const res = await client.promise.agentPrompt(message)
+      const assignmentId = typeof obj.assignmentId === "string" ? obj.assignmentId : undefined
+      if (assignmentId) {
+        return await transport.promise.submitAgentRun({
+          prompt: message,
+          assignmentId,
+          ...(typeof obj.sessionId === "string" ? { sessionId: obj.sessionId } : {}),
+          wait: false
+        })
+      }
+      const res = await transport.promise.agentPrompt(message)
       return res.disposition
     }
 
+    case "mvryks:agent:submitRun": {
+      const prompt = typeof obj.prompt === "string" ? obj.prompt : ""
+      return await transport.promise.submitAgentRun({
+        prompt,
+        ...(typeof obj.assignmentId === "string" ? { assignmentId: obj.assignmentId } : {}),
+        ...(typeof obj.sessionId === "string" ? { sessionId: obj.sessionId } : {}),
+        ...(typeof obj.wait === "boolean" ? { wait: obj.wait } : {})
+      })
+    }
+
+    case "mvryks:agent:abortRun": {
+      const runId = typeof obj.runId === "string" ? obj.runId : ""
+      return await transport.promise.abortAgentRun(runId)
+    }
+
     case "mvryks:maverick:abort":
-      return await client.promise.agentAbort()
+      return await transport.promise.agentAbort()
 
     case "mvryks:maverick:newSession": {
-      const res = await client.promise.agentNewSession()
+      const res = await transport.promise.agentNewSession()
       return res.started
     }
 
     case "mvryks:maverick:state": {
-      const status = await client.promise.agentStatus()
+      const status = await transport.promise.agentStatus()
       return status.session
     }
 
     case "mvryks:maverick:stop":
-      return await client.promise.agentStop()
+      return await transport.promise.agentStop()
   }
 }
 
@@ -227,11 +259,14 @@ void app.whenReady().then(async () => {
     fontDataDir: path.join(app.getPath("userData"), "euro-office-fonts"),
     logFile: path.join(app.getPath("userData"), "logs", "euro-office.log")
   })
-  editorHost.register(client)
+  editorHost.register(resolveAuthClient(client, dbPath))
 
   const unsubEvents = client.subscribeEvents((serverEvent) => {
     if (serverEvent.channel === "maverick" && mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send("mvryks:maverick:event", serverEvent.event)
+    }
+    if (serverEvent.channel === "agui" && mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send("mvryks:agui:event", serverEvent.event)
     }
   })
 
@@ -244,7 +279,7 @@ void app.whenReady().then(async () => {
   ipcMain.handle(
     "mvryks:editor:open",
     async (_event, payload: { actor: string; documentId: string; readOnly?: boolean }) =>
-      editorHost.openDocument(client, payload)
+      editorHost.openDocument(resolveAuthClient(client, dbPath), payload)
   )
 
   ipcMain.handle(
@@ -258,11 +293,11 @@ void app.whenReady().then(async () => {
         expectedSha256: string
         bytes: Uint8Array
       }
-    ) => editorHost.saveSessionBytes(client, payload)
+    ) => editorHost.saveSessionBytes(resolveAuthClient(client, dbPath), payload)
   )
 
   ipcMain.handle("mvryks:editor:close", async (_event, payload: { token: string }) => {
-    await editorHost.closeSession(client, payload.token)
+    await editorHost.closeSession(resolveAuthClient(client, dbPath), payload.token)
   })
 
   ipcMain.handle("mvryks:dialog:pickFile", async () => {

@@ -21,6 +21,16 @@ function parseAllowedHosts(): Set<string> {
   return set;
 }
 
+function parseLoopbackPorts(): Set<number> {
+  const raw = process.env.MVRYKS_ALLOWED_LOOPBACK_PORTS ?? "";
+  const set = new Set<number>();
+  for (const item of raw.split(",")) {
+    const parsed = Number(item.trim());
+    if (Number.isInteger(parsed) && parsed > 0) set.add(parsed);
+  }
+  return set;
+}
+
 function isLoopbackHost(host: string | undefined): boolean {
   if (!host) return false;
   return LOOPBACK_HOSTS.has(host.toLowerCase());
@@ -59,6 +69,7 @@ export function installWorkerNetworkGuard(): void {
   installed = true;
 
   const allowedHosts = parseAllowedHosts();
+  const allowedLoopbackPorts = parseLoopbackPorts();
   const proto = net.Socket.prototype as unknown as {
     connect: (this: net.Socket, ...args: unknown[]) => net.Socket;
   };
@@ -71,15 +82,18 @@ export function installWorkerNetworkGuard(): void {
     this: net.Socket,
     ...args: unknown[]
   ): net.Socket {
-    const { host } = extractTargetFromConnectArgs(args);
+    const { host, port } = extractTargetFromConnectArgs(args);
     const normalizedHost = host?.toLowerCase();
+    const loopbackAllowed =
+      isLoopbackHost(normalizedHost) &&
+      (allowedLoopbackPorts.size === 0 || (port !== undefined && allowedLoopbackPorts.has(port)));
     const isAllowed =
-      isLoopbackHost(normalizedHost) ||
+      loopbackAllowed ||
       (normalizedHost !== undefined && allowedHosts.has(normalizedHost));
 
     if (!isAllowed) {
       const err = new Error(
-        `[mvryks-net-guard] Outbound network connection to "${host ?? "unknown"}" is blocked by worker network policy`,
+        `[mvryks-net-guard] Outbound network connection to "${host ?? "unknown"}:${port ?? ""}" is blocked by worker network policy`,
       ) as NodeJS.ErrnoException;
       err.code = "EACCES";
       queueMicrotask(() => {

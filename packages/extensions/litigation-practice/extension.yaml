@@ -1,0 +1,53 @@
+schemaVersion: 1
+id: mvryks.litigation-practice
+name: Litigation Practice
+version: 0.1.0
+kind: practice-profile
+publicCategory: Workflows
+trustLevel: Official
+description: Facts and chronology, issues and arguments, evidence references, and litigation review tables.
+publisher: mvryks
+keywords: [litigation, evidence, chronology, pleadings, issues, arguments, hearing]
+requires: []
+provides:
+  - contract: practice.litigation
+    id: mvryks.litigation-practice
+    priority: 100
+  - contract: workflow.provider
+    id: mvryks.litigation-practice.workflow
+    priority: 90
+permissions:
+  capabilities: [matter.read_document, matter.list_assigned_files]
+contributions:
+  skills: [skills/litigation/SKILL.md]
+  workflowProviders:
+    - id: mvryks.litigation-practice.workflow
+      name: Litigation workflow
+      description: Chronology, issues, evidence, arguments, and draft pleadings
+  reviewTableSchemas:
+    - id: mvryks.litigation-practice.chronology
+      name: Chronology
+      config: { columns: [date, event, source, significance] }
+    - id: mvryks.litigation-practice.evidence
+      name: Evidence index
+      config: { columns: [document, exhibit, issue, admissibility] }
+  eventTypes:
+    - id: mvryks.litigation-practice.limitation-deadline
+      name: Limitation deadline
+      config: { category: deadline }
+  customFields:
+    - name: court_case_number
+      label: Court case number
+      dataType: text
+      entityKind: matter
+      visibility: all
+    - name: next_hearing_date
+      label: Next hearing date
+      dataType: date
+      entityKind: matter
+legalScope:
+  jurisdictions: ["*"]
+  matterTypes: [litigation]
+  practiceAreas: [civil, criminal, constitutional, commercial]
+entrypoints:
+  runtime: src/index.ts

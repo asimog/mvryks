@@ -7,6 +7,8 @@ import * as McpSchema from "effect/ai/McpSchema"
 import * as McpServer from "effect/ai/McpServer"
 import * as Tool from "effect/ai/Tool"
 import * as Toolkit from "effect/ai/Toolkit"
+import { executeCapability, findCapabilityDefinition } from "../capabilities/catalogue.ts"
+import type { AppServices } from "../services/AppLayer.ts"
 import {
   AddNoteInputSchema,
   ApprovalDecideInputSchema,
@@ -71,6 +73,7 @@ import { MatterContextService } from "../services/MatterContextService.ts"
 import { MatterService } from "../services/MatterService.ts"
 import { NoteService } from "../services/NoteService.ts"
 import { PolicyService } from "../services/PolicyService.ts"
+import { ScheduleService } from "../services/ScheduleService.ts"
 import { TaskService } from "../services/TaskService.ts"
 import { WorkspaceService } from "../services/WorkspaceService.ts"
 
@@ -395,6 +398,20 @@ export const approval_decide = Tool.make("approval_decide", {
   dependencies: [CurrentMcpCaller]
 })
 
+export const capability_execute = Tool.make("capability_execute", {
+  description:
+    "Execute any catalogued mvryks capability. Policy, assignment scope, approval gates, and actor authority are enforced by the canonical capability layer.",
+  parameters: Schema.Struct({
+    capability: Schema.String,
+    payload: Schema.optional(Schema.Unknown),
+    approvalId: Schema.optional(Schema.String)
+  }),
+  success: Schema.Unknown,
+  failure: Schema.String,
+  failureMode: "return",
+  dependencies: [CurrentMcpCaller]
+})
+
 export const matter_resolve_context = Tool.make("matter_resolve_context", {
   description:
     "Resolve matter jurisdiction, governing law, practice area, and missing-context clarification prompts using 6-tier precedence",
@@ -448,7 +465,8 @@ export const MvryksToolkit = Toolkit.make(
   matter_submit_for_approval,
   approval_request,
   approval_list,
-  approval_decide
+  approval_decide,
+  capability_execute
 )
 
 export interface MvryksMcpRegistrationOptions {
@@ -491,7 +509,8 @@ const MCP_TOOL_META: Readonly<Record<string, { readonly capability: string; read
   matter_submit_for_approval: { capability: "matter.submit_for_approval" },
   approval_request: { capability: "approval.request" },
   approval_list: { capability: "approval.list" },
-  approval_decide: { capability: "approval.decide", ownerOnly: true }
+  approval_decide: { capability: "approval.decide", ownerOnly: true },
+  capability_execute: { capability: "capabilities.list" }
 }
 
 const getHeader = (headers: Readonly<Record<string, string | undefined>>, key: string): string | undefined => {
@@ -537,8 +556,19 @@ export const makeMvryksMcpRegistrations = (
               )
             : assignment
 
+          if (options?.expectedBearerToken && !resolvedAssignment) {
+            return yield* new McpSchema.InvalidRequest({
+              message: "HTTP MCP requires x-mvryks-assignment; unscoped owner authority is not accepted"
+            })
+          }
+
           const headerActor = getHeader(headers as Record<string, string | undefined>, "x-mvryks-actor")
-          const effectiveActorHandle = headerActor ?? resolvedAssignment?.actorHandle ?? actorHandle
+          if (headerActor !== undefined) {
+            return yield* new McpSchema.InvalidRequest({
+              message: "x-mvryks-actor is not accepted; the assignment actor is authoritative"
+            })
+          }
+          const effectiveActorHandle = resolvedAssignment?.actorHandle ?? actorHandle
 
           const resolvedActor = yield* actors.resolveActor(effectiveActorHandle, "agent").pipe(
             Effect.mapError((err) => new McpSchema.InvalidRequest({ message: formatDomainError(err) }))
@@ -583,6 +613,9 @@ export const makeMvryksMcpRegistrations = (
             return evalRes.decision !== "DENY"
           }
 
+          const definition = findCapabilityDefinition(meta.capability)
+          if (definition && !definition.mcpExposedByDefault) return false
+
           if (options?.restrictUnscopedByDefault && !meta.unscopedSafe) {
             return false
           }
@@ -604,20 +637,28 @@ export const makeMvryksMcpRegistrations = (
       const notes = yield* NoteService
       const tasks = yield* TaskService
       const hearings = yield* HearingService
+      const schedule = yield* ScheduleService
       const documents = yield* DocumentService
       const fileBroker = yield* FileBrokerService
       const approvals = yield* ApprovalService
       const jobs = yield* JobService
       const contextResolver = yield* LegalContextResolver
       const policy = yield* PolicyService
+      const appContext = yield* Effect.context<AppServices>()
 
       const withPolicy = <A, E extends DomainError>(
         capability: string,
         matterId: string | undefined,
         fn: (actor: ActorContext, activeAssignment?: TrustedAssignmentContext) => Effect.Effect<A, E>
       ): Effect.Effect<A, string, CurrentMcpCaller> =>
-        CurrentMcpCaller.use((caller) =>
-          policy
+        CurrentMcpCaller.use((caller) => {
+          const definition = findCapabilityDefinition(capability)
+          if (!caller.assignment && definition && !definition.mcpExposedByDefault) {
+            return Effect.fail(
+              `Capability "${capability}" is not exposed over unscoped MCP; use an assignment-scoped worker.`
+            )
+          }
+          return policy
             .enforce({
               assignment: caller.assignment,
               actor: caller.actor,
@@ -632,7 +673,7 @@ export const makeMvryksMcpRegistrations = (
               Effect.flatMap(() => fn(caller.actor, caller.assignment)),
               Effect.mapError(formatDomainError)
             )
-        )
+        })
 
       return MvryksToolkit.of({
         workspace_status: () =>
@@ -699,7 +740,7 @@ export const makeMvryksMcpRegistrations = (
           withPolicy("task.assign", params.matterId, (actor) => {
             const assigneeIdOrHandle = params.assignee ?? params.assigneeIdOrHandle
             return tasks.assignTask(actor, {
-              matterId: params.matterId,
+              ...(params.matterId !== undefined ? { matterId: params.matterId } : {}),
               title: params.title,
               ...(params.description !== undefined ? { description: params.description } : {}),
               ...(assigneeIdOrHandle !== undefined ? { assigneeIdOrHandle } : {}),
@@ -733,7 +774,7 @@ export const makeMvryksMcpRegistrations = (
             hearings.listHearings(actor, params.matterId)
           ),
         calendar_upcoming: () =>
-          withPolicy("calendar.upcoming", undefined, (actor) => hearings.getUpcomingCalendar(actor)),
+          withPolicy("calendar.upcoming", undefined, (actor) => schedule.agenda(actor, { days: 365 })),
         document_register: (params) =>
           withPolicy("document.register", params.matterId, (actor, activeAssignment) =>
             documents.registerDocument(actor, {
@@ -884,7 +925,28 @@ export const makeMvryksMcpRegistrations = (
               decision: params.decision,
               ...(params.rationale !== undefined ? { rationale: params.rationale } : {})
             })
-          )
+          ),
+        capability_execute: (params) =>
+          CurrentMcpCaller.use((caller) => {
+            const definition = findCapabilityDefinition(params.capability)
+            if (!definition) {
+              return Effect.fail(`Unknown capability "${params.capability}"`)
+            }
+            if (!caller.assignment && !definition.mcpExposedByDefault) {
+              return Effect.fail(
+                `Capability "${params.capability}" is not exposed over unscoped MCP; use an assignment-scoped worker.`
+              )
+            }
+            return executeCapability(params.capability, caller.actor.handle, params.payload ?? {}, {
+              performerKind: caller.actor.performerKind,
+              channel: "direct",
+              ...(caller.assignment !== undefined ? { assignment: caller.assignment } : {}),
+              ...(params.approvalId !== undefined ? { approvalId: params.approvalId } : {})
+            }).pipe(
+              Effect.provideContext(appContext),
+              Effect.mapError(formatDomainError)
+            )
+          })
       })
     })
   )

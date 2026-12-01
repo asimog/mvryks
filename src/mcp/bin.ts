@@ -10,7 +10,13 @@ import { makeAppLayer } from "../services/AppLayer.ts"
 import { makeMvryksMcpRegistrations, MVRYKS_MCP_PROTOCOLS } from "./server.ts"
 
 const dbPath = process.env.MVRYKS_DB || path.join(os.homedir(), ".mvryks", "mvryks.db")
-const actorHandle = process.env.MVRYKS_ACTOR || "owner"
+const actorHandle = process.env.MVRYKS_ACTOR?.trim()
+if (!actorHandle) {
+  console.error(
+    "mvryks MCP: MVRYKS_ACTOR is required. The stdio server will not default to owner authority."
+  )
+  process.exit(1)
+}
 const envAssignmentId = process.env.MVRYKS_ASSIGNMENT_ID?.trim() || undefined
 
 fs.mkdirSync(path.dirname(dbPath), { recursive: true })
@@ -18,7 +24,7 @@ fs.mkdirSync(path.dirname(dbPath), { recursive: true })
 const appLayer = makeAppLayer(dbPath)
 const registrations = makeMvryksMcpRegistrations(actorHandle, undefined, {
   ...(envAssignmentId !== undefined ? { envAssignmentId } : {}),
-  restrictUnscopedByDefault: process.env.MVRYKS_MCP_RESTRICT_UNSCOPED === "1"
+  restrictUnscopedByDefault: process.env.MVRYKS_MCP_RESTRICT_UNSCOPED !== "0"
 }).pipe(Layer.provide(appLayer))
 
 const serverLayer = McpServer.layerStdio({

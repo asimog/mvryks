@@ -20,5 +20,10 @@ contextBridge.exposeInMainWorld("mvryks", {
     const handler = (_event: unknown, data: unknown) => listener(data)
     ipcRenderer.on("mvryks:maverick:event", handler)
     return () => ipcRenderer.removeListener("mvryks:maverick:event", handler)
+  },
+  onAguiEvent: (listener: (event: unknown) => void) => {
+    const handler = (_event: unknown, data: unknown) => listener(data)
+    ipcRenderer.on("mvryks:agui:event", handler)
+    return () => ipcRenderer.removeListener("mvryks:agui:event", handler)
   }
 })

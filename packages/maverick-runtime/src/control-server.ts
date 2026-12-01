@@ -14,6 +14,7 @@ import { join, resolve } from "node:path";
 import { type AgentSessionEvent, type RpcSessionState, SessionManager } from "maverick";
 import {
   createMaverickSessionHost,
+  type AssembledAgentContext,
   type MaverickSessionHost,
   resolveDefaultAgentDir,
 } from "./sdk-host.js";
@@ -48,6 +49,8 @@ export interface CreateSessionRequest {
   readonly mcpServerEntrypoint?: string | undefined;
   readonly mcpServerUrl?: string | undefined;
   readonly mcpServerHeaders?: Record<string, string> | undefined;
+  readonly assembledContext?: unknown;
+  readonly sdkDocsDir?: string | undefined;
 }
 
 export interface MaverickControlServerOptions {
@@ -326,6 +329,14 @@ export async function startMaverickControlServer(
             !Array.isArray(body.mcpServerHeaders)
               ? (body.mcpServerHeaders as Record<string, string>)
               : undefined;
+          const assembledContext =
+            typeof body.assembledContext === "object" && body.assembledContext !== null
+              ? body.assembledContext
+              : undefined;
+          const sdkDocsDir =
+            typeof body.sdkDocsDir === "string" && body.sdkDocsDir.trim().length > 0
+              ? body.sdkDocsDir
+              : undefined;
 
           if (body.replacePrimary === true && primarySessionId) {
             await disposeManagedSession(primarySessionId);
@@ -349,6 +360,8 @@ export async function startMaverickControlServer(
             mcpServerEntrypoint: options.mcpServerEntrypoint,
             mcpServerUrl,
             mcpServerHeaders,
+            assembledContext,
+            sdkDocsDir,
           });
 
           const sid = host.session.sessionId;
@@ -375,7 +388,7 @@ export async function startMaverickControlServer(
           return;
         }
 
-        const sessionMatch = /^\/sessions\/([^/]+)(?:\/(fork|runs|steer|follow-up|abort|new-session))?$/.exec(
+        const sessionMatch = /^\/sessions\/([^/]+)(?:\/(fork|runs|steer|follow-up|abort|new-session|context))?$/.exec(
           pathname,
         );
         if (sessionMatch) {
@@ -447,6 +460,25 @@ export async function startMaverickControlServer(
               return;
             }
             sendJson(res, 200, { ok: true, data: { disposed: true, sessionId: targetId } });
+            return;
+          }
+
+          if (action === "context" && method === "POST") {
+            const entry = resolveManagedSession(targetId);
+            if (!entry) {
+              sendJson(res, 404, {
+                ok: false,
+                error: { tag: "NotFound", reason: `Active session "${targetId}" not found` },
+              });
+              return;
+            }
+            const body = await readJsonBody(req);
+            const assembledContext =
+              typeof body.assembledContext === "object" && body.assembledContext !== null
+                ? (body.assembledContext as AssembledAgentContext)
+                : undefined;
+            entry.host.updateAssembledContext(assembledContext);
+            sendJson(res, 200, { ok: true, data: { updated: true } });
             return;
           }
 

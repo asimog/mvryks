@@ -8,6 +8,7 @@
   },
   "workspaces": [
     "packages/*",
+    "packages/extensions/*",
     "apps/*"
   ],
   "engines": {
@@ -19,12 +20,15 @@
     "test": "vitest run --passWithNoTests --exclude '**/repos/**' --exclude '**/node_modules/**'",
     "check": "npm run typecheck && npm run lint && npm test",
     "desktop": "npm run build --workspace=mvryks-desktop && npm run start --workspace=mvryks-desktop",
+    "maverick:rpc": "node packages/maverick/dist/rpc-entry.js",
     "prepare": "effect-tsgo patch --typescript --oxlint"
   },
   "dependencies": {
     "@effect/platform-node": "^4.1.7",
     "@effect/sql-sqlite-node": "^4.1.7",
-    "effect": "^4.1.7"
+    "@mvryks/maverick-runtime": "0.1.0",
+    "effect": "^4.1.7",
+    "yaml": "^2.9.0"
   },
   "devDependencies": {
     "@effect/tsgo": "0.74.1",

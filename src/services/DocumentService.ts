@@ -338,6 +338,13 @@ export class DocumentService extends Context.Service<
             .writeFileString(absPath, input.content)
             .pipe(Effect.mapError(toStorageError("DocumentService.registerDocument.writeContent")))
         } else if (effectiveSourcePath !== undefined) {
+          if (input.assignment !== undefined || actor.performerKind === "agent") {
+            return yield* new Unauthorized({
+              actorId: actor.userId,
+              action: "document.register",
+              reason: "Agents may not import arbitrary host file paths; use brokered matter reads"
+            })
+          }
           const srcExists = yield* fs
             .exists(effectiveSourcePath)
             .pipe(Effect.mapError(toStorageError("DocumentService.registerDocument.srcExists")))

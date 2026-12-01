@@ -2,6 +2,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Result from "effect/Result"
+import * as fs from "node:fs"
 import { Argument, Command, Flag } from "effect/cli"
 import {
   describeCapabilityEffect,
@@ -627,9 +628,32 @@ const taskToday = Command.make("today", {}, Effect.fn("cli.task.today")(function
   yield* executeCapability({ capability: "task.today" })
 })).pipe(Command.withDescription("List open and in-progress tasks visible to actor"))
 
+const taskAll = Command.make(
+  "all",
+  {
+    scope: Flag.Literals("scope", ["firm", "matter"]).pipe(Flag.optional),
+    status: Flag.Literals("status", ["open", "in_progress", "done", "cancelled"]).pipe(Flag.optional),
+    assignee: optStringFlag("assignee", "Assignee handle or ID")
+  },
+  Effect.fn("cli.task.listAll")(function*(opts) {
+    const ctx = yield* readCliContext
+    const scope = pickString(opts.scope, ctx.inputData, "scope")
+    const status = pickString(opts.status, ctx.inputData, "status")
+    const assigneeIdOrHandle = pickString(opts.assignee, ctx.inputData, "assigneeIdOrHandle")
+    yield* executeCapability({
+      capability: "task.listAll",
+      payload: {
+        ...(scope !== undefined ? { scope } : {}),
+        ...(status !== undefined ? { status } : {}),
+        ...(assigneeIdOrHandle !== undefined ? { assigneeIdOrHandle } : {})
+      }
+    })
+  })
+).pipe(Command.withDescription("List tasks across the firm"))
+
 const taskCmd = Command.make("task").pipe(
-  Command.withDescription("Manage Matter tasks"),
-  Command.withSubcommands([taskAssign, taskList, taskStatus, taskReschedule, taskToday])
+  Command.withDescription("Manage Matter and firm tasks"),
+  Command.withSubcommands([taskAssign, taskList, taskAll, taskStatus, taskReschedule, taskToday])
 )
 
 // ---------------------------------------------------------------------------
@@ -1244,9 +1268,38 @@ const capabilitiesDescribe = Command.make(
   })
 ).pipe(Command.withDescription("Describe a specific capability and export JSON Schemas"))
 
+const capabilitiesRun = Command.make(
+  "run",
+  {
+    nameArg: optStringArg("capability", "Capability name or CLI command"),
+    nameFlag: optStringFlag("capability", "Capability name or CLI command"),
+    payloadFlag: optStringFlag("payload", "JSON payload")
+  },
+  Effect.fn("cli.capabilities.run")(function*(opts) {
+    const ctx = yield* readCliContext
+    const capability = (
+      yield* requireString(opts.nameFlag, ctx.inputData, "capability", "<capability>", opts.nameArg)
+    ).trim()
+    const payloadText = pickString(opts.payloadFlag, ctx.inputData, "payload")
+    const payload = payloadText
+      ? yield* Effect.try({
+          try: () => JSON.parse(payloadText) as unknown,
+          catch: (err) =>
+            new ValidationFailed({
+              field: "payload",
+              reason: err instanceof Error ? err.message : String(err)
+            })
+        })
+      : typeof ctx.inputData === "object" && ctx.inputData !== null
+        ? ctx.inputData
+        : {}
+    yield* executeCapability({ capability, payload })
+  })
+).pipe(Command.withDescription("Execute any catalogued capability by name or CLI command"))
+
 const capabilitiesCmd = Command.make("capabilities").pipe(
   Command.withDescription("Discover mvryks capabilities and CLI commands"),
-  Command.withSubcommands([capabilitiesList, capabilitiesSearch, capabilitiesDescribe])
+  Command.withSubcommands([capabilitiesList, capabilitiesSearch, capabilitiesDescribe, capabilitiesRun])
 )
 
 // ---------------------------------------------------------------------------
@@ -1755,6 +1808,456 @@ const providerCmd = Command.make("provider").pipe(
 )
 
 // ---------------------------------------------------------------------------
+// extension (Stage 12)
+// ---------------------------------------------------------------------------
+
+const extensionList = Command.make("list", {}, Effect.fn("cli.extension.list")(function*() {
+  yield* executeCapability({ capability: "extension.list" })
+})).pipe(Command.withDescription("List installed extensions and trust levels"))
+
+const extensionInspect = Command.make(
+  "inspect",
+  {
+    idArg: optStringArg("extension-id", "Extension ID"),
+    extensionId: optStringFlag("extension-id", "Extension ID")
+  },
+  Effect.fn("cli.extension.inspect")(function*(opts) {
+    const ctx = yield* readCliContext
+    const extensionId = yield* requireString(opts.extensionId, ctx.inputData, "extensionId", "--extension-id", opts.idArg)
+    yield* executeCapability({ capability: "extension.inspect", payload: { extensionId } })
+  })
+).pipe(Command.withDescription("Inspect an installed extension and its contributions"))
+
+const extensionValidate = Command.make(
+  "validate",
+  {
+    path: optStringFlag("path", "Extension directory or manifest file"),
+    format: Flag.Literals("format", ["yaml", "json"]).pipe(Flag.optional)
+  },
+  Effect.fn("cli.extension.validate")(function*(opts) {
+    const ctx = yield* readCliContext
+    const dirPath = yield* requireString(opts.path, ctx.inputData, "path", "--path")
+    const format = pickString(opts.format, ctx.inputData, "format")
+    yield* executeCapability({
+      capability: "extension.validate",
+      payload: { path: dirPath, ...(format !== undefined ? { format } : {}) }
+    })
+  })
+).pipe(Command.withDescription("Validate an extension manifest, contributions, and artifact hash"))
+
+const extensionCandidate = Command.make(
+  "candidate",
+  { path: optStringFlag("path", "Extension directory or manifest file") },
+  Effect.fn("cli.extension.candidate")(function*(opts) {
+    const ctx = yield* readCliContext
+    const dirPath = yield* requireString(opts.path, ctx.inputData, "path", "--path")
+    yield* executeCapability({ capability: "extension.candidate.create", payload: { path: dirPath } })
+  })
+).pipe(Command.withDescription("Copy an extension into the creator staging workspace"))
+
+const extensionStage = Command.make(
+  "stage",
+  {
+    idArg: optStringArg("staging-id", "Staging ID"),
+    stagingId: optStringFlag("staging-id", "Staging ID")
+  },
+  Effect.fn("cli.extension.stage")(function*(opts) {
+    const ctx = yield* readCliContext
+    const stagingId = yield* requireString(opts.stagingId, ctx.inputData, "stagingId", "--staging-id", opts.idArg)
+    yield* executeCapability({ capability: "extension.stage", payload: { stagingId } })
+  })
+).pipe(Command.withDescription("Validate and stage an extension candidate"))
+
+const extensionPropose = Command.make(
+  "propose",
+  {
+    idArg: optStringArg("staging-id", "Staging ID"),
+    stagingId: optStringFlag("staging-id", "Staging ID")
+  },
+  Effect.fn("cli.extension.propose")(function*(opts) {
+    const ctx = yield* readCliContext
+    const stagingId = yield* requireString(opts.stagingId, ctx.inputData, "stagingId", "--staging-id", opts.idArg)
+    yield* executeCapability({ capability: "extension.propose", payload: { stagingId } })
+  })
+).pipe(Command.withDescription("Propose installation of a staged extension for owner approval"))
+
+const extensionInstall = Command.make(
+  "install",
+  {
+    stagingId: optStringFlag("staging-id", "Staging ID"),
+    approvalId: optStringFlag("approval-id", "Approval ID"),
+    activate: Flag.Boolean("activate").pipe(Flag.withDescription("Activate after install"), Flag.optional)
+  },
+  Effect.fn("cli.extension.install")(function*(opts) {
+    const ctx = yield* readCliContext
+    const stagingId = yield* requireString(opts.stagingId, ctx.inputData, "stagingId", "--staging-id")
+    const approvalId = yield* requireString(opts.approvalId, ctx.inputData, "approvalId", "--approval-id")
+    yield* executeCapability({
+      capability: "extension.install",
+      payload: { stagingId, approvalId, activate: pickBoolean(opts.activate, ctx.inputData, "activate", true) }
+    })
+  })
+).pipe(Command.withDescription("Install an approved staged extension version"))
+
+const makeExtensionToggle = (active: boolean) =>
+  Command.make(
+    active ? "enable" : "disable",
+    {
+      idArg: optStringArg("extension-id", "Extension ID"),
+      extensionId: optStringFlag("extension-id", "Extension ID")
+    },
+    Effect.fn(active ? "cli.extension.enable" : "cli.extension.disable")(function*(opts) {
+      const ctx = yield* readCliContext
+      const extensionId = yield* requireString(opts.extensionId, ctx.inputData, "extensionId", "--extension-id", opts.idArg)
+      yield* executeCapability({
+        capability: active ? "extension.enable" : "extension.disable",
+        payload: { extensionId }
+      })
+    })
+  ).pipe(Command.withDescription(active ? "Enable an extension" : "Disable an extension (preserves data)"))
+
+const extensionRollback = Command.make(
+  "rollback",
+  {
+    extensionId: optStringFlag("extension-id", "Extension ID"),
+    version: optStringFlag("version", "Target version")
+  },
+  Effect.fn("cli.extension.rollback")(function*(opts) {
+    const ctx = yield* readCliContext
+    const extensionId = yield* requireString(opts.extensionId, ctx.inputData, "extensionId", "--extension-id")
+    const version = yield* requireString(opts.version, ctx.inputData, "version", "--version")
+    yield* executeCapability({ capability: "extension.rollback", payload: { extensionId, version } })
+  })
+).pipe(Command.withDescription("Roll an extension back to a previous version"))
+
+const extensionCmd = Command.make("extension").pipe(
+  Command.withDescription("Manage composable extensions and the creator lifecycle"),
+  Command.withSubcommands([
+    extensionList,
+    extensionInspect,
+    extensionValidate,
+    extensionCandidate,
+    extensionStage,
+    extensionPropose,
+    extensionInstall,
+    makeExtensionToggle(true),
+    makeExtensionToggle(false),
+    extensionRollback
+  ])
+)
+
+// ---------------------------------------------------------------------------
+// practice (Stage 13)
+// ---------------------------------------------------------------------------
+
+const practicePlan = Command.make(
+  "plan",
+  { description: optStringFlag("description", "Natural-language practice description") },
+  Effect.fn("cli.practice.plan")(function*(opts) {
+    const ctx = yield* readCliContext
+    const description = yield* requireString(opts.description, ctx.inputData, "description", "--description")
+    yield* executeCapability({ capability: "practice.plan", payload: { description } })
+  })
+).pipe(Command.withDescription("Generate an installation plan from a practice description"))
+
+const practiceInstall = Command.make(
+  "install",
+  {
+    planFile: optStringFlag("plan-file", "Path to a saved practice plan JSON"),
+    planJson: optStringFlag("plan-json", "Inline practice plan JSON"),
+    approvalId: optStringFlag("approval-id", "Approval ID")
+  },
+  Effect.fn("cli.practice.install")(function*(opts) {
+    const ctx = yield* readCliContext
+    const approvalId = yield* requireString(opts.approvalId, ctx.inputData, "approvalId", "--approval-id")
+    const inline = pickString(opts.planJson, ctx.inputData, "planJson")
+    const filePath = pickString(opts.planFile, ctx.inputData, "planFile")
+    const planJson =
+      inline ??
+      (filePath !== undefined
+        ? yield* Effect.try({
+            try: () => fs.readFileSync(filePath, "utf8"),
+            catch: (err) =>
+              new ValidationFailed({
+                field: "planFile",
+                reason: err instanceof Error ? err.message : String(err)
+              })
+          })
+        : undefined)
+    if (planJson === undefined) {
+      return yield* new ValidationFailed({
+        field: "planJson",
+        reason: "Provide --plan-file or --plan-json"
+      })
+    }
+    yield* executeCapability({ capability: "practice.install", payload: { planJson, approvalId } })
+  })
+).pipe(Command.withDescription("Install an approved practice configuration plan"))
+
+const practiceCmd = Command.make("practice").pipe(
+  Command.withDescription("Configure a practice from a natural-language description"),
+  Command.withSubcommands([practicePlan, practiceInstall])
+)
+
+// ---------------------------------------------------------------------------
+// field (Stage 14 custom fields)
+// ---------------------------------------------------------------------------
+
+const fieldList = Command.make(
+  "list",
+  { entityKind: optStringFlag("entity-kind", "Entity kind (matter, client, party, document, ...)") },
+  Effect.fn("cli.field.list")(function*(opts) {
+    const ctx = yield* readCliContext
+    const entityKind = pickString(opts.entityKind, ctx.inputData, "entityKind")
+    yield* executeCapability({
+      capability: "customField.list",
+      payload: entityKind !== undefined ? { entityKind } : {}
+    })
+  })
+).pipe(Command.withDescription("List custom field definitions"))
+
+const fieldDefine = Command.make(
+  "define",
+  { file: optStringFlag("file", "JSON file containing a field definition") },
+  Effect.fn("cli.field.define")(function*(opts) {
+    const ctx = yield* readCliContext
+    const filePath = pickString(opts.file, ctx.inputData, "file")
+    const payload =
+      filePath !== undefined
+        ? yield* Effect.try({
+            try: () => JSON.parse(fs.readFileSync(filePath, "utf8")) as unknown,
+            catch: (err) =>
+              new ValidationFailed({
+                field: "file",
+                reason: err instanceof Error ? err.message : String(err)
+              })
+          })
+        : ctx.inputData
+    yield* executeCapability({ capability: "customField.define", payload })
+  })
+).pipe(Command.withDescription("Define a typed custom field (owner only)"))
+
+const fieldValues = Command.make(
+  "values",
+  {
+    entityKind: optStringFlag("entity-kind", "Entity kind"),
+    entityId: optStringFlag("entity-id", "Entity ID")
+  },
+  Effect.fn("cli.field.values")(function*(opts) {
+    const ctx = yield* readCliContext
+    const entityKind = yield* requireString(opts.entityKind, ctx.inputData, "entityKind", "--entity-kind")
+    const entityId = yield* requireString(opts.entityId, ctx.inputData, "entityId", "--entity-id")
+    yield* executeCapability({ capability: "customField.getValues", payload: { entityKind, entityId } })
+  })
+).pipe(Command.withDescription("Read custom field values for an entity"))
+
+const fieldSet = Command.make(
+  "set",
+  {
+    definitionId: optStringFlag("definition-id", "Definition ID"),
+    entityKind: optStringFlag("entity-kind", "Entity kind"),
+    entityId: optStringFlag("entity-id", "Entity ID"),
+    value: optStringFlag("value", "JSON value"),
+    approvalId: optStringFlag("approval-id", "Optional approval ID")
+  },
+  Effect.fn("cli.field.set")(function*(opts) {
+    const ctx = yield* readCliContext
+    const definitionId = yield* requireString(opts.definitionId, ctx.inputData, "definitionId", "--definition-id")
+    const entityKind = yield* requireString(opts.entityKind, ctx.inputData, "entityKind", "--entity-kind")
+    const entityId = yield* requireString(opts.entityId, ctx.inputData, "entityId", "--entity-id")
+    const rawValue = yield* requireString(opts.value, ctx.inputData, "value", "--value")
+    const value = yield* Effect.try({
+      try: () => JSON.parse(rawValue) as unknown,
+      catch: () => new ValidationFailed({ field: "value", reason: "value must be valid JSON" })
+    })
+    const approvalId = pickString(opts.approvalId, ctx.inputData, "approvalId")
+    yield* executeCapability({
+      capability: "customField.setValue",
+      payload: {
+        definitionId,
+        entityKind,
+        entityId,
+        value,
+        ...(approvalId !== undefined ? { approvalId } : {})
+      }
+    })
+  })
+).pipe(Command.withDescription("Set a custom field value (validated, permission-aware)"))
+
+const fieldSuggest = Command.make(
+  "suggest",
+  { file: optStringFlag("file", "JSON file containing {payload, rationale}") },
+  Effect.fn("cli.field.suggest")(function*(opts) {
+    const ctx = yield* readCliContext
+    const filePath = pickString(opts.file, ctx.inputData, "file")
+    const payload =
+      filePath !== undefined
+        ? yield* Effect.try({
+            try: () => JSON.parse(fs.readFileSync(filePath, "utf8")) as Record<string, unknown>,
+            catch: (err) =>
+              new ValidationFailed({
+                field: "file",
+                reason: err instanceof Error ? err.message : String(err)
+              })
+          })
+        : ctx.inputData
+    const rationale = typeof payload.rationale === "string" ? payload.rationale : "Suggested by agent"
+    yield* executeCapability({
+      capability: "customField.suggestDefinition",
+      payload: { payload, rationale }
+    })
+  })
+).pipe(Command.withDescription("Suggest a custom field definition without altering it"))
+
+const fieldSuggestions = Command.make("suggestions", {}, Effect.fn("cli.field.suggestions")(function*() {
+  yield* executeCapability({ capability: "customField.suggestions" })
+})).pipe(Command.withDescription("List custom field definition suggestions (owner only)"))
+
+const fieldAccept = Command.make(
+  "accept-suggestion",
+  {
+    idArg: optStringArg("definition-id", "Suggestion ID"),
+    definitionId: optStringFlag("definition-id", "Suggestion ID")
+  },
+  Effect.fn("cli.field.acceptSuggestion")(function*(opts) {
+    const ctx = yield* readCliContext
+    const definitionId = yield* requireString(opts.definitionId, ctx.inputData, "definitionId", "--definition-id", opts.idArg)
+    yield* executeCapability({ capability: "customField.acceptSuggestion", payload: { definitionId } })
+  })
+).pipe(Command.withDescription("Accept a custom field suggestion (owner only)"))
+
+const fieldCmd = Command.make("field").pipe(
+  Command.withDescription("Manage the core custom field system"),
+  Command.withSubcommands([fieldList, fieldDefine, fieldValues, fieldSet, fieldSuggest, fieldSuggestions, fieldAccept])
+)
+
+// ---------------------------------------------------------------------------
+// matter-type & practice-area
+// ---------------------------------------------------------------------------
+
+const matterTypeList = Command.make("list", {}, Effect.fn("cli.matterType.list")(function*() {
+  yield* executeCapability({ capability: "matterType.list" })
+})).pipe(Command.withDescription("List configurable matter types"))
+
+const matterTypeAdd = Command.make(
+  "add",
+  {
+    slug: optStringFlag("slug", "Slug"),
+    name: optStringFlag("name", "Display name"),
+    description: optStringFlag("description", "Description")
+  },
+  Effect.fn("cli.matterType.create")(function*(opts) {
+    const ctx = yield* readCliContext
+    const slug = yield* requireString(opts.slug, ctx.inputData, "slug", "--slug")
+    const name = yield* requireString(opts.name, ctx.inputData, "name", "--name")
+    const description = pickString(opts.description, ctx.inputData, "description")
+    yield* executeCapability({
+      capability: "matterType.create",
+      payload: { slug, name, ...(description !== undefined ? { description } : {}) }
+    })
+  })
+).pipe(Command.withDescription("Add a matter type without a schema change"))
+
+const matterTypeCmd = Command.make("matter-type").pipe(
+  Command.withDescription("Manage configurable matter types"),
+  Command.withSubcommands([matterTypeList, matterTypeAdd])
+)
+
+const practiceAreaList = Command.make("list", {}, Effect.fn("cli.practiceArea.list")(function*() {
+  yield* executeCapability({ capability: "practiceArea.list" })
+})).pipe(Command.withDescription("List configurable practice areas"))
+
+const practiceAreaAdd = Command.make(
+  "add",
+  {
+    slug: optStringFlag("slug", "Slug"),
+    name: optStringFlag("name", "Display name")
+  },
+  Effect.fn("cli.practiceArea.create")(function*(opts) {
+    const ctx = yield* readCliContext
+    const slug = yield* requireString(opts.slug, ctx.inputData, "slug", "--slug")
+    const name = yield* requireString(opts.name, ctx.inputData, "name", "--name")
+    yield* executeCapability({ capability: "practiceArea.create", payload: { slug, name } })
+  })
+).pipe(Command.withDescription("Add a practice area without a schema change"))
+
+const practiceAreaCmd = Command.make("practice-area").pipe(
+  Command.withDescription("Manage configurable practice areas"),
+  Command.withSubcommands([practiceAreaList, practiceAreaAdd])
+)
+
+// ---------------------------------------------------------------------------
+// dashboard, schedule, memory, review tables, threads, workspace sessions
+// ---------------------------------------------------------------------------
+
+const inputOnly = (name: string, capability: string, description: string) =>
+  Command.make(
+    name,
+    {},
+    Effect.fn(`cli.${capability}`)(function*() {
+      const ctx = yield* readCliContext
+      yield* executeCapability({ capability, payload: ctx.inputData })
+    })
+  ).pipe(Command.withDescription(description))
+
+const dashboardCmd = Command.make("dashboard", {}, Effect.fn("cli.dashboard")(function*() {
+  yield* executeCapability({ capability: "dashboard.summary" })
+})).pipe(Command.withDescription("Show authoritative Home dashboard counts"))
+
+const scheduleCmd = Command.make("schedule").pipe(
+  Command.withDescription("Manage shared scheduling and extension-defined event types"),
+  Command.withSubcommands([
+    inputOnly("list", "schedule.list", "List scheduled events (use --input for filters)"),
+    inputOnly("agenda", "schedule.agenda", "Unified agenda of events, hearings, and task due dates"),
+    inputOnly("add", "schedule.create", "Create a hearing, meeting, appointment, deadline, or extension event"),
+    inputOnly("cancel", "schedule.cancel", "Cancel a scheduled event")
+  ])
+)
+
+const memoryCmd = Command.make("memory").pipe(
+  Command.withDescription("Structured, provenance-aware matter and firm memory"),
+  Command.withSubcommands([
+    inputOnly("list", "memory.list", "List memory entries"),
+    inputOnly("propose", "memory.propose", "Propose a memory entry"),
+    inputOnly("promote", "memory.promote", "Promote a memory entry (approval required for agents)")
+  ])
+)
+
+const reviewTableCmd = Command.make("review-table").pipe(
+  Command.withDescription("Shared Review Tables for litigation, contracts, due diligence, and research"),
+  Command.withSubcommands([
+    inputOnly("list", "reviewTable.list", "List review tables"),
+    inputOnly("get", "reviewTable.get", "Get a review table with rows"),
+    inputOnly("create", "reviewTable.create", "Create a review table"),
+    inputOnly("add-row", "reviewTable.addRow", "Add a row with source provenance"),
+    inputOnly("update-row", "reviewTable.updateRow", "Update row cells, status, assignment, or comments"),
+    inputOnly("approve", "reviewTable.approve", "Approve a review table (owner only)")
+  ])
+)
+
+const threadCmd = Command.make("thread").pipe(
+  Command.withDescription("Global, matter, and multi-matter threads"),
+  Command.withSubcommands([
+    inputOnly("list", "thread.list", "List threads"),
+    inputOnly("get", "thread.get", "Get a thread"),
+    inputOnly("create", "thread.create", "Create a thread with purpose and scope"),
+    inputOnly("link-matter", "thread.linkMatter", "Link a thread to a matter after confirmation"),
+    inputOnly("summarize", "thread.updateSummary", "Store a controlled thread summary")
+  ])
+)
+
+const workspaceSessionCmd = Command.make("workspace-session").pipe(
+  Command.withDescription("Restorable workspace sessions"),
+  Command.withSubcommands([
+    inputOnly("list", "workspaceSession.list", "List workspace sessions"),
+    inputOnly("get", "workspaceSession.get", "Get a workspace session"),
+    inputOnly("create", "workspaceSession.create", "Create a workspace session"),
+    inputOnly("update", "workspaceSession.update", "Persist view/tabs/browser/editor state"),
+    inputOnly("close", "workspaceSession.close", "Close a workspace session")
+  ])
+)
+
+// ---------------------------------------------------------------------------
 // Root command & runners
 // ---------------------------------------------------------------------------
 
@@ -1778,7 +2281,18 @@ export const mvryksCli = Command.make("mvryks").pipe(
     jobsCmd,
     capabilitiesCmd,
     agentCmd,
-    providerCmd
+    providerCmd,
+    extensionCmd,
+    practiceCmd,
+    fieldCmd,
+    matterTypeCmd,
+    practiceAreaCmd,
+    dashboardCmd,
+    scheduleCmd,
+    memoryCmd,
+    reviewTableCmd,
+    threadCmd,
+    workspaceSessionCmd
   ]),
   Command.withGlobalFlags(allCliGlobalFlags)
 )

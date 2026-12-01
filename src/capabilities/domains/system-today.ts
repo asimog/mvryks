@@ -21,7 +21,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
     permissions: { actorRequired: false, ownerOnly: false, approvalRequired: false },
     executionType: "runtime",
     supportsCancellation: false,
-    cliCommand: "mvryks status",
+    cliAlias: "mvryks status",
     mcpExposedByDefault: false
   }),
   defineExecutable(
@@ -35,8 +35,9 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      relatedSkill: "matter-briefing",
-      cliCommand: "mvryks today",
+      skill: "matter-briefing",
+      cliAlias: "mvryks today",
+      desktopChannel: "mvryks:today:queue",
       mcpExposedByDefault: false
     },
     ({ actor }) => MatterContextService.use((s) => s.getTodayQueue(requireActor(actor, "today.queue")))

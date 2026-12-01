@@ -1,0 +1,218 @@
+{
+  "category": "service",
+  "capabilityCount": 3,
+  "capabilities": [
+    {
+      "name": "service.start",
+      "category": "service",
+      "description": "Start the long-lived headless mvryks application service",
+      "permissions": {
+        "actorRequired": false,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": false,
+      "ownerOnly": false,
+      "errorTags": [
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "runtime",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks service start",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "port",
+        "foreground"
+      ],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "port": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "foreground": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "port": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "foreground": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        }
+      }
+    },
+    {
+      "name": "service.status",
+      "category": "service",
+      "description": "Check whether the headless mvryks service is running for the target database",
+      "permissions": {
+        "actorRequired": false,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": false,
+      "ownerOnly": false,
+      "errorTags": [
+        "ShareUnavailable",
+        "StorageError"
+      ],
+      "executionType": "runtime",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks service status",
+      "mcpExposedByDefault": false,
+      "inputFields": [],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "additionalProperties": false
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "additionalProperties": false
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        }
+      }
+    },
+    {
+      "name": "service.stop",
+      "category": "service",
+      "description": "Gracefully stop the running mvryks service daemon",
+      "permissions": {
+        "actorRequired": false,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": false,
+      "ownerOnly": false,
+      "errorTags": [
+        "ShareUnavailable",
+        "StorageError"
+      ],
+      "executionType": "runtime",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks service stop",
+      "mcpExposedByDefault": false,
+      "inputFields": [],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "additionalProperties": false
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "additionalProperties": false
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        }
+      }
+    }
+  ]
+}

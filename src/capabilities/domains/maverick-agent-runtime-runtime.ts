@@ -22,7 +22,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
     permissions: { actorRequired: false, ownerOnly: false, approvalRequired: false },
     executionType: "runtime",
     supportsCancellation: false,
-    cliCommand: "mvryks agent status",
+    cliAlias: "mvryks agent status",
     mcpExposedByDefault: false
   }),
   defineRuntime({
@@ -35,7 +35,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
     permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
     executionType: "runtime",
     supportsCancellation: false,
-    cliCommand: "mvryks agent start",
+    cliAlias: "mvryks agent start",
     mcpExposedByDefault: false
   }),
   defineRuntime({
@@ -48,7 +48,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
     permissions: { actorRequired: false, ownerOnly: false, approvalRequired: false },
     executionType: "runtime",
     supportsCancellation: false,
-    cliCommand: "mvryks agent stop",
+    cliAlias: "mvryks agent stop",
     mcpExposedByDefault: false
   }),
   defineRuntime({
@@ -61,7 +61,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
     permissions: { actorRequired: false, ownerOnly: false, approvalRequired: false },
     executionType: "runtime",
     supportsCancellation: false,
-    cliCommand: "mvryks agent new-session",
+    cliAlias: "mvryks agent new-session",
     mcpExposedByDefault: false
   }),
   defineRuntime({
@@ -74,7 +74,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
     permissions: { actorRequired: false, ownerOnly: false, approvalRequired: false },
     executionType: "runtime",
     supportsCancellation: true,
-    cliCommand: "mvryks agent run",
+    cliAlias: "mvryks agent run",
     mcpExposedByDefault: false
   }),
   defineRuntime({
@@ -87,7 +87,6 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
     permissions: { actorRequired: false, ownerOnly: false, approvalRequired: false },
     executionType: "runtime",
     supportsCancellation: true,
-    cliCommand: "mvryks agent run",
     mcpExposedByDefault: false
   }),
   defineRuntime({
@@ -100,7 +99,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
     permissions: { actorRequired: false, ownerOnly: false, approvalRequired: false },
     executionType: "runtime",
     supportsCancellation: false,
-    cliCommand: "mvryks agent run status",
+    cliAlias: "mvryks agent run status",
     mcpExposedByDefault: false
   }),
   defineRuntime({
@@ -113,7 +112,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
     permissions: { actorRequired: false, ownerOnly: false, approvalRequired: false },
     executionType: "runtime",
     supportsCancellation: true,
-    cliCommand: "mvryks agent run abort",
+    cliAlias: "mvryks agent run abort",
     mcpExposedByDefault: false
   }),
   defineRuntime({
@@ -126,7 +125,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
     permissions: { actorRequired: false, ownerOnly: false, approvalRequired: false },
     executionType: "runtime",
     supportsCancellation: false,
-    cliCommand: "mvryks agent steer",
+    cliAlias: "mvryks agent steer",
     mcpExposedByDefault: false
   }),
   defineRuntime({
@@ -139,7 +138,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
     permissions: { actorRequired: false, ownerOnly: false, approvalRequired: false },
     executionType: "runtime",
     supportsCancellation: false,
-    cliCommand: "mvryks agent follow-up",
+    cliAlias: "mvryks agent follow-up",
     mcpExposedByDefault: false
   }),
   defineRuntime({
@@ -152,7 +151,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
     permissions: { actorRequired: false, ownerOnly: false, approvalRequired: false },
     executionType: "runtime",
     supportsCancellation: true,
-    cliCommand: "mvryks agent abort",
+    cliAlias: "mvryks agent abort",
     mcpExposedByDefault: false
   }),
   defineRuntime({
@@ -165,7 +164,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
     permissions: { actorRequired: false, ownerOnly: false, approvalRequired: false },
     executionType: "runtime",
     supportsCancellation: false,
-    cliCommand: "mvryks agent session list",
+    cliAlias: "mvryks agent session list",
     mcpExposedByDefault: false
   }),
   defineRuntime({
@@ -178,7 +177,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
     permissions: { actorRequired: false, ownerOnly: false, approvalRequired: false },
     executionType: "runtime",
     supportsCancellation: false,
-    cliCommand: "mvryks agent session show",
+    cliAlias: "mvryks agent session show",
     mcpExposedByDefault: false
   }),
   defineRuntime({
@@ -191,7 +190,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
     permissions: { actorRequired: false, ownerOnly: false, approvalRequired: false },
     executionType: "runtime",
     supportsCancellation: false,
-    cliCommand: "mvryks agent session fork",
+    cliAlias: "mvryks agent session fork",
     mcpExposedByDefault: false
   }),
   defineRuntime({
@@ -204,7 +203,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
     permissions: { actorRequired: false, ownerOnly: false, approvalRequired: false },
     executionType: "runtime",
     supportsCancellation: false,
-    cliCommand: "mvryks agent session dispose",
+    cliAlias: "mvryks agent session dispose",
     mcpExposedByDefault: false
   }),
   defineExecutable(
@@ -218,7 +217,8 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: false, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks agent profiles",
+      cliAlias: "mvryks agent profiles",
+      desktopChannel: "mvryks:agent:profiles",
       mcpExposedByDefault: false
     },
     () => AssignmentProfileService.use((s) => s.listProfiles)
@@ -234,7 +234,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: true, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks agent profile register",
+      cliAlias: "mvryks agent profile register",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>
@@ -265,7 +265,8 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks agent assign",
+      cliAlias: "mvryks agent assign",
+      desktopChannel: "mvryks:agent:assign",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>
@@ -295,7 +296,8 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: false, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks agent workers",
+      cliAlias: "mvryks agent workers",
+      desktopChannel: "mvryks:agent:assignments",
       mcpExposedByDefault: false
     },
     ({ input }) =>
@@ -317,7 +319,8 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks agent worker stop",
+      cliAlias: "mvryks agent worker stop",
+      desktopChannel: "mvryks:agent:workerStop",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>
@@ -339,7 +342,8 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: false, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks provider list",
+      cliAlias: "mvryks provider list",
+      desktopChannel: "mvryks:provider:list",
       mcpExposedByDefault: false
     },
     ({ input }) =>
@@ -360,7 +364,8 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: true, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks provider set",
+      cliAlias: "mvryks provider set",
+      desktopChannel: "mvryks:provider:set",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>
@@ -385,7 +390,8 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: true, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks provider remove",
+      cliAlias: "mvryks provider remove",
+      desktopChannel: "mvryks:provider:remove",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>

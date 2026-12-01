@@ -1,0 +1,714 @@
+{
+  "category": "hearing",
+  "capabilityCount": 3,
+  "capabilities": [
+    {
+      "name": "hearing.list",
+      "category": "hearing",
+      "description": "List hearings for an authorized Matter",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks hearing list",
+      "desktopChannel": "mvryks:hearing:list",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "matterId"
+      ],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "matterId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "matterId"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "matterId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "matterId"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "matterId": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "forum": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "caseNumber": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "scheduledAt": {
+                  "type": "string"
+                },
+                "purpose": {
+                  "type": "string"
+                },
+                "outcome": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "createdBy": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "updatedAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "matterId",
+                "forum",
+                "caseNumber",
+                "scheduledAt",
+                "purpose",
+                "outcome",
+                "createdBy",
+                "createdAt",
+                "updatedAt"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "matterId": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "forum": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "caseNumber": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "scheduledAt": {
+                  "type": "string"
+                },
+                "purpose": {
+                  "type": "string"
+                },
+                "outcome": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "createdBy": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "updatedAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "matterId",
+                "forum",
+                "caseNumber",
+                "scheduledAt",
+                "purpose",
+                "outcome",
+                "createdBy",
+                "createdAt",
+                "updatedAt"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "definitions": {}
+        }
+      }
+    },
+    {
+      "name": "hearing.recordOutcome",
+      "category": "hearing",
+      "description": "Record the outcome of a scheduled hearing",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks hearing outcome",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "hearingId",
+        "outcome"
+      ],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "hearingId": {
+                "type": "string"
+              },
+              "outcome": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "hearingId",
+              "outcome"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "hearingId": {
+                "type": "string"
+              },
+              "outcome": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "hearingId",
+              "outcome"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "matterId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "forum": {
+                "type": "string",
+                "minLength": 1
+              },
+              "caseNumber": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "scheduledAt": {
+                "type": "string"
+              },
+              "purpose": {
+                "type": "string"
+              },
+              "outcome": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "createdBy": {
+                "type": "string",
+                "minLength": 1
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "matterId",
+              "forum",
+              "caseNumber",
+              "scheduledAt",
+              "purpose",
+              "outcome",
+              "createdBy",
+              "createdAt",
+              "updatedAt"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "matterId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "forum": {
+                "type": "string",
+                "minLength": 1
+              },
+              "caseNumber": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "scheduledAt": {
+                "type": "string"
+              },
+              "purpose": {
+                "type": "string"
+              },
+              "outcome": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "createdBy": {
+                "type": "string",
+                "minLength": 1
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "matterId",
+              "forum",
+              "caseNumber",
+              "scheduledAt",
+              "purpose",
+              "outcome",
+              "createdBy",
+              "createdAt",
+              "updatedAt"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      }
+    },
+    {
+      "name": "hearing.upsert",
+      "category": "hearing",
+      "description": "Schedule or update a court hearing on an authorized Matter",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks hearing add",
+      "desktopChannel": "mvryks:hearing:upsert",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "id",
+        "matterId",
+        "forum",
+        "caseNumber",
+        "scheduledAt",
+        "purpose",
+        "outcome"
+      ],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "matterId": {
+                "type": "string"
+              },
+              "forum": {
+                "type": "string"
+              },
+              "caseNumber": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "scheduledAt": {
+                "type": "string"
+              },
+              "purpose": {
+                "type": "string"
+              },
+              "outcome": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "matterId",
+              "forum",
+              "scheduledAt",
+              "purpose"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "matterId": {
+                "type": "string"
+              },
+              "forum": {
+                "type": "string"
+              },
+              "caseNumber": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "scheduledAt": {
+                "type": "string"
+              },
+              "purpose": {
+                "type": "string"
+              },
+              "outcome": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "matterId",
+              "forum",
+              "scheduledAt",
+              "purpose"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "matterId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "forum": {
+                "type": "string",
+                "minLength": 1
+              },
+              "caseNumber": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "scheduledAt": {
+                "type": "string"
+              },
+              "purpose": {
+                "type": "string"
+              },
+              "outcome": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "createdBy": {
+                "type": "string",
+                "minLength": 1
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "matterId",
+              "forum",
+              "caseNumber",
+              "scheduledAt",
+              "purpose",
+              "outcome",
+              "createdBy",
+              "createdAt",
+              "updatedAt"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "matterId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "forum": {
+                "type": "string",
+                "minLength": 1
+              },
+              "caseNumber": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "scheduledAt": {
+                "type": "string"
+              },
+              "purpose": {
+                "type": "string"
+              },
+              "outcome": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "createdBy": {
+                "type": "string",
+                "minLength": 1
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "matterId",
+              "forum",
+              "caseNumber",
+              "scheduledAt",
+              "purpose",
+              "outcome",
+              "createdBy",
+              "createdAt",
+              "updatedAt"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      }
+    }
+  ]
+}

@@ -1,104 +1,49 @@
 /**
- * Capability catalogue composer. Domain entries live in ./domains/*.ts.
+ * Capability catalogue facade.
+ *
+ * Composition lives in the generated index (one writer). This module keeps the
+ * historical import surface and owns execution over the immutable catalogue.
  */
-import { requireActor } from "./catalogue-core.ts";
-import type {
-  CapabilityEntry,
-  CapabilityDefinition,
-  CapabilitySchema,
-  CapabilityExecutionOptions
-} from "./catalogue-core.ts";
-import { setCapabilityCatalogue } from "./capability-registry.ts";
+import { Schema } from "effect"
+import * as Effect from "effect/Effect"
+import type { TrustedAssignmentContext } from "../domain/assignment.ts"
+import { ValidationFailed } from "../domain/errors.ts"
+import type { DomainError } from "../domain/errors.ts"
+import type { ActorContext, PerformerKind } from "../domain/models.ts"
+import { ActorService } from "../services/ActorService.ts"
+import type { AppServices } from "../services/AppLayer.ts"
+import { requireOwner } from "../services/Authorization.ts"
+import { PolicyService } from "../services/PolicyService.ts"
+import { capabilityIndex } from "../contracts/index.generated.ts"
+import { requireActor } from "./catalogue-core.ts"
+import type { CapabilityExecutionOptions, CapabilitySchema } from "./catalogue-core.ts"
+
 export type {
-  CapabilityEntry,
-  CapabilityDefinition,
-  CapabilitySchema,
-  CapabilitySummary,
+  CapabilityCategory,
+  CapabilityContract,
   CapabilityDescriptor,
-  CapabilityJsonSchemaPair
-} from "./catalogue-core.ts";
-import { Schema } from "effect";
-import { PerformerKind, ActorContext } from "../domain/models.ts";
-import * as Effect from "effect/Effect";
-import { ValidationFailed } from "../domain/errors.ts";
-import type { DomainError } from "../domain/errors.ts";
-import type { AppServices } from "../services/AppLayer.ts";
-import { PolicyService } from "../services/PolicyService.ts";
-import { TrustedAssignmentContext } from "../domain/assignment.ts";
-import { ActorService } from "../services/ActorService.ts";
-import { requireOwner } from "../services/Authorization.ts";
-import { entries as systemTodayEntries } from "./domains/system-today.ts";
-import { entries as serviceDaemonLifecycleRuntimeEntries } from "./domains/service-daemon-lifecycle-runtime.ts";
-import { entries as workspaceEntries } from "./domains/workspace.ts";
-import { entries as actorStaffEntries } from "./domains/actor-staff.ts";
-import { entries as clientEntries } from "./domains/client.ts";
-import { entries as matterEntries } from "./domains/matter.ts";
-import { entries as noteEntries } from "./domains/note.ts";
-import { entries as taskEntries } from "./domains/task.ts";
-import { entries as hearingCalendarEntries } from "./domains/hearing-calendar.ts";
-import { entries as documentEntries } from "./domains/document.ts";
-import { entries as approvalsEntries } from "./domains/approvals.ts";
-import { entries as auditEntries } from "./domains/audit.ts";
-import { entries as jobsEntries } from "./domains/jobs.ts";
-import { entries as editorSessionsEntries } from "./domains/editor-sessions.ts";
-import { entries as maverickAgentRuntimeRuntimeEntries } from "./domains/maverick-agent-runtime-runtime.ts";
-import { entries as capabilityDiscoveryEntries } from "./domains/capability-discovery.ts";
-import { entries as controlledCodeModeStage11Entries } from "./domains/controlled-code-mode-stage-11.ts";
-import { entries as extensionPlatformStage12Entries } from "./domains/extension-platform-stage-12.ts";
-import { entries as practiceConfigurationKnowledgeStage13Entries } from "./domains/practice-configuration-knowledge-stage-13.ts";
-import { entries as extensibleLegalDomainStage14Entries } from "./domains/extensible-legal-domain-stage-14.ts";
-import { entries as homeDashboardUnifiedTasksSchedulingStages1517Entries } from "./domains/home-dashboard-unified-tasks-scheduling-stages-15-17.ts";
-import { entries as structuredMemoryStage15Entries } from "./domains/structured-memory-stage-15.ts";
-import { entries as sharedReviewTablesStage17Entries } from "./domains/shared-review-tables-stage-17.ts";
-import { entries as threadsWorkspaceSessionsStage17Entries } from "./domains/threads-workspace-sessions-stage-17.ts";
-import { entries as contextAssemblyStage1015Entries } from "./domains/context-assembly-stage-10-15.ts";
-import { entries as supervisedHeavyWorkerJobsStage16Entries } from "./domains/supervised-heavy-worker-jobs-stage-16.ts";
-
-const CAPABILITY_ENTRIES: ReadonlyArray<CapabilityEntry> = [
-  ...systemTodayEntries,
-  ...serviceDaemonLifecycleRuntimeEntries,
-  ...workspaceEntries,
-  ...actorStaffEntries,
-  ...clientEntries,
-  ...matterEntries,
-  ...noteEntries,
-  ...taskEntries,
-  ...hearingCalendarEntries,
-  ...documentEntries,
-  ...approvalsEntries,
-  ...auditEntries,
-  ...jobsEntries,
-  ...editorSessionsEntries,
-  ...maverickAgentRuntimeRuntimeEntries,
-  ...capabilityDiscoveryEntries,
-  ...controlledCodeModeStage11Entries,
-  ...extensionPlatformStage12Entries,
-  ...practiceConfigurationKnowledgeStage13Entries,
-  ...extensibleLegalDomainStage14Entries,
-  ...homeDashboardUnifiedTasksSchedulingStages1517Entries,
-  ...structuredMemoryStage15Entries,
-  ...sharedReviewTablesStage17Entries,
-  ...threadsWorkspaceSessionsStage17Entries,
-  ...contextAssemblyStage1015Entries,
-  ...supervisedHeavyWorkerJobsStage16Entries
-];
-const ENTRY_BY_NAME = new Map<string, CapabilityEntry>(
-  CAPABILITY_ENTRIES.map((entry) => [entry.definition.name, entry])
-)
-
-export const CAPABILITY_CATALOGUE: ReadonlyArray<CapabilityDefinition> = CAPABILITY_ENTRIES.map(
-  (entry) => entry.definition
-)
-setCapabilityCatalogue(CAPABILITY_CATALOGUE)
+  CapabilityEntry,
+  CapabilityExecutionType,
+  CapabilityJsonSchemaPair,
+  CapabilityPermissions,
+  CapabilityQueryOptions,
+  CapabilitySchema,
+  CapabilitySummary
+} from "./catalogue-core.ts"
 
 export {
-  findCapabilityDefinition,
-  listCapabilities,
-  searchCapabilities,
+  CAPABILITY_CATALOGUE,
+  CAPABILITY_DEFINITIONS,
+  CAPABILITY_ENTRIES,
+  MCP_CORE_TOOLS,
+  MCP_SAFE_TOOLS,
+  capabilityIndex,
   describeCapability,
   describeCapabilityEffect,
-  toCapabilityJsonSchemas
-} from "./capability-registry.ts"
+  findCapabilityDefinition,
+  listCapabilities,
+  searchCapabilities
+} from "../contracts/index.generated.ts"
 
 export const decodeCapabilityInput = <S extends CapabilitySchema>(
   schema: S,
@@ -114,7 +59,7 @@ export const executeCapability = Effect.fn("CapabilityCatalogue.executeCapabilit
   rawPayload: unknown,
   options?: CapabilityExecutionOptions
 ): Effect.fn.Return<unknown, DomainError, AppServices> {
-  const entry = ENTRY_BY_NAME.get(name)
+  const entry = capabilityIndex.entryByName.get(name)
   if (!entry) {
     return yield* new ValidationFailed({
       field: "capability",
@@ -193,5 +138,5 @@ export const executeCapability = Effect.fn("CapabilityCatalogue.executeCapabilit
     )
   }
 
-  return yield* handler(decodedInput, actor, assignment)
+  return yield* handler(decodedInput, actor, assignment, capabilityIndex)
 })

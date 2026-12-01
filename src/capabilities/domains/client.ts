@@ -23,8 +23,9 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      relatedSkill: "matter-intake",
-      cliCommand: "mvryks client create",
+      skill: "matter-intake",
+      cliAlias: "mvryks client create",
+      desktopChannel: "mvryks:client:create",
       mcpExposedByDefault: true
     },
     ({ input, actor }) =>
@@ -50,7 +51,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks client get",
+      cliAlias: "mvryks client get",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>
@@ -67,7 +68,8 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks client list",
+      cliAlias: "mvryks client list",
+      desktopChannel: "mvryks:client:list",
       mcpExposedByDefault: true
     },
     ({ actor }) => ClientService.use((s) => s.listClients(requireActor(actor, "client.list")))

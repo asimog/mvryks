@@ -1,0 +1,876 @@
+{
+  "category": "extension",
+  "capabilityCount": 11,
+  "capabilities": [
+    {
+      "name": "extension.candidate.create",
+      "category": "extension",
+      "description": "Copy an extension source into the creator staging workspace as an install candidate",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks extension candidate",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "path",
+        "format"
+      ],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "format": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "yaml",
+                      "json"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "format": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "yaml",
+                      "json"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        }
+      }
+    },
+    {
+      "name": "extension.contributions",
+      "category": "extension",
+      "description": "List active extension contributions grouped by public contract",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks call extension.contributions",
+      "mcpExposedByDefault": false,
+      "inputFields": [],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "additionalProperties": false
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "additionalProperties": false
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "array"
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "array"
+          },
+          "definitions": {}
+        }
+      }
+    },
+    {
+      "name": "extension.disable",
+      "category": "extension",
+      "description": "Disable an extension, deactivating contributions while preserving contributed data",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": true,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": true,
+      "errorTags": [
+        "NotFound",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks extension disable",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "extensionId"
+      ],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "extensionId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "extensionId"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "extensionId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "extensionId"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        }
+      }
+    },
+    {
+      "name": "extension.enable",
+      "category": "extension",
+      "description": "Re-enable a disabled extension and restore its contributed fields",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": true,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": true,
+      "errorTags": [
+        "NotFound",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks extension enable",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "extensionId"
+      ],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "extensionId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "extensionId"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "extensionId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "extensionId"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        }
+      }
+    },
+    {
+      "name": "extension.inspect",
+      "category": "extension",
+      "description": "Inspect one installed extension, its versions, and its contributions",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks extension inspect",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "extensionId"
+      ],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "extensionId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "extensionId"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "extensionId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "extensionId"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        }
+      }
+    },
+    {
+      "name": "extension.install",
+      "category": "extension",
+      "description": "Install an approved staged extension version (owner only, hash-bound approval required)",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": true,
+        "approvalRequired": true
+      },
+      "actorRequired": true,
+      "ownerOnly": true,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "ApprovalRequired",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks extension install",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "stagingId",
+        "approvalId",
+        "activate"
+      ],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "stagingId": {
+                "type": "string"
+              },
+              "approvalId": {
+                "type": "string"
+              },
+              "activate": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "stagingId",
+              "approvalId"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "stagingId": {
+                "type": "string"
+              },
+              "approvalId": {
+                "type": "string"
+              },
+              "activate": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "stagingId",
+              "approvalId"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        }
+      }
+    },
+    {
+      "name": "extension.list",
+      "category": "extension",
+      "description": "List installed extensions, versions, trust levels, and lifecycle status",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks extension list",
+      "desktopChannel": "mvryks:extension:list",
+      "mcpExposedByDefault": false,
+      "inputFields": [],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "additionalProperties": false
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "additionalProperties": false
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "array"
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "array"
+          },
+          "definitions": {}
+        }
+      }
+    },
+    {
+      "name": "extension.propose",
+      "category": "extension",
+      "description": "Propose installation of a staged extension version for human owner approval",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks extension propose",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "stagingId"
+      ],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "stagingId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "stagingId"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "stagingId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "stagingId"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        }
+      }
+    },
+    {
+      "name": "extension.rollback",
+      "category": "extension",
+      "description": "Roll an extension back to a previously installed version",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": true,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": true,
+      "errorTags": [
+        "NotFound",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks extension rollback",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "extensionId",
+        "version"
+      ],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "extensionId": {
+                "type": "string"
+              },
+              "version": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "extensionId",
+              "version"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "extensionId": {
+                "type": "string"
+              },
+              "version": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "extensionId",
+              "version"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        }
+      }
+    },
+    {
+      "name": "extension.stage",
+      "category": "extension",
+      "description": "Validate and stage an extension candidate in the isolated staging workspace",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks extension stage",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "stagingId"
+      ],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "stagingId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "stagingId"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "stagingId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "stagingId"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        }
+      }
+    },
+    {
+      "name": "extension.validate",
+      "category": "extension",
+      "description": "Validate an extension manifest, contributions, and artifact hash from a local path",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks extension validate",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "path",
+        "format"
+      ],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "format": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "yaml",
+                      "json"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "format": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "yaml",
+                      "json"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        }
+      }
+    }
+  ]
+}

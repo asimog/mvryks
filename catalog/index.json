@@ -1,0 +1,4514 @@
+{
+  "version": 1,
+  "generatedBy": "tools/generate-capabilities.mjs",
+  "capabilityCount": 167,
+  "namesSha256": "c3c672c26a55a55da9dd2537e3d3cfb15341d236a94affe0bd7cc796c3e1e6de",
+  "schemasSha256": "6ab6a0538ee20a59a06455ee2d12e500031b1a817f3ed50803607163397e9d8e",
+  "capabilities": [
+    {
+      "name": "actor.createStaff",
+      "category": "staff",
+      "description": "Create a new staff identity (owner only)",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": true,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": true,
+      "errorTags": [
+        "Unauthorized",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks staff add",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "handle",
+        "displayName",
+        "email"
+      ],
+      "contractSha256": "345e121978786dc900ec338739b1a5fc94f2763c4baa3403c95c9bb9ca5f511e"
+    },
+    {
+      "name": "actor.list",
+      "category": "staff",
+      "description": "List workspace users",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks staff list",
+      "desktopChannel": "mvryks:actor:list",
+      "mcpExposedByDefault": false,
+      "inputFields": [],
+      "contractSha256": "84a2fdfbdfa61a8a2825bdd38a45731d1705faafb1862235ba54a9b03e9af1d2"
+    },
+    {
+      "name": "actor.setUserActive",
+      "category": "staff",
+      "description": "Activate or deactivate a staff user (owner only)",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": true,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": true,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks staff activate",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "userIdOrHandle",
+        "active"
+      ],
+      "contractSha256": "25870a4d45ccecd45d97ffed28046cad72726d87ece189c4af069b48d3506245"
+    },
+    {
+      "name": "agent.abort",
+      "category": "agent",
+      "description": "Abort the active Maverick turn",
+      "permissions": {
+        "actorRequired": false,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": false,
+      "ownerOnly": false,
+      "errorTags": [
+        "ShareUnavailable",
+        "StorageError"
+      ],
+      "executionType": "runtime",
+      "supportsCancellation": true,
+      "cliAlias": "mvryks agent abort",
+      "mcpExposedByDefault": false,
+      "inputFields": [],
+      "contractSha256": "4dd322f4e4a69fdb1ee0059c826f8c81832facc51dafa5b4aedeb0f1ed8a760c"
+    },
+    {
+      "name": "agent.assign",
+      "category": "agent",
+      "description": "Create a TrustedAssignmentContext, provision workspace, and optionally start an isolated worker",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "ValidationFailed",
+        "NotFound",
+        "Unauthorized",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks agent assign",
+      "desktopChannel": "mvryks:agent:assign",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "profileId",
+        "matterIds",
+        "capabilities",
+        "sharedAgentDir",
+        "startWorker",
+        "enforceOsIsolation",
+        "noExtensions"
+      ],
+      "contractSha256": "cbd5a794633bd8065d4fc65a5fca92b93244c89c44c5d906369f26dfa69d5793"
+    },
+    {
+      "name": "agent.assignments",
+      "category": "agent",
+      "description": "List assignments and live isolated worker statuses",
+      "permissions": {
+        "actorRequired": false,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": false,
+      "ownerOnly": false,
+      "errorTags": [
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks agent workers",
+      "desktopChannel": "mvryks:agent:assignments",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "profileId",
+        "status"
+      ],
+      "contractSha256": "e103cb1b51acfd43faeadb96cfbd4f8626f8d3f60468e80fbc710b3361298fe0"
+    },
+    {
+      "name": "agent.followUp",
+      "category": "agent",
+      "description": "Queue a follow-up message in an active Maverick session",
+      "permissions": {
+        "actorRequired": false,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": false,
+      "ownerOnly": false,
+      "errorTags": [
+        "ValidationFailed",
+        "ShareUnavailable",
+        "StorageError"
+      ],
+      "executionType": "runtime",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks agent follow-up",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "message",
+        "sessionId"
+      ],
+      "contractSha256": "ff47672a32d939616050bc81d2b5d989fab2aa7d829cced00bc43d17ea1ca79d"
+    },
+    {
+      "name": "agent.newSession",
+      "category": "agent",
+      "description": "Reset the active Maverick runtime into a fresh session",
+      "permissions": {
+        "actorRequired": false,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": false,
+      "ownerOnly": false,
+      "errorTags": [
+        "ShareUnavailable",
+        "StorageError"
+      ],
+      "executionType": "runtime",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks agent new-session",
+      "mcpExposedByDefault": false,
+      "inputFields": [],
+      "contractSha256": "3497e5b0e25295e8110a5c53d3dff323c377599fe620b7f2e711e5659e35b936"
+    },
+    {
+      "name": "agent.profile.register",
+      "category": "agent",
+      "description": "Register a custom extensible assignment profile (owner only)",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": true,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": true,
+      "errorTags": [
+        "ValidationFailed",
+        "NotFound",
+        "Unauthorized",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks agent profile register",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "profileId",
+        "displayName",
+        "description",
+        "workspaceMode",
+        "capabilityAllowlist",
+        "policyRuleset",
+        "defaultSkills",
+        "instructionSummary"
+      ],
+      "contractSha256": "3c118b2c00e7016202de4c9c7b16e308f5a96ad9e227820924c21994fbce9d5a"
+    },
+    {
+      "name": "agent.profiles",
+      "category": "agent",
+      "description": "List built-in and registered extensible assignment profiles",
+      "permissions": {
+        "actorRequired": false,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": false,
+      "ownerOnly": false,
+      "errorTags": [
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks agent profiles",
+      "desktopChannel": "mvryks:agent:profiles",
+      "mcpExposedByDefault": false,
+      "inputFields": [],
+      "contractSha256": "010e73c3371b799a0b226ad0f8efbf9026cc405f834de8c9e0bcfe32c9f778de"
+    },
+    {
+      "name": "agent.prompt",
+      "category": "agent",
+      "description": "Send a prompt message to an already-started Maverick runtime session",
+      "permissions": {
+        "actorRequired": false,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": false,
+      "ownerOnly": false,
+      "errorTags": [
+        "ValidationFailed",
+        "ShareUnavailable",
+        "StorageError"
+      ],
+      "executionType": "runtime",
+      "supportsCancellation": true,
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "message"
+      ],
+      "contractSha256": "aed752afc0fbb6776c6bff8aa259fb209dedd1527419c0dd987bb650fabd49b2"
+    },
+    {
+      "name": "agent.run",
+      "category": "agent",
+      "description": "Submit a prompt to the supervised Maverick runtime",
+      "permissions": {
+        "actorRequired": false,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": false,
+      "ownerOnly": false,
+      "errorTags": [
+        "ValidationFailed",
+        "ShareUnavailable",
+        "StorageError"
+      ],
+      "executionType": "runtime",
+      "supportsCancellation": true,
+      "cliAlias": "mvryks agent run",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "prompt",
+        "assignmentId",
+        "sessionId",
+        "streamingBehavior",
+        "wait",
+        "matterId",
+        "workspaceCwd",
+        "agentDir"
+      ],
+      "contractSha256": "dcb1ef144cd451ab97466bc59df54afb7f4388b671ca0eb8efccd4bf1549cd03"
+    },
+    {
+      "name": "agent.run.abort",
+      "category": "agent",
+      "description": "Abort a running Maverick agent run by run ID",
+      "permissions": {
+        "actorRequired": false,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": false,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "ShareUnavailable",
+        "StorageError"
+      ],
+      "executionType": "runtime",
+      "supportsCancellation": true,
+      "cliAlias": "mvryks agent run abort",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "runId"
+      ],
+      "contractSha256": "1e0464010d8cb96a9fcba8e440b35b277c03d4cad0aa3ee3ea28a8213c1c6034"
+    },
+    {
+      "name": "agent.run.status",
+      "category": "agent",
+      "description": "Check the status of a Maverick agent run by run ID",
+      "permissions": {
+        "actorRequired": false,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": false,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "ShareUnavailable",
+        "StorageError"
+      ],
+      "executionType": "runtime",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks agent run status",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "runId"
+      ],
+      "contractSha256": "c3575b0a447f0aeb39f986d6f324d1a0999c43c0e052ace1b57020af492d8414"
+    },
+    {
+      "name": "agent.session.dispose",
+      "category": "agent",
+      "description": "Dispose an active Maverick session in the supervised runtime",
+      "permissions": {
+        "actorRequired": false,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": false,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "ShareUnavailable",
+        "StorageError"
+      ],
+      "executionType": "runtime",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks agent session dispose",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "sessionId"
+      ],
+      "contractSha256": "5773fbe52dcf375b859921a6186b7039f6abb4e90e436b6b8eb6c7cd1e4c975f"
+    },
+    {
+      "name": "agent.session.fork",
+      "category": "agent",
+      "description": "Fork an existing Maverick session into a new session file",
+      "permissions": {
+        "actorRequired": false,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": false,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "StorageError"
+      ],
+      "executionType": "runtime",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks agent session fork",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "sessionId",
+        "cwd",
+        "targetCwd",
+        "agentDir"
+      ],
+      "contractSha256": "39193938bc1a50458ca5e1681cc2b77ec59322f00398ab4f2105256178965e48"
+    },
+    {
+      "name": "agent.session.list",
+      "category": "agent",
+      "description": "List Maverick JSONL sessions for the workspace or all directories",
+      "permissions": {
+        "actorRequired": false,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": false,
+      "ownerOnly": false,
+      "errorTags": [
+        "StorageError"
+      ],
+      "executionType": "runtime",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks agent session list",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "cwd",
+        "agentDir",
+        "all"
+      ],
+      "contractSha256": "5c6608294e6b8c15b723ec064fc1facecc081679be6d7fbb23ec1a28ad9e2cd1"
+    },
+    {
+      "name": "agent.session.show",
+      "category": "agent",
+      "description": "Show metadata and entries for a Maverick session by ID or path",
+      "permissions": {
+        "actorRequired": false,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": false,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "StorageError"
+      ],
+      "executionType": "runtime",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks agent session show",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "sessionId",
+        "cwd",
+        "agentDir"
+      ],
+      "contractSha256": "3357d5fa2e44de3a379ba223155ea30b50b1f64b9506ccea9ddb151ec16a1b9b"
+    },
+    {
+      "name": "agent.start",
+      "category": "agent",
+      "description": "Start a supervised Maverick session under an explicit actor and optional Matter",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "ValidationFailed",
+        "ShareUnavailable",
+        "StorageError"
+      ],
+      "executionType": "runtime",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks agent start",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "actor",
+        "workspaceCwd",
+        "matterId",
+        "matterIds",
+        "profileId",
+        "purpose",
+        "threadId",
+        "enforceOsIsolation",
+        "dbPath",
+        "agentDir",
+        "noExtensions",
+        "noSession"
+      ],
+      "contractSha256": "467a786f5cb63d807338c00ace5631486a090d48fd5cea22913821ecc3d8b127"
+    },
+    {
+      "name": "agent.status",
+      "category": "agent",
+      "description": "Show Maverick supervisor and active RPC session status",
+      "permissions": {
+        "actorRequired": false,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": false,
+      "ownerOnly": false,
+      "errorTags": [
+        "ShareUnavailable",
+        "StorageError"
+      ],
+      "executionType": "runtime",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks agent status",
+      "mcpExposedByDefault": false,
+      "inputFields": [],
+      "contractSha256": "5128c98fb1478ded067c9fb8536d540ca5308fca0e01d79e22a5eb05da71388d"
+    },
+    {
+      "name": "agent.steer",
+      "category": "agent",
+      "description": "Send a steering message into an active Maverick session",
+      "permissions": {
+        "actorRequired": false,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": false,
+      "ownerOnly": false,
+      "errorTags": [
+        "ValidationFailed",
+        "ShareUnavailable",
+        "StorageError"
+      ],
+      "executionType": "runtime",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks agent steer",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "message",
+        "sessionId"
+      ],
+      "contractSha256": "967412ec943a9187bc3c45a4b4f66908f0d624bb2497c21d4e33c7bce104bff6"
+    },
+    {
+      "name": "agent.stop",
+      "category": "agent",
+      "description": "Stop the active Maverick runtime session",
+      "permissions": {
+        "actorRequired": false,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": false,
+      "ownerOnly": false,
+      "errorTags": [
+        "ShareUnavailable",
+        "StorageError"
+      ],
+      "executionType": "runtime",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks agent stop",
+      "mcpExposedByDefault": false,
+      "inputFields": [],
+      "contractSha256": "b5de478a52d98d14de4314f8c97f752b3a991590fdeb441f284c974ba86f8d2e"
+    },
+    {
+      "name": "agent.worker.stop",
+      "category": "agent",
+      "description": "Stop/kill an isolated assignment worker process",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks agent worker stop",
+      "desktopChannel": "mvryks:agent:workerStop",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "assignmentId"
+      ],
+      "contractSha256": "45b3aa9bd135d547c8dbf20a9f37b245b6a875ac2cf5b2211277cd47986a1729"
+    },
+    {
+      "name": "approval.decide",
+      "category": "approval",
+      "description": "Approve or reject a pending hash-bound approval (human owner only)",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": true,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": true,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks approval decide",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "approvalId",
+        "decision",
+        "rationale"
+      ],
+      "contractSha256": "c692d7b2b608a3950643bb97d61b6790facf537a3b104e82d4390cf67b6a34e8"
+    },
+    {
+      "name": "approval.list",
+      "category": "approval",
+      "description": "List hash-bound approval requests",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks approval list",
+      "desktopChannel": "mvryks:approval:list",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "status",
+        "matterId",
+        "limit"
+      ],
+      "contractSha256": "65c570670607794cd9f044478f5f056957fdb50d048b8a091f1ba652874de818"
+    },
+    {
+      "name": "approval.request",
+      "category": "approval",
+      "description": "Request a hash-bound human approval for a protected action",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks approval request",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "matterId",
+        "resource",
+        "operation",
+        "targetDocId",
+        "targetVersion",
+        "contentHash",
+        "expiresAt"
+      ],
+      "contractSha256": "24c437caccf429c5c542408de5ebd797215eb73e5a0efe3bb391edb751322c43"
+    },
+    {
+      "name": "approval.revoke",
+      "category": "approval",
+      "description": "Revoke an existing approval (human owner only)",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": true,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": true,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks approval revoke",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "approvalId",
+        "rationale"
+      ],
+      "contractSha256": "ac440bd78b7d2aa9940d20eb576dd962ab147561e8a294d23eda2f714bf25a20"
+    },
+    {
+      "name": "audit.listRecent",
+      "category": "audit",
+      "description": "List recent global audit events (owner only)",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": true,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": true,
+      "errorTags": [
+        "Unauthorized",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks audit list",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "limit",
+        "matterId",
+        "correlationId",
+        "assignmentId"
+      ],
+      "contractSha256": "f0a48a47179e1e5fae6fed8ed8d692b6caac489e1465cca47eee85b64577c32e"
+    },
+    {
+      "name": "auth.token.create",
+      "category": "staff",
+      "description": "Issue a per-user bearer token (owner may issue for any user; staff only for self)",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks call auth.token.create",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "userHandle",
+        "ttlHours",
+        "name"
+      ],
+      "contractSha256": "c0e6337e05c5a068a4f8dada21db4a92857ac4447e7357bcba1d6329e1994c5c"
+    },
+    {
+      "name": "auth.token.list",
+      "category": "staff",
+      "description": "List per-user bearer token metadata without secret values",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks call auth.token.list",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "userHandle"
+      ],
+      "contractSha256": "ac011f8994a79d2a5a29a2c5d39a7daf4fbc0710f07840e2582befe830edaa96"
+    },
+    {
+      "name": "auth.token.revoke",
+      "category": "staff",
+      "description": "Revoke a per-user bearer token",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks call auth.token.revoke",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "tokenId"
+      ],
+      "contractSha256": "34854fe273b88249c405dd11a02a2528bad1d4f1a2f0991c99a8903b8b785007"
+    },
+    {
+      "name": "authority.compare",
+      "category": "authority",
+      "description": "Compare two authorities: binding/newer/higher court outranks older pack material",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks authority compare",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "leftId",
+        "rightId"
+      ],
+      "contractSha256": "b62d4c858fee6db10c60a8506a48c52dffd5a7561c250f59ee17402044209f0d"
+    },
+    {
+      "name": "authority.list",
+      "category": "authority",
+      "description": "List recorded legal authorities",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks authority list",
+      "mcpExposedByDefault": false,
+      "inputFields": [],
+      "contractSha256": "d7fac43e6b92ee04ee62a8870a5c54b36dc915c55d805436b5a530335a3f3e01"
+    },
+    {
+      "name": "authority.record",
+      "category": "authority",
+      "description": "Record legal authority metadata (binding status, court, hierarchy, treatment)",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks authority record",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "citation",
+        "title",
+        "court",
+        "decidedAt",
+        "hierarchyRank",
+        "authorityKind",
+        "binding",
+        "treatment",
+        "sourceRef",
+        "extensionId"
+      ],
+      "contractSha256": "4df3100d4b77d330598a3723bd6999cff324cdc1f458cddb7e5c13e61ded1466"
+    },
+    {
+      "name": "authority.resolveCitation",
+      "category": "authority",
+      "description": "Resolve a citation against recorded legal authority metadata",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks authority resolve",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "citation"
+      ],
+      "contractSha256": "8fa8ec857d395c28c40a7e5cd656dd09b03e4db7ce1870c475c3ad2ccb78871d"
+    },
+    {
+      "name": "calendar.upcoming",
+      "category": "calendar",
+      "description": "Show upcoming hearings and task due dates visible to the actor",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks calendar upcoming",
+      "mcpExposedByDefault": true,
+      "inputFields": [],
+      "contractSha256": "69c1bc54e33ac2c83522a1680fcb24942598b46d1760f6366efef58ad33147fa"
+    },
+    {
+      "name": "capabilities.describe",
+      "category": "capabilities",
+      "description": "Describe a single capability, permissions, and Draft 2020-12 / Draft-07 JSON Schemas",
+      "permissions": {
+        "actorRequired": false,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": false,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks capabilities describe",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "name"
+      ],
+      "contractSha256": "c4024b06a20e674a60f642b4c5bf80a6ab480e4eac9593c6718496d71b192c3d"
+    },
+    {
+      "name": "capabilities.list",
+      "category": "capabilities",
+      "description": "List available mvryks capabilities",
+      "permissions": {
+        "actorRequired": false,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": false,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks capabilities list",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "category"
+      ],
+      "contractSha256": "1b232f07a2556ccf22eafbce4a2d57d6cfb49278fb24161a901459e6d956e4e4"
+    },
+    {
+      "name": "capabilities.search",
+      "category": "capabilities",
+      "description": "Search capabilities by keyword",
+      "permissions": {
+        "actorRequired": false,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": false,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks capabilities search",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "query"
+      ],
+      "contractSha256": "dd81f002e9692531b86e7e2978a349a16cf9f98fc983e5dee2e4d330493d150c"
+    },
+    {
+      "name": "client.create",
+      "category": "client",
+      "description": "Create a contact and client record",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "skill": "matter-intake",
+      "cliAlias": "mvryks client create",
+      "desktopChannel": "mvryks:client:create",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "name",
+        "kind",
+        "email",
+        "phone",
+        "notes",
+        "referenceCode"
+      ],
+      "contractSha256": "972ffb706837f0c6339210fb15e6569728da507319bef52a15b8e08789be93c8"
+    },
+    {
+      "name": "client.get",
+      "category": "client",
+      "description": "Get a client record by ID",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks client get",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "clientId"
+      ],
+      "contractSha256": "6606ff62967d092238ca62943246259b3e730c8f5c161c01399c001aff69098f"
+    },
+    {
+      "name": "client.list",
+      "category": "client",
+      "description": "List clients in the workspace",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks client list",
+      "desktopChannel": "mvryks:client:list",
+      "mcpExposedByDefault": true,
+      "inputFields": [],
+      "contractSha256": "ea07e06d4042e2425494d6b42e027d011f752c20b76e33f6ee052917d864d231"
+    },
+    {
+      "name": "codemode.run.finish",
+      "category": "codemode",
+      "description": "Record the outcome of a CodeMode script execution (ok, error, timeout, cancelled)",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "runId",
+        "outcome",
+        "durationMs",
+        "callCount",
+        "outputBytes",
+        "errorTag"
+      ],
+      "contractSha256": "005c540056e80dc26181de4255c946d2b69e029bc7098111d35f6d1894ffe21b"
+    },
+    {
+      "name": "codemode.run.start",
+      "category": "codemode",
+      "description": "Record the start of a CodeMode script execution for correlated audit",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "runId",
+        "scriptSha256",
+        "startedAt"
+      ],
+      "contractSha256": "e12b0d3b1b77ab5401e9d138231dd7681b1894c982d3b9e568c35180c864a4ab"
+    },
+    {
+      "name": "context.assemble",
+      "category": "context",
+      "description": "Assemble authorized legal context (tiers, matter config, firm/lawyer profile, extensions) before a turn",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks context assemble",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "matterIds",
+        "threadId",
+        "purpose"
+      ],
+      "contractSha256": "1feeaafdfb2194f170c46a674d4487083d351c542416129b438bc76018370bc4"
+    },
+    {
+      "name": "context.setFirmPolicy",
+      "category": "context",
+      "description": "Set firm legal context policy (jurisdiction/law defaults) for assembly",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": true,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": true,
+      "errorTags": [
+        "Unauthorized",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks context policy set",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "id",
+        "name",
+        "jurisdiction",
+        "matterTypeSlug",
+        "practiceAreaSlug",
+        "fields",
+        "active"
+      ],
+      "contractSha256": "f03efdf1b0439ebaa78faa7c6ae655b8434f1a905b488f19a52d7cbfc38522b7"
+    },
+    {
+      "name": "context.setLawyerProfile",
+      "category": "context",
+      "description": "Set a lawyer profile's legal context defaults",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks context profile set",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "userHandle",
+        "fields"
+      ],
+      "contractSha256": "7dcc627f3f16722cfec8240bb5928175ee774f9a78094b25eec1c254f9d1cbf5"
+    },
+    {
+      "name": "customField.acceptSuggestion",
+      "category": "customField",
+      "description": "Accept a proposed custom field definition (owner only)",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": true,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": true,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks field accept-suggestion",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "definitionId"
+      ],
+      "contractSha256": "4550e67f7b889f54936dc978c4bc8de798ffec7338d86fb86a320f76737770d4"
+    },
+    {
+      "name": "customField.define",
+      "category": "customField",
+      "description": "Define a typed custom field for core records, matter types, users, or extensions",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": true,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": true,
+      "errorTags": [
+        "Unauthorized",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks field define",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "name",
+        "label",
+        "description",
+        "dataType",
+        "entityKind",
+        "required",
+        "defaultValue",
+        "validationJson",
+        "allowedValues",
+        "matterTypes",
+        "visibility",
+        "editPermission",
+        "approvalRequired",
+        "sourceKind",
+        "sourceRef"
+      ],
+      "contractSha256": "6fddd6ab152e841aeef6363c5a0d84cdbc1b5d99a2d32c5e11c250b89aadffe1"
+    },
+    {
+      "name": "customField.getValues",
+      "category": "customField",
+      "description": "Read custom field values for a matter, client, party, document, task, or hearing",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks field values",
+      "desktopChannel": "mvryks:customField:values",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "entityKind",
+        "entityId"
+      ],
+      "contractSha256": "519290b1cdb5817f41d1c5a6e1bb09d2400280f67342419ee9383751080d5ad4"
+    },
+    {
+      "name": "customField.list",
+      "category": "customField",
+      "description": "List custom field definitions visible to the actor",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks field list",
+      "desktopChannel": "mvryks:customField:list",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "entityKind"
+      ],
+      "contractSha256": "491bc2cb27c0ec437bc6b481dec2adb8388329af8995045cc5221de997780a81"
+    },
+    {
+      "name": "customField.setValue",
+      "category": "customField",
+      "description": "Set a validated custom field value subject to field permissions and approvals",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "ApprovalRequired",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks field set",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "definitionId",
+        "entityKind",
+        "entityId",
+        "value",
+        "approvalId"
+      ],
+      "contractSha256": "093c5207786caa069739500c14197588cb2125dcdc2f602db28cac20d1e483de"
+    },
+    {
+      "name": "customField.suggestDefinition",
+      "category": "customField",
+      "description": "Propose a custom field definition without altering the authoritative definition",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks field suggest",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "payload",
+        "rationale"
+      ],
+      "contractSha256": "d48a87ea712af28a8e6fcb14bacfd32d6567f96b5ac853d5a9029c23a7ac62e8"
+    },
+    {
+      "name": "customField.suggestions",
+      "category": "customField",
+      "description": "List proposed custom field definitions (owner only)",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": true,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": true,
+      "errorTags": [
+        "Unauthorized",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks field suggestions",
+      "mcpExposedByDefault": false,
+      "inputFields": [],
+      "contractSha256": "f0d916d3472a9c18908f0c66dbb0208f8ebbf72167b9daab09ff46f2fbe88858"
+    },
+    {
+      "name": "customField.updateDefinition",
+      "category": "customField",
+      "description": "Update a custom field definition (owner only; agents may only suggest)",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": true,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": true,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks call customField.updateDefinition",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "definitionId",
+        "label",
+        "description",
+        "required",
+        "validationJson",
+        "allowedValues",
+        "matterTypes",
+        "visibility",
+        "editPermission",
+        "approvalRequired",
+        "active"
+      ],
+      "contractSha256": "a4254c3e08f054e1db060662dec23d44a5d3b6b05ba4a4c7e6e06ec97551ee59"
+    },
+    {
+      "name": "dashboard.summary",
+      "category": "dashboard",
+      "description": "Authoritative Home cards: matters, tasks, upcoming events, pending approvals, firm counts",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks dashboard",
+      "desktopChannel": "mvryks:dashboard:summary",
+      "mcpExposedByDefault": false,
+      "inputFields": [],
+      "contractSha256": "cf13174f733f1709a087c5a4e7d4079f25c8fd73067bc369c4f047097406db5a"
+    },
+    {
+      "name": "document.approve",
+      "category": "document",
+      "description": "Transition a document to lawyer_approved or approved_version (owner only)",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": true,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": true,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "ApprovalRequired",
+        "FileConflict",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks document approve",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "documentId",
+        "expectedSha256",
+        "targetLifecycleState",
+        "approvalId"
+      ],
+      "contractSha256": "ebb6dae924c24b7564cf7d7ba4e66d3037cfad1582196b880fd43e4e389e2f74"
+    },
+    {
+      "name": "document.exportPdf",
+      "category": "document",
+      "description": "Export a tracked document to PDF synchronously or asynchronously via JobService",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "ValidationFailed",
+        "FileConflict",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks document export-pdf",
+      "desktopChannel": "mvryks:document:exportPdf",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "documentId",
+        "targetRelativePath"
+      ],
+      "contractSha256": "78560b2637b1c48f2e90c6cb9175da1e6663a824cff349f13be732b9cfce25dc"
+    },
+    {
+      "name": "document.history",
+      "category": "document",
+      "description": "Inspect version history and SHA-256 hashes for a document",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks document history",
+      "desktopChannel": "mvryks:document:history",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "documentId"
+      ],
+      "contractSha256": "72d0cc6e09cf4749ee2c8e9ab8cb681790fdf86d5e7f276adf72fd7ccff1803c"
+    },
+    {
+      "name": "document.list",
+      "category": "document",
+      "description": "List tracked documents on an authorized Matter",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks document list",
+      "desktopChannel": "mvryks:document:list",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "matterId"
+      ],
+      "contractSha256": "56b64a6f9088af68ef78cb8018173df64c16023c5dfa6afdc714b93ae755f765"
+    },
+    {
+      "name": "document.register",
+      "category": "document",
+      "description": "Register, import from bytes, or create a tracked document from content or Euro-Office template",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks document register",
+      "desktopChannel": "mvryks:document:register",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "matterId",
+        "relativePath",
+        "title",
+        "docType",
+        "bytesBase64",
+        "content",
+        "template",
+        "lifecycleState"
+      ],
+      "contractSha256": "8de9d41d21a1996b153241e58f2bba408bc6c9613036058a9677c0a5ca875977"
+    },
+    {
+      "name": "document.resolvePath",
+      "category": "document",
+      "description": "Resolve the absolute local file path for a tracked document",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks document path",
+      "desktopChannel": "mvryks:document:resolvePath",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "documentId"
+      ],
+      "contractSha256": "4213ff145411b5e97adea714eabb056f07bac6e1cff129cab36a4aa86149311b"
+    },
+    {
+      "name": "document.saveBytes",
+      "category": "document",
+      "description": "Commit a new document version from base64-encoded bytes with optimistic SHA-256 concurrency check",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "FileConflict",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks document save-bytes",
+      "desktopChannel": "mvryks:document:saveBytes",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "documentId",
+        "expectedSha256",
+        "bytesBase64",
+        "source",
+        "approvalId"
+      ],
+      "contractSha256": "820e5fc92d30b6cb0903d4c1d07019c8096ed1caf56fe62b56a9a6333556dc13"
+    },
+    {
+      "name": "document.sync",
+      "category": "document",
+      "description": "Sync document SHA-256 from disk and record a new version if changed",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks document sync",
+      "desktopChannel": "mvryks:document:sync",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "documentId"
+      ],
+      "contractSha256": "c3a17101278ceffe0dcd1a6aadbbcaf90e5f849017e57eaff1caa9303e0eea10"
+    },
+    {
+      "name": "editor.close",
+      "category": "editor",
+      "description": "Close an active Euro-Office editor session by token",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks call editor.close",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "token"
+      ],
+      "contractSha256": "38a55596a725084d729af7bc4dec9b517269601012a11e272df1efabed47bd48"
+    },
+    {
+      "name": "editor.getInfo",
+      "category": "editor",
+      "description": "Get metadata for an active Euro-Office editor session by token",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks call editor.getInfo",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "token"
+      ],
+      "contractSha256": "77f01a29fd52031355b579af868dfefe542cfdfa8a4f6c514a1da5f8eead28fa"
+    },
+    {
+      "name": "editor.open",
+      "category": "editor",
+      "description": "Open a Euro-Office document editor session with read-only policy enforcement",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks call editor.open",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "documentId",
+        "readOnly"
+      ],
+      "contractSha256": "cf258886545cd5e8875d10e64eeb9a83bc970038ff6263aa803c47ee47041546"
+    },
+    {
+      "name": "editor.saveBytes",
+      "category": "editor",
+      "description": "Save edited Euro-Office session binary back as a new document version",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "ValidationFailed",
+        "FileConflict",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks call editor.saveBytes",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "token",
+        "documentId",
+        "expectedSha256",
+        "bytesBase64"
+      ],
+      "contractSha256": "9e340050cb753eb3f1fae84bd3dc0b6eee984fa702402104bafb316dd045da0f"
+    },
+    {
+      "name": "extension.candidate.create",
+      "category": "extension",
+      "description": "Copy an extension source into the creator staging workspace as an install candidate",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks extension candidate",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "path",
+        "format"
+      ],
+      "contractSha256": "62a3ff110ef11bc291b8d8b6c03d1bbf41543c3decb3ae3403f97bd9290535d0"
+    },
+    {
+      "name": "extension.contributions",
+      "category": "extension",
+      "description": "List active extension contributions grouped by public contract",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks call extension.contributions",
+      "mcpExposedByDefault": false,
+      "inputFields": [],
+      "contractSha256": "a739dd454d405bb46416415e8be319c6415d3187d0e28eb33a4126637af01ecd"
+    },
+    {
+      "name": "extension.disable",
+      "category": "extension",
+      "description": "Disable an extension, deactivating contributions while preserving contributed data",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": true,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": true,
+      "errorTags": [
+        "NotFound",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks extension disable",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "extensionId"
+      ],
+      "contractSha256": "5aa0cbd6314d397366abce2f2212e4cfe1d926bf492c12d39a9f84c2c3c5e38d"
+    },
+    {
+      "name": "extension.enable",
+      "category": "extension",
+      "description": "Re-enable a disabled extension and restore its contributed fields",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": true,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": true,
+      "errorTags": [
+        "NotFound",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks extension enable",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "extensionId"
+      ],
+      "contractSha256": "98975a95e42ade59f2d0b2ab938aab802badd2179ae129d566c4113f1a4d7e75"
+    },
+    {
+      "name": "extension.inspect",
+      "category": "extension",
+      "description": "Inspect one installed extension, its versions, and its contributions",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks extension inspect",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "extensionId"
+      ],
+      "contractSha256": "070bb7e562807c1b4c018025897233f45fb41aca150545f92557278bb91afa5b"
+    },
+    {
+      "name": "extension.install",
+      "category": "extension",
+      "description": "Install an approved staged extension version (owner only, hash-bound approval required)",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": true,
+        "approvalRequired": true
+      },
+      "actorRequired": true,
+      "ownerOnly": true,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "ApprovalRequired",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks extension install",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "stagingId",
+        "approvalId",
+        "activate"
+      ],
+      "contractSha256": "a9048776cb87f7cb8478a793c18acd076e0d79eb919d3d1a6f9ab49dd62f7b9f"
+    },
+    {
+      "name": "extension.list",
+      "category": "extension",
+      "description": "List installed extensions, versions, trust levels, and lifecycle status",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks extension list",
+      "desktopChannel": "mvryks:extension:list",
+      "mcpExposedByDefault": false,
+      "inputFields": [],
+      "contractSha256": "bd1009e3f338bd4687ea573208c209737e57966eed79907494f3496de36e9ada"
+    },
+    {
+      "name": "extension.propose",
+      "category": "extension",
+      "description": "Propose installation of a staged extension version for human owner approval",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks extension propose",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "stagingId"
+      ],
+      "contractSha256": "dbc644d26f46bc6f0717e444486bbf7fc7dd542f4b6f8411c6c080fd125b8bf7"
+    },
+    {
+      "name": "extension.rollback",
+      "category": "extension",
+      "description": "Roll an extension back to a previously installed version",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": true,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": true,
+      "errorTags": [
+        "NotFound",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks extension rollback",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "extensionId",
+        "version"
+      ],
+      "contractSha256": "23ab0abf18a6f66c509596b8b65a84c792e20b5dcf8d54fea7e5a4aeb616615f"
+    },
+    {
+      "name": "extension.stage",
+      "category": "extension",
+      "description": "Validate and stage an extension candidate in the isolated staging workspace",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks extension stage",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "stagingId"
+      ],
+      "contractSha256": "60048d52a731cbab1cffe3fdd15e8cb2df203c7befeb990b9208d904ec7e17e4"
+    },
+    {
+      "name": "extension.validate",
+      "category": "extension",
+      "description": "Validate an extension manifest, contributions, and artifact hash from a local path",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks extension validate",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "path",
+        "format"
+      ],
+      "contractSha256": "4c5147a5ad63d6fa3e045a4e17fd482f5d8cb975bf2f5b5a256e36d2b4576ca3"
+    },
+    {
+      "name": "hearing.list",
+      "category": "hearing",
+      "description": "List hearings for an authorized Matter",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks hearing list",
+      "desktopChannel": "mvryks:hearing:list",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "matterId"
+      ],
+      "contractSha256": "b077a8a2d7a40ac92ba8413fa54028d345e8b73d608dd9596f20e3d6aa9f816f"
+    },
+    {
+      "name": "hearing.recordOutcome",
+      "category": "hearing",
+      "description": "Record the outcome of a scheduled hearing",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks hearing outcome",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "hearingId",
+        "outcome"
+      ],
+      "contractSha256": "bb3b39fca38e2c74fbc4de0e209b285d29d2223f82ed628e9793914138d219ce"
+    },
+    {
+      "name": "hearing.upsert",
+      "category": "hearing",
+      "description": "Schedule or update a court hearing on an authorized Matter",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks hearing add",
+      "desktopChannel": "mvryks:hearing:upsert",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "id",
+        "matterId",
+        "forum",
+        "caseNumber",
+        "scheduledAt",
+        "purpose",
+        "outcome"
+      ],
+      "contractSha256": "e7628f7bf10cdc3af5e54694138d6349f24c6e3140d1d78694885541d0af369c"
+    },
+    {
+      "name": "jobs.cancel",
+      "category": "jobs",
+      "description": "Cancel a queued or running job",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "job",
+      "supportsCancellation": true,
+      "cliAlias": "mvryks jobs cancel",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "jobId"
+      ],
+      "contractSha256": "29fc95ae16c34ca67bf46a228d6f264795add6ecbb44ede44e0b16c5def8b7a0"
+    },
+    {
+      "name": "jobs.get",
+      "category": "jobs",
+      "description": "Inspect a background job by ID",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "StorageError"
+      ],
+      "executionType": "job",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks jobs get",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "jobId"
+      ],
+      "contractSha256": "d773dee4a1db6afe32aff0143386b3ad5b0d784fad9b38113d9ee17261784cdf"
+    },
+    {
+      "name": "jobs.list",
+      "category": "jobs",
+      "description": "List background jobs visible to the actor",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "StorageError"
+      ],
+      "executionType": "job",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks jobs list",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "matterId",
+        "status",
+        "limit"
+      ],
+      "contractSha256": "d72f46c65bfda7fd382244c260ddee5724ae990bd62a21f20935b23ebc06dbcd"
+    },
+    {
+      "name": "jobs.result",
+      "category": "jobs",
+      "description": "Read the parsed result of a succeeded job",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "job",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks jobs result",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "jobId"
+      ],
+      "contractSha256": "85e250c1a61915a5cd74e8d3129660727cf94fa17c11ecfadcfb77659fe3aa46"
+    },
+    {
+      "name": "jobs.submit",
+      "category": "jobs",
+      "description": "Submit an asynchronous background job (e.g. document.exportPdf)",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "job",
+      "supportsCancellation": true,
+      "cliAlias": "mvryks call jobs.submit",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "kind",
+        "documentId",
+        "targetRelativePath"
+      ],
+      "contractSha256": "ca90c5377cc827cec4f054038ffcf2ae320c00501e99f9d92fd490c021d83c1b"
+    },
+    {
+      "name": "jobs.submitWorker",
+      "category": "jobs",
+      "description": "Run crash-prone OCR/conversion-style work in an isolated child process recorded as a job",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "job",
+      "supportsCancellation": true,
+      "cliAlias": "mvryks call jobs.submitWorker",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "kind",
+        "timeoutMs"
+      ],
+      "contractSha256": "4581ec68a150af2462234684477eeb922447da17ba9e2d49776a3227aa18b0c9"
+    },
+    {
+      "name": "knowledge.indexDocument",
+      "category": "knowledge",
+      "description": "Index a tracked matter document for hybrid retrieval",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks knowledge index",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "matterId",
+        "documentId",
+        "providerId"
+      ],
+      "contractSha256": "56ea032b775924b28a8a67229f23f3f847357b714c60241d0f16b8729919e5ea"
+    },
+    {
+      "name": "knowledge.query",
+      "category": "knowledge",
+      "description": "Query the matter knowledge index with source-linked retrieval hits",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks knowledge query",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "matterId",
+        "query",
+        "limit",
+        "providerId"
+      ],
+      "contractSha256": "6704a21e12285eff4d6823c73fbe32af574f59876bcdb612e59e03e477ccda91"
+    },
+    {
+      "name": "knowledge.removeDocument",
+      "category": "knowledge",
+      "description": "Remove a document from the matter knowledge index",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks knowledge remove",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "documentId"
+      ],
+      "contractSha256": "a6a21b5b2f4c81178cc506c13d4c0490292a39fe3370e10a8c8c56a7c604484b"
+    },
+    {
+      "name": "knowledge.status",
+      "category": "knowledge",
+      "description": "Show knowledge index status for a matter or the firm",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks knowledge status",
+      "desktopChannel": "mvryks:knowledge:status",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "matterId"
+      ],
+      "contractSha256": "f29fb9f795e2f7bb7b062d2ef0ac88705901a729340294396c349c4798605c73"
+    },
+    {
+      "name": "matter.archive",
+      "category": "matter",
+      "description": "Archive a Matter (owner only)",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": true,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": true,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks matter archive",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "matterId"
+      ],
+      "contractSha256": "2295595cf46a423c25261fb6d9cab8ee776397941cf3bf96ad495888cfab9604"
+    },
+    {
+      "name": "matter.assign",
+      "category": "matter",
+      "description": "Assign a staff user to a Matter (owner only)",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": true,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": true,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks matter assign",
+      "desktopChannel": "mvryks:matter:assign",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "matterId",
+        "user"
+      ],
+      "contractSha256": "7fb5693051574483c9e802daeafc2cc5ebd48aa689baba829db023f8160182d1"
+    },
+    {
+      "name": "matter.assignments",
+      "category": "matter",
+      "description": "List staff assignments on an authorized Matter",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks matter assignments",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "matterId"
+      ],
+      "contractSha256": "2fc87f5060e5b7e415c7c007b428ca811733180a37e8e8e8d68f2231621f3a7c"
+    },
+    {
+      "name": "matter.close",
+      "category": "matter",
+      "description": "Close a Matter with optional disposition (owner only)",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": true,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": true,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks matter close",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "matterId",
+        "disposition"
+      ],
+      "contractSha256": "f37a514d59c421dae7751754953cdfd85d9e2a835edcc8fea5df2398dc8d8b4f"
+    },
+    {
+      "name": "matter.context",
+      "category": "matter",
+      "description": "Get full structured context bundle for an authorized Matter",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "skill": "matter-briefing",
+      "cliAlias": "mvryks matter context",
+      "desktopChannel": "mvryks:matter:context",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "matterId"
+      ],
+      "contractSha256": "454543da6e7fb4d00128414247f534a7ecf5ee338303d574b007a5b95de2e546"
+    },
+    {
+      "name": "matter.create_draft",
+      "category": "matter",
+      "description": "Create a new agent_working draft inside an assigned matter",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "ApprovalRequired",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks call matter.create_draft",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "matterId",
+        "relativePath",
+        "title",
+        "content"
+      ],
+      "contractSha256": "7dca662d265ebc49e0b92747e1392a2caa5c45b518e4581a10f74e3fce71c1fb"
+    },
+    {
+      "name": "matter.edit_own_draft",
+      "category": "matter",
+      "description": "Edit an agent_working draft owned by the current assignment",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "ApprovalRequired",
+        "FileConflict",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks call matter.edit_own_draft",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "documentId",
+        "expectedSha256",
+        "content",
+        "approvalId"
+      ],
+      "contractSha256": "88828a24a4f25820f5437cbcb5a841afa9e8bb9d48efbd446a6a998f83bf0f87"
+    },
+    {
+      "name": "matter.extract_text",
+      "category": "matter",
+      "description": "Extract text from an assigned matter document without mutating original evidence",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "ApprovalRequired",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks call matter.extract_text",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "matterId",
+        "documentId"
+      ],
+      "contractSha256": "b1a12de99617549d525ed2a3706a547c2aa959925994ebc5f1a767e04746d16a"
+    },
+    {
+      "name": "matter.folder",
+      "category": "matter",
+      "description": "Resolve the local folder path for an authorized Matter",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks matter folder",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "matterId"
+      ],
+      "contractSha256": "533a1a59b88aa6a2d3edf6a97051f8fb36e6512c261fbb63f8c4c5699711247d"
+    },
+    {
+      "name": "matter.get",
+      "category": "matter",
+      "description": "Get an authorized Matter by ID or slug",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks matter get",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "matterId"
+      ],
+      "contractSha256": "5961f3fb5b9edb568c1d087d1f0f60a31396ccb871d3a0e44115d38840cb154e"
+    },
+    {
+      "name": "matter.legalContext.get",
+      "category": "matter",
+      "description": "Get a Matter's matter type, practice areas, jurisdictions, governing laws, and forums",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks call matter.legalContext.get",
+      "desktopChannel": "mvryks:matter:legalContext",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "matterId"
+      ],
+      "contractSha256": "b0a54e2bc47af4a846d693074f6a8082c8079369aed4a89e4d6abcbaf8e8c24c"
+    },
+    {
+      "name": "matter.list",
+      "category": "matter",
+      "description": "List Matters visible to the acting user",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks matter list",
+      "desktopChannel": "mvryks:matter:list",
+      "mcpExposedByDefault": true,
+      "inputFields": [],
+      "contractSha256": "69d390d6326ab8f7c568de68c5963bfcf30cf1d7e21e6989c629d86ffbb754c1"
+    },
+    {
+      "name": "matter.list_assigned_files",
+      "category": "matter",
+      "description": "List assigned matter files through the policy-enforced file broker",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "ApprovalRequired",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks call matter.list_assigned_files",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "matterId"
+      ],
+      "contractSha256": "3cbc623378476c307d434b4a4485122e79cf11bc9dc649209c3a3da2a0f9fc56"
+    },
+    {
+      "name": "matter.open",
+      "category": "matter",
+      "description": "Open a new Matter (client-linked or notes-first)",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "skill": "matter-intake",
+      "cliAlias": "mvryks matter open",
+      "desktopChannel": "mvryks:matter:open",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "title",
+        "clientId",
+        "summary",
+        "matterTypeId",
+        "practiceAreaIds",
+        "legalContext"
+      ],
+      "contractSha256": "afa1422616b0233f2d1aa2433ed17944a17653b08529e0bf8b6d66b44383ccc1"
+    },
+    {
+      "name": "matter.propose_document_change",
+      "category": "matter",
+      "description": "Create a proposed_change document linked to a target document without altering it",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "ApprovalRequired",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks call matter.propose_document_change",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "targetDocumentId",
+        "proposedContent",
+        "summary",
+        "relativePath"
+      ],
+      "contractSha256": "a9434eb77dac82376ec783c405d3a0023afda5eab1b2d7a385d3fbb1478d31dc"
+    },
+    {
+      "name": "matter.read_document",
+      "category": "matter",
+      "description": "Read a tracked matter document via the file broker",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "ApprovalRequired",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks call matter.read_document",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "matterId",
+        "documentId",
+        "relativePath"
+      ],
+      "contractSha256": "49757eda976b5490191fdf3027832efdae3c806489ed11c2f344f18873bd5eda"
+    },
+    {
+      "name": "matter.read_evidence",
+      "category": "matter",
+      "description": "Read an immutable original_evidence document via the file broker",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "ApprovalRequired",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks call matter.read_evidence",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "matterId",
+        "documentId",
+        "relativePath"
+      ],
+      "contractSha256": "bd164f8f779a9e9deaa110f76716cbb4a69f72d5c83000bfdfcbd82d26e22a44"
+    },
+    {
+      "name": "matter.resolveContext",
+      "category": "matter",
+      "description": "Resolve jurisdiction, governing law, practice area, skill/capability scope, and missing-context clarification prompts using 6-tier precedence",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks call matter.resolveContext",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "matterId",
+        "legalRecords",
+        "matterConfig",
+        "firmPolicies",
+        "lawyerProfile",
+        "extensionDefaults",
+        "agentSuggestions"
+      ],
+      "contractSha256": "97aa9047cfc6630ed371f597dfeb454209dc0662c34084f5d0a6297087569e3b"
+    },
+    {
+      "name": "matter.setLegalContext",
+      "category": "matter",
+      "description": "Set a Matter's matter type, practice areas, jurisdictions, governing laws, and forums",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks call matter.setLegalContext",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "matterId",
+        "jurisdictions",
+        "governingLaws",
+        "forums",
+        "matterTypeId",
+        "practiceAreaIds"
+      ],
+      "contractSha256": "580316564d7f49cc231f023a044447c10edc3e0529ca9053362c67743c7bd9ef"
+    },
+    {
+      "name": "matter.submit_for_approval",
+      "category": "matter",
+      "description": "Submit a document or proposed change for hash-bound owner approval",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "ApprovalRequired",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks call matter.submit_for_approval",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "documentId",
+        "operation",
+        "proposedContent",
+        "targetDocId",
+        "expiresAt"
+      ],
+      "contractSha256": "c3e0205f3e637eb4610a1a60893a782b2a948d911fb3eac20deca204f606239d"
+    },
+    {
+      "name": "matter.summarize",
+      "category": "matter",
+      "description": "Generate a structured summary for an authorized Matter",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "skill": "matter-briefing",
+      "cliAlias": "mvryks matter summarize",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "matterId"
+      ],
+      "contractSha256": "d6cea5f3ea671e9715ce96a7d869ff6ad26caff8eb0890795d8750c3fab3c648"
+    },
+    {
+      "name": "matter.unassign",
+      "category": "matter",
+      "description": "Remove a staff assignment from a Matter (owner only)",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": true,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": true,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks matter unassign",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "matterId",
+        "user"
+      ],
+      "contractSha256": "a89810f5b83ee21f25206b7fd707fce9acb28c798d3ee1657ea603ce5ec621eb"
+    },
+    {
+      "name": "matterType.create",
+      "category": "matterType",
+      "description": "Create a configurable matter type without a schema change (owner only)",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": true,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": true,
+      "errorTags": [
+        "Unauthorized",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks matter-type add",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "slug",
+        "name",
+        "description",
+        "sortOrder"
+      ],
+      "contractSha256": "83836f1c0221ec592c85c08e6f827ef6b680e3bb298486e1fdd3ac64bfd07d35"
+    },
+    {
+      "name": "matterType.list",
+      "category": "matterType",
+      "description": "List configurable matter types",
+      "permissions": {
+        "actorRequired": false,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": false,
+      "ownerOnly": false,
+      "errorTags": [
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks matter-type list",
+      "desktopChannel": "mvryks:matterType:list",
+      "mcpExposedByDefault": false,
+      "inputFields": [],
+      "contractSha256": "7acc19b862b6d7331c2fff059a03c80656a05bb13688b3d191e7bfb43148a64a"
+    },
+    {
+      "name": "matterType.update",
+      "category": "matterType",
+      "description": "Rename, reorder, or deactivate a matter type (owner only)",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": true,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": true,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks call matterType.update",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "matterTypeId",
+        "name",
+        "description",
+        "sortOrder",
+        "active"
+      ],
+      "contractSha256": "e9a950bd754efbbb93ea703a2dd31bf8bbb9befa43d529b52a20800806ad1651"
+    },
+    {
+      "name": "memory.list",
+      "category": "memory",
+      "description": "List structured memory entries with verification state and provenance",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks memory list",
+      "desktopChannel": "mvryks:memory:list",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "scopeKind",
+        "matterId",
+        "category",
+        "verificationState"
+      ],
+      "contractSha256": "53c25822862b1bee329f4052107133ae28894b8f1f5632cc78e3530c4606252a"
+    },
+    {
+      "name": "memory.promote",
+      "category": "memory",
+      "description": "Promote a memory entry; accepted facts and decisions require human approval for agents",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "ApprovalRequired",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks memory promote",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "entryId",
+        "verificationState",
+        "approvalId"
+      ],
+      "contractSha256": "5d9f695ce0a4a23389125069d32a3e77ba11fb4fd7676c3390e75b872142c658"
+    },
+    {
+      "name": "memory.propose",
+      "category": "memory",
+      "description": "Propose a structured matter or firm memory entry with provenance",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "ApprovalRequired",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks memory propose",
+      "desktopChannel": "mvryks:memory:propose",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "scopeKind",
+        "matterId",
+        "category",
+        "content",
+        "sourceRefs",
+        "verificationState",
+        "approvalId"
+      ],
+      "contractSha256": "4f5aa11ec30ac05198f0df4b5ac8ab39333e15805fc534637084fddee99fcfd2"
+    },
+    {
+      "name": "note.add",
+      "category": "note",
+      "description": "Add a working note to an authorized Matter",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "skill": "matter-intake",
+      "cliAlias": "mvryks note add",
+      "desktopChannel": "mvryks:note:add",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "matterId",
+        "title",
+        "body"
+      ],
+      "contractSha256": "7a0e36c1a71923525b5493ac6bc8052fe9866da38e93a1226a84615120a1f957"
+    },
+    {
+      "name": "note.list",
+      "category": "note",
+      "description": "List notes on an authorized Matter",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "skill": "matter-briefing",
+      "cliAlias": "mvryks note list",
+      "desktopChannel": "mvryks:note:list",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "matterId"
+      ],
+      "contractSha256": "2d9937287293290958e26bce81c93bb255896852957d771051d0d94aee25c3cf"
+    },
+    {
+      "name": "party.create",
+      "category": "party",
+      "description": "Create a party (distinct from clients) linked to a deduplicated contact",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks party add",
+      "desktopChannel": "mvryks:party:create",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "name",
+        "kind",
+        "role",
+        "matterId",
+        "email",
+        "phone",
+        "notes"
+      ],
+      "contractSha256": "df03ff63d88344b28ffba94e854e52e3b3ff23dc77de8df83dcf22ba9494d4cc"
+    },
+    {
+      "name": "party.linkToMatter",
+      "category": "party",
+      "description": "Link a party to a Matter with a litigation or transaction role",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks party link",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "partyId",
+        "matterId",
+        "role"
+      ],
+      "contractSha256": "371bccb6792151fbe52b718a42502c3039c86b388556c956b17f3aa2061d2c01"
+    },
+    {
+      "name": "party.list",
+      "category": "party",
+      "description": "List parties visible to the actor, optionally filtered by matter",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks party list",
+      "desktopChannel": "mvryks:party:list",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "matterId"
+      ],
+      "contractSha256": "df400110f088cf90a6b46b8b6a033357ca418540847476bd1f88cb5bcf4d4004"
+    },
+    {
+      "name": "practice.install",
+      "category": "practice",
+      "description": "Install an approved practice configuration plan (owner-only hash-bound approval)",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": true,
+        "approvalRequired": true
+      },
+      "actorRequired": true,
+      "ownerOnly": true,
+      "errorTags": [
+        "NotFound",
+        "ApprovalRequired",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks practice install",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "planJson",
+        "approvalId"
+      ],
+      "contractSha256": "6c155f318cd5e0bd1b18e2016041b6b6b45f5450f28463a621a9d084cda595ae"
+    },
+    {
+      "name": "practice.plan",
+      "category": "practice",
+      "description": "Turn a natural-language practice description into an approvable installation plan",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks practice plan",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "description"
+      ],
+      "contractSha256": "4f9629afdf5eb01bb532dafb76c35beb2e46b2921b639c0657d940c2dc0a3f2a"
+    },
+    {
+      "name": "practiceArea.create",
+      "category": "practiceArea",
+      "description": "Create a configurable practice area (owner only)",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": true,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": true,
+      "errorTags": [
+        "Unauthorized",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks practice-area add",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "slug",
+        "name",
+        "description",
+        "sortOrder"
+      ],
+      "contractSha256": "da17d808bb0fea8fa4a9ad9804a5a617933e513d6446ec11df572c18dc4b9c2d"
+    },
+    {
+      "name": "practiceArea.list",
+      "category": "practiceArea",
+      "description": "List configurable practice areas",
+      "permissions": {
+        "actorRequired": false,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": false,
+      "ownerOnly": false,
+      "errorTags": [
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks practice-area list",
+      "desktopChannel": "mvryks:practiceArea:list",
+      "mcpExposedByDefault": false,
+      "inputFields": [],
+      "contractSha256": "6cf1c87145377e2b6cdafcce5c09512c33265ab33fd0e076f4a8309a547f9873"
+    },
+    {
+      "name": "practiceArea.update",
+      "category": "practiceArea",
+      "description": "Rename or deactivate a practice area (owner only)",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": true,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": true,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks call practiceArea.update",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "practiceAreaId",
+        "name",
+        "description",
+        "sortOrder",
+        "active"
+      ],
+      "contractSha256": "12230ecbd27ed9dd8b23ceefff06316632088a5e8987a30dcc828f2d29cec3a2"
+    },
+    {
+      "name": "provider.credentials.list",
+      "category": "agent",
+      "description": "List shared Pi SDK model provider credential status (no secret keys exposed)",
+      "permissions": {
+        "actorRequired": false,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": false,
+      "ownerOnly": false,
+      "errorTags": [
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks provider list",
+      "desktopChannel": "mvryks:provider:list",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "sharedAgentDir"
+      ],
+      "contractSha256": "03cfd440db38576e71e952621ef716bd887b31422f66eb4bc25bd5436627f420"
+    },
+    {
+      "name": "provider.credentials.remove",
+      "category": "agent",
+      "description": "Remove a shared model provider credential from Pi SDK AuthStorage (owner only)",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": true,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": true,
+      "errorTags": [
+        "ValidationFailed",
+        "NotFound",
+        "Unauthorized",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks provider remove",
+      "desktopChannel": "mvryks:provider:remove",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "providerId",
+        "sharedAgentDir"
+      ],
+      "contractSha256": "4363deb2606ab4f52d8728806f557a2aff80233d59ac3cc8402d4838899b593b"
+    },
+    {
+      "name": "provider.credentials.set",
+      "category": "agent",
+      "description": "Save a shared model provider API key into Pi SDK AuthStorage (owner only)",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": true,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": true,
+      "errorTags": [
+        "ValidationFailed",
+        "NotFound",
+        "Unauthorized",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks provider set",
+      "desktopChannel": "mvryks:provider:set",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "providerId",
+        "apiKey",
+        "env",
+        "sharedAgentDir"
+      ],
+      "contractSha256": "670b65ac2dd4f5dff77b7316f48a7ce5155617d515f64895c1277cf138545bbe"
+    },
+    {
+      "name": "reviewTable.addRow",
+      "category": "reviewTable",
+      "description": "Add a row; agent-generated rows must include source provenance",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks review-table add-row",
+      "desktopChannel": "mvryks:reviewTable:addRow",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "tableId",
+        "cells",
+        "provenance",
+        "status",
+        "confidence"
+      ],
+      "contractSha256": "74707e48751b49e8c95472bbe6bbe6991a71cee3e28869f4c3020cbe97d1e965"
+    },
+    {
+      "name": "reviewTable.approve",
+      "category": "reviewTable",
+      "description": "Approve a review table as a human lawyer (owner only)",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": true,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": true,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks review-table approve",
+      "desktopChannel": "mvryks:reviewTable:approve",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "tableId"
+      ],
+      "contractSha256": "758e7dbd2fc8ec2c4d83cf03b2328d8d4c930d98657175d9d34668aa72da3a54"
+    },
+    {
+      "name": "reviewTable.create",
+      "category": "reviewTable",
+      "description": "Create a shared review table linked to a matter with source provenance",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks review-table create",
+      "desktopChannel": "mvryks:reviewTable:create",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "matterId",
+        "title",
+        "tableKind",
+        "schema",
+        "sourceRef",
+        "rows"
+      ],
+      "contractSha256": "2778a600da19c4dbd920b8599ab36b57dcf5a248285b86e861c54a75bf4d2f8f"
+    },
+    {
+      "name": "reviewTable.get",
+      "category": "reviewTable",
+      "description": "Get a review table with all rows, provenance, comments, and review status",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks review-table get",
+      "desktopChannel": "mvryks:reviewTable:get",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "tableId"
+      ],
+      "contractSha256": "110a9c9ef4c345ce5412833d025199e07f18f680c282bdf08af219a5a6a26988"
+    },
+    {
+      "name": "reviewTable.list",
+      "category": "reviewTable",
+      "description": "List review tables for a matter or across visible matters",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks review-table list",
+      "desktopChannel": "mvryks:reviewTable:list",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "matterId"
+      ],
+      "contractSha256": "1dbf6eeb28595bccab590ab617c46c80f3b9d485d9b83071621ceba835d012c7"
+    },
+    {
+      "name": "reviewTable.updateRow",
+      "category": "reviewTable",
+      "description": "Update row cells, review status, assignment, comments, or confidence",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks review-table update-row",
+      "desktopChannel": "mvryks:reviewTable:updateRow",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "rowId",
+        "cells",
+        "status",
+        "assignedTo",
+        "comment",
+        "provenance",
+        "confidence"
+      ],
+      "contractSha256": "d16b0de1d2e6cfc64b98fa3c8ddf7d1161b8bada2ed287389d1fc64095ee1b4c"
+    },
+    {
+      "name": "schedule.agenda",
+      "category": "schedule",
+      "description": "Unified agenda combining schedule events, hearings, and task due dates",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks schedule agenda",
+      "desktopChannel": "mvryks:schedule:agenda",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "days"
+      ],
+      "contractSha256": "0c88aa0d31e9a31d045b50150bd3ee29e88b2bbfe3255d22526b9b8cb827aeba"
+    },
+    {
+      "name": "schedule.cancel",
+      "category": "schedule",
+      "description": "Cancel a scheduled event",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks schedule cancel",
+      "desktopChannel": "mvryks:schedule:cancel",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "eventId"
+      ],
+      "contractSha256": "409a2db662c154fbbfba59446c9de28e1a0f76207c3c40018ba40b342773bf27"
+    },
+    {
+      "name": "schedule.create",
+      "category": "schedule",
+      "description": "Create a hearing, meeting, appointment, deadline, reminder, or extension event type",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks schedule add",
+      "desktopChannel": "mvryks:schedule:create",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "matterId",
+        "kind",
+        "title",
+        "startsAt",
+        "endsAt",
+        "location",
+        "participants",
+        "extensionId",
+        "metadata"
+      ],
+      "contractSha256": "a4e174ccd43a5f49a8c686625a653f7b58e1064c39a6cddcca3b1355edfe94ab"
+    },
+    {
+      "name": "schedule.list",
+      "category": "schedule",
+      "description": "List scheduled events for a matter or the firm within a time window",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks schedule list",
+      "desktopChannel": "mvryks:schedule:list",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "matterId",
+        "from",
+        "to",
+        "kind"
+      ],
+      "contractSha256": "998d58fe3aa07cf701df4669a889e2317a54f9d2980d5c996c8635b0ba7078cc"
+    },
+    {
+      "name": "service.start",
+      "category": "service",
+      "description": "Start the long-lived headless mvryks application service",
+      "permissions": {
+        "actorRequired": false,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": false,
+      "ownerOnly": false,
+      "errorTags": [
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "runtime",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks service start",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "port",
+        "foreground"
+      ],
+      "contractSha256": "84db0e3bdc51afd9be100a88c04185c29d5c565bd795332879c3c51001b22843"
+    },
+    {
+      "name": "service.status",
+      "category": "service",
+      "description": "Check whether the headless mvryks service is running for the target database",
+      "permissions": {
+        "actorRequired": false,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": false,
+      "ownerOnly": false,
+      "errorTags": [
+        "ShareUnavailable",
+        "StorageError"
+      ],
+      "executionType": "runtime",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks service status",
+      "mcpExposedByDefault": false,
+      "inputFields": [],
+      "contractSha256": "727d1fe7f55d1160400f4ad07d316b31ca2e462820a3c8298bf4129204c4b1ec"
+    },
+    {
+      "name": "service.stop",
+      "category": "service",
+      "description": "Gracefully stop the running mvryks service daemon",
+      "permissions": {
+        "actorRequired": false,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": false,
+      "ownerOnly": false,
+      "errorTags": [
+        "ShareUnavailable",
+        "StorageError"
+      ],
+      "executionType": "runtime",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks service stop",
+      "mcpExposedByDefault": false,
+      "inputFields": [],
+      "contractSha256": "94908044a2d693d6d16fc566a1dd2b085d258dcfcfe9a88f532a3e5b01a3d1dc"
+    },
+    {
+      "name": "system.status",
+      "category": "system",
+      "description": "Show workspace metadata, database path, and active service/Maverick status",
+      "permissions": {
+        "actorRequired": false,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": false,
+      "ownerOnly": false,
+      "errorTags": [
+        "StorageError"
+      ],
+      "executionType": "runtime",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks status",
+      "mcpExposedByDefault": false,
+      "inputFields": [],
+      "contractSha256": "58961eb845d66a36710dde63d26dee58568e1254cb91d394a7e9f9c8630ba643"
+    },
+    {
+      "name": "task.assign",
+      "category": "task",
+      "description": "Assign a task on an authorized Matter",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks task assign",
+      "desktopChannel": "mvryks:task:assign",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "matterId",
+        "title",
+        "description",
+        "assignee",
+        "assigneeIdOrHandle",
+        "dueAt",
+        "priority"
+      ],
+      "contractSha256": "41c50903e1ac7deb56a4077c2f51081837f5260008c34e180707e0f0066b731d"
+    },
+    {
+      "name": "task.list",
+      "category": "task",
+      "description": "List tasks on an authorized Matter",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks task list",
+      "desktopChannel": "mvryks:task:list",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "matterId"
+      ],
+      "contractSha256": "539292105cff8676846014c92e9c0e0a3059aba53bf851ab4de10f9a159ee6a1"
+    },
+    {
+      "name": "task.listAll",
+      "category": "task",
+      "description": "List tasks across the firm with scope, assignee, status and due-date filters",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks task all",
+      "desktopChannel": "mvryks:task:listAll",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "matterId",
+        "status",
+        "scope",
+        "assigneeIdOrHandle",
+        "dueBefore"
+      ],
+      "contractSha256": "28eb8c6d59c635eac71b60755f986c374befd07ed52659dec5f81f80c9ec803e"
+    },
+    {
+      "name": "task.reschedule",
+      "category": "task",
+      "description": "Reschedule or clear a task due date (assignor or owner only)",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks task reschedule",
+      "desktopChannel": "mvryks:task:reschedule",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "taskId",
+        "dueAt"
+      ],
+      "contractSha256": "5570f6f65ff9f75d3b69fe1bf7b1a88ddfaf2ffc066317fc412497f4a6cd3135"
+    },
+    {
+      "name": "task.status",
+      "category": "task",
+      "description": "Update status of a task (open, in_progress, done, cancelled)",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks task status",
+      "desktopChannel": "mvryks:task:status",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "taskId",
+        "status"
+      ],
+      "contractSha256": "7b5191a240a7a98c5b62246f6e9d8932600a95761309020e97e8fb3e674a788e"
+    },
+    {
+      "name": "task.today",
+      "category": "task",
+      "description": "List open and in-progress tasks visible to the actor",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks task today",
+      "mcpExposedByDefault": false,
+      "inputFields": [],
+      "contractSha256": "5cd9ad7250007f0084e43d818911861b936a546c214c7ce8a8ac8ad1b3ddd31e"
+    },
+    {
+      "name": "thread.close",
+      "category": "thread",
+      "description": "Close a thread without deleting its history",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks call thread.close",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "threadId"
+      ],
+      "contractSha256": "88f83b048406b10dda55b335623123e5260a09c566b44f1250a22dbd44565d68"
+    },
+    {
+      "name": "thread.create",
+      "category": "thread",
+      "description": "Create a global, single-matter, or explicitly multi-matter thread with a purpose",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks thread create",
+      "desktopChannel": "mvryks:thread:create",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "title",
+        "purpose",
+        "scope",
+        "matterIds",
+        "agentProfile",
+        "sessionId"
+      ],
+      "contractSha256": "feda5343b4af8df0a7029da693ab44c8fc3b38250c841cdb0b56884f15fb44dd"
+    },
+    {
+      "name": "thread.get",
+      "category": "thread",
+      "description": "Get a thread by ID",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks thread get",
+      "desktopChannel": "mvryks:thread:get",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "threadId"
+      ],
+      "contractSha256": "8e4fa518ae90015642cb90e063af8635bfc221b209c48b49a49d652e30cfadaa"
+    },
+    {
+      "name": "thread.linkMatter",
+      "category": "thread",
+      "description": "Link a thread to a matter after explicit confirmation",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks thread link-matter",
+      "desktopChannel": "mvryks:thread:linkMatter",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "threadId",
+        "matterId",
+        "confirmed"
+      ],
+      "contractSha256": "2c5293523f965134bcfbc9a2e9ca9a3de4e0c22226a48d09223e7e87abb591ce"
+    },
+    {
+      "name": "thread.list",
+      "category": "thread",
+      "description": "List threads visible to the actor with purpose/scope filters",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks thread list",
+      "desktopChannel": "mvryks:thread:list",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "purpose",
+        "scope",
+        "matterId",
+        "activeOnly"
+      ],
+      "contractSha256": "ad90e2239b0d9f5c9458d8834943526d9933311ad3da17b656e07a29126c6f08"
+    },
+    {
+      "name": "thread.updateSummary",
+      "category": "thread",
+      "description": "Store a controlled summary for CaseManager/Firm CRM Manager (never transcript copying)",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks thread summarize",
+      "desktopChannel": "mvryks:thread:updateSummary",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "threadId",
+        "summary",
+        "sessionId"
+      ],
+      "contractSha256": "9975d8664cbb6e37c24cf31c77389e499636731e15d848f98ac83db6c7e6caff"
+    },
+    {
+      "name": "today.queue",
+      "category": "system",
+      "description": "Show combined upcoming calendar and open tasks queue for the actor",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "skill": "matter-briefing",
+      "cliAlias": "mvryks today",
+      "desktopChannel": "mvryks:today:queue",
+      "mcpExposedByDefault": false,
+      "inputFields": [],
+      "contractSha256": "2f0a4ec38f9ab91eeffbc54753706128e116b5fd4c01a7ee01690642bb701adb"
+    },
+    {
+      "name": "workspace.init",
+      "category": "workspace",
+      "description": "Initialize a new mvryks workspace and owner identity",
+      "permissions": {
+        "actorRequired": false,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": false,
+      "ownerOnly": false,
+      "errorTags": [
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks workspace init",
+      "desktopChannel": "mvryks:workspace:init",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "firmName",
+        "rootPath",
+        "ownerHandle",
+        "ownerDisplayName",
+        "ownerEmail"
+      ],
+      "contractSha256": "3049d603954b3dd13d30030aec5ff3938b364c488e893fcead6cce8b29e40f5a"
+    },
+    {
+      "name": "workspace.status",
+      "category": "workspace",
+      "description": "Show initialized workspace metadata",
+      "permissions": {
+        "actorRequired": false,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": false,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks workspace status",
+      "desktopChannel": "mvryks:workspace:status",
+      "mcpExposedByDefault": true,
+      "inputFields": [],
+      "contractSha256": "405148dca32b4b00a71d6a81735c4067dc39b928dee983cfcc63146cf110e92a"
+    },
+    {
+      "name": "workspaceSession.close",
+      "category": "workspaceSession",
+      "description": "Close a workspace session without deleting its matter, threads, or documents",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks workspace-session close",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "sessionId"
+      ],
+      "contractSha256": "31c9027737fd025d81677b82ae6b8a82598b470c88dcc6a3c86807807b79230d"
+    },
+    {
+      "name": "workspaceSession.create",
+      "category": "workspaceSession",
+      "description": "Create a restorable workspace session for a matter",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks workspace-session create",
+      "desktopChannel": "mvryks:workspaceSession:create",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "matterId",
+        "activeThreadId",
+        "selectedView"
+      ],
+      "contractSha256": "8270a7de55eced51207bcd1bc8eaac3fffb1bf6bcc128a706b4e6c9b04c86c36"
+    },
+    {
+      "name": "workspaceSession.get",
+      "category": "workspaceSession",
+      "description": "Get a workspace session's view, tabs, browser and editor state",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks workspace-session get",
+      "desktopChannel": "mvryks:workspaceSession:get",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "sessionId"
+      ],
+      "contractSha256": "ae8682ebe83ce852af5dc17bcbeed118a724e8402d32f4280a9dbc836711e4f8"
+    },
+    {
+      "name": "workspaceSession.list",
+      "category": "workspaceSession",
+      "description": "List restorable workspace sessions",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks workspace-session list",
+      "desktopChannel": "mvryks:workspaceSession:list",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "matterId",
+        "includeClosed"
+      ],
+      "contractSha256": "f91959bfd066ea4ae4fb70a7b9df762205d6cc1050bf6bf86cb0c06637de0059"
+    },
+    {
+      "name": "workspaceSession.update",
+      "category": "workspaceSession",
+      "description": "Persist workspace view, tabs, browser navigation and document/editor references",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks workspace-session update",
+      "desktopChannel": "mvryks:workspaceSession:update",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "sessionId",
+        "activeThreadId",
+        "selectedView",
+        "rightPaneTabs",
+        "activeTab",
+        "browserState",
+        "editorRefs"
+      ],
+      "contractSha256": "1f214f9b0d10d478d1ef40dcf8e4ee6308ab7582d459c2b333bc81f3b36c315f"
+    }
+  ]
+}

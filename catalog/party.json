@@ -1,0 +1,392 @@
+{
+  "category": "party",
+  "capabilityCount": 3,
+  "capabilities": [
+    {
+      "name": "party.create",
+      "category": "party",
+      "description": "Create a party (distinct from clients) linked to a deduplicated contact",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks party add",
+      "desktopChannel": "mvryks:party:create",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "name",
+        "kind",
+        "role",
+        "matterId",
+        "email",
+        "phone",
+        "notes"
+      ],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "kind": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "person",
+                      "organisation"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "role": {
+                "type": "string"
+              },
+              "matterId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "email": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "phone": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "notes": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "role"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "kind": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "person",
+                      "organisation"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "role": {
+                "type": "string"
+              },
+              "matterId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "email": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "phone": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "notes": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "role"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        }
+      }
+    },
+    {
+      "name": "party.linkToMatter",
+      "category": "party",
+      "description": "Link a party to a Matter with a litigation or transaction role",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks party link",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "partyId",
+        "matterId",
+        "role"
+      ],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "partyId": {
+                "type": "string"
+              },
+              "matterId": {
+                "type": "string"
+              },
+              "role": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "partyId",
+              "matterId"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "partyId": {
+                "type": "string"
+              },
+              "matterId": {
+                "type": "string"
+              },
+              "role": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "partyId",
+              "matterId"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        }
+      }
+    },
+    {
+      "name": "party.list",
+      "category": "party",
+      "description": "List parties visible to the actor, optionally filtered by matter",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks party list",
+      "desktopChannel": "mvryks:party:list",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "matterId"
+      ],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "matterId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "matterId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "array"
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "array"
+          },
+          "definitions": {}
+        }
+      }
+    }
+  ]
+}

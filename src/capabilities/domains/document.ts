@@ -26,7 +26,8 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks document register",
+      cliAlias: "mvryks document register",
+      desktopChannel: "mvryks:document:register",
       mcpExposedByDefault: true
     },
     ({ input, actor, assignment }) =>
@@ -70,7 +71,8 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks document list",
+      cliAlias: "mvryks document list",
+      desktopChannel: "mvryks:document:list",
       mcpExposedByDefault: true
     },
     ({ input, actor }) =>
@@ -87,7 +89,8 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks document history",
+      cliAlias: "mvryks document history",
+      desktopChannel: "mvryks:document:history",
       mcpExposedByDefault: true
     },
     ({ input, actor }) =>
@@ -104,7 +107,8 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks document sync",
+      cliAlias: "mvryks document sync",
+      desktopChannel: "mvryks:document:sync",
       mcpExposedByDefault: true
     },
     ({ input, actor }) =>
@@ -121,7 +125,8 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks document path",
+      cliAlias: "mvryks document path",
+      desktopChannel: "mvryks:document:resolvePath",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>
@@ -140,8 +145,9 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks document save-bytes",
-      mcpExposedByDefault: false
+      cliAlias: "mvryks document save-bytes",
+      desktopChannel: "mvryks:document:saveBytes",
+      mcpExposedByDefault: true
     },
     ({ input, actor, assignment }) =>
       DocumentService.use((s) =>
@@ -166,7 +172,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: true, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks document approve",
+      cliAlias: "mvryks document approve",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>
@@ -190,8 +196,9 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks document export-pdf",
-      mcpExposedByDefault: false
+      cliAlias: "mvryks document export-pdf",
+      desktopChannel: "mvryks:document:exportPdf",
+      mcpExposedByDefault: true
     },
     ({ input, actor }) =>
       DocumentService.use((s) =>

@@ -24,7 +24,8 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks thread create",
+      cliAlias: "mvryks thread create",
+      desktopChannel: "mvryks:thread:create",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>
@@ -52,7 +53,8 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks thread list",
+      cliAlias: "mvryks thread list",
+      desktopChannel: "mvryks:thread:list",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>
@@ -78,7 +80,8 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks thread get",
+      cliAlias: "mvryks thread get",
+      desktopChannel: "mvryks:thread:get",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>
@@ -97,7 +100,8 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks thread link-matter",
+      cliAlias: "mvryks thread link-matter",
+      desktopChannel: "mvryks:thread:linkMatter",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>
@@ -122,7 +126,8 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks thread summarize",
+      cliAlias: "mvryks thread summarize",
+      desktopChannel: "mvryks:thread:updateSummary",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>
@@ -147,7 +152,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks thread close",
+      cliAlias: "mvryks call thread.close",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>
@@ -166,7 +171,8 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks workspace-session create",
+      cliAlias: "mvryks workspace-session create",
+      desktopChannel: "mvryks:workspaceSession:create",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>
@@ -191,7 +197,8 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks workspace-session list",
+      cliAlias: "mvryks workspace-session list",
+      desktopChannel: "mvryks:workspaceSession:list",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>
@@ -215,7 +222,8 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks workspace-session get",
+      cliAlias: "mvryks workspace-session get",
+      desktopChannel: "mvryks:workspaceSession:get",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>
@@ -236,7 +244,8 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks workspace-session update",
+      cliAlias: "mvryks workspace-session update",
+      desktopChannel: "mvryks:workspaceSession:update",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>
@@ -265,7 +274,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks workspace-session close",
+      cliAlias: "mvryks workspace-session close",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>

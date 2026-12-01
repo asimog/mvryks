@@ -20,7 +20,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
     permissions: { actorRequired: false, ownerOnly: false, approvalRequired: false },
     executionType: "runtime",
     supportsCancellation: false,
-    cliCommand: "mvryks service start",
+    cliAlias: "mvryks service start",
     mcpExposedByDefault: false
   }),
   defineRuntime({
@@ -33,7 +33,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
     permissions: { actorRequired: false, ownerOnly: false, approvalRequired: false },
     executionType: "runtime",
     supportsCancellation: false,
-    cliCommand: "mvryks service status",
+    cliAlias: "mvryks service status",
     mcpExposedByDefault: false
   }),
   defineRuntime({
@@ -46,7 +46,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
     permissions: { actorRequired: false, ownerOnly: false, approvalRequired: false },
     executionType: "runtime",
     supportsCancellation: false,
-    cliCommand: "mvryks service stop",
+    cliAlias: "mvryks service stop",
     mcpExposedByDefault: false
   }),
 

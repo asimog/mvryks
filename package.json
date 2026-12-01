@@ -17,10 +17,13 @@
   "scripts": {
     "typecheck": "effect-tsgo tsc --noEmit -p tsconfig.json",
     "lint": "effect-tsgo oxlint --type-aware --deny-warnings --disable-nested-config",
-    "test": "vitest run --passWithNoTests --exclude '**/repos/**' --exclude '**/node_modules/**'",
+    "test": "vitest run --exclude '**/repos/**' --exclude '**/node_modules/**'",
     "check:db-owner": "node tools/check-db-owner.mjs",
     "check:arch": "node tools/check-arch.mjs",
-    "check": "npm run typecheck && npm run lint && npm run check:arch && npm test",
+    "check:contracts": "node tools/check-contracts.mjs",
+    "check:generated": "node tools/generate-capabilities.mjs --check",
+    "generate:capabilities": "node tools/generate-capabilities.mjs",
+    "check": "npm run typecheck && npm run lint && npm run check:arch && npm run check:contracts && npm run check:generated && npm test",
     "desktop": "npm run build --workspace=mvryks-desktop && npm run start --workspace=mvryks-desktop",
     "maverick:rpc": "node packages/maverick/dist/rpc-entry.js",
     "prepare": "effect-tsgo patch --typescript --oxlint"

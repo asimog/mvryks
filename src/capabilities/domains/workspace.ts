@@ -23,7 +23,8 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: false, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks workspace init",
+      cliAlias: "mvryks workspace init",
+      desktopChannel: "mvryks:workspace:init",
       mcpExposedByDefault: false
     },
     ({ input }) =>
@@ -48,7 +49,8 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: false, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks workspace status",
+      cliAlias: "mvryks workspace status",
+      desktopChannel: "mvryks:workspace:status",
       mcpExposedByDefault: true
     },
     () => WorkspaceService.use((s) => s.getWorkspace)

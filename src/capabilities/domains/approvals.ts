@@ -23,7 +23,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks approval request",
+      cliAlias: "mvryks approval request",
       mcpExposedByDefault: true
     },
     ({ input, actor, assignment }) =>
@@ -54,8 +54,9 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks approval list",
-      mcpExposedByDefault: false
+      cliAlias: "mvryks approval list",
+      desktopChannel: "mvryks:approval:list",
+      mcpExposedByDefault: true
     },
     ({ input, actor }) =>
       ApprovalService.use((s) =>
@@ -77,7 +78,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: true, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks approval decide",
+      cliAlias: "mvryks approval decide",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>
@@ -100,7 +101,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: true, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks approval revoke",
+      cliAlias: "mvryks approval revoke",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>

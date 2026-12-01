@@ -39,7 +39,8 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks extension list",
+      cliAlias: "mvryks extension list",
+      desktopChannel: "mvryks:extension:list",
       mcpExposedByDefault: false
     },
     () => ExtensionRegistryService.use((s) => s.list)
@@ -55,7 +56,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks extension inspect",
+      cliAlias: "mvryks extension inspect",
       mcpExposedByDefault: false
     },
     ({ input }) => ExtensionRegistryService.use((s) => s.inspect(input.extensionId).pipe(Effect.map((item) => ({ ...item }))))
@@ -71,7 +72,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks extension validate",
+      cliAlias: "mvryks extension validate",
       mcpExposedByDefault: false
     },
     ({ input, assignment }) =>
@@ -99,7 +100,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks extension candidate",
+      cliAlias: "mvryks extension candidate",
       mcpExposedByDefault: false
     },
     ({ input, actor, assignment }) =>
@@ -128,7 +129,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks extension stage",
+      cliAlias: "mvryks extension stage",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>
@@ -152,7 +153,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks extension propose",
+      cliAlias: "mvryks extension propose",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>
@@ -173,7 +174,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: true, approvalRequired: true },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks extension install",
+      cliAlias: "mvryks extension install",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>
@@ -199,7 +200,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: true, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks extension disable",
+      cliAlias: "mvryks extension disable",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>
@@ -220,7 +221,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: true, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks extension enable",
+      cliAlias: "mvryks extension enable",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>
@@ -241,7 +242,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: true, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks extension rollback",
+      cliAlias: "mvryks extension rollback",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>
@@ -266,7 +267,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks extension contributions",
+      cliAlias: "mvryks call extension.contributions",
       mcpExposedByDefault: false
     },
     () => ExtensionRegistryService.use((s) => s.contributions().pipe(Effect.map((items) => items.map((item) => ({ ...item })))))

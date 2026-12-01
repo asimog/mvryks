@@ -1,0 +1,2590 @@
+{
+  "category": "agent",
+  "capabilityCount": 23,
+  "capabilities": [
+    {
+      "name": "agent.abort",
+      "category": "agent",
+      "description": "Abort the active Maverick turn",
+      "permissions": {
+        "actorRequired": false,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": false,
+      "ownerOnly": false,
+      "errorTags": [
+        "ShareUnavailable",
+        "StorageError"
+      ],
+      "executionType": "runtime",
+      "supportsCancellation": true,
+      "cliAlias": "mvryks agent abort",
+      "mcpExposedByDefault": false,
+      "inputFields": [],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "additionalProperties": false
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "additionalProperties": false
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        }
+      }
+    },
+    {
+      "name": "agent.assign",
+      "category": "agent",
+      "description": "Create a TrustedAssignmentContext, provision workspace, and optionally start an isolated worker",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "ValidationFailed",
+        "NotFound",
+        "Unauthorized",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks agent assign",
+      "desktopChannel": "mvryks:agent:assign",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "profileId",
+        "matterIds",
+        "capabilities",
+        "sharedAgentDir",
+        "startWorker",
+        "enforceOsIsolation",
+        "noExtensions"
+      ],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "profileId": {
+                "type": "string"
+              },
+              "matterIds": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "capabilities": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "sharedAgentDir": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "startWorker": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "enforceOsIsolation": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "noExtensions": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "profileId"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "profileId": {
+                "type": "string"
+              },
+              "matterIds": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "capabilities": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "sharedAgentDir": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "startWorker": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "enforceOsIsolation": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "noExtensions": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "profileId"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        }
+      }
+    },
+    {
+      "name": "agent.assignments",
+      "category": "agent",
+      "description": "List assignments and live isolated worker statuses",
+      "permissions": {
+        "actorRequired": false,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": false,
+      "ownerOnly": false,
+      "errorTags": [
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks agent workers",
+      "desktopChannel": "mvryks:agent:assignments",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "profileId",
+        "status"
+      ],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "profileId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "status": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "pending",
+                      "running",
+                      "stopped",
+                      "failed",
+                      "terminated"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "profileId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "status": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "pending",
+                      "running",
+                      "stopped",
+                      "failed",
+                      "terminated"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "array"
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "array"
+          },
+          "definitions": {}
+        }
+      }
+    },
+    {
+      "name": "agent.followUp",
+      "category": "agent",
+      "description": "Queue a follow-up message in an active Maverick session",
+      "permissions": {
+        "actorRequired": false,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": false,
+      "ownerOnly": false,
+      "errorTags": [
+        "ValidationFailed",
+        "ShareUnavailable",
+        "StorageError"
+      ],
+      "executionType": "runtime",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks agent follow-up",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "message",
+        "sessionId"
+      ],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "message": {
+                "type": "string"
+              },
+              "sessionId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "message"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "message": {
+                "type": "string"
+              },
+              "sessionId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "message"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        }
+      }
+    },
+    {
+      "name": "agent.newSession",
+      "category": "agent",
+      "description": "Reset the active Maverick runtime into a fresh session",
+      "permissions": {
+        "actorRequired": false,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": false,
+      "ownerOnly": false,
+      "errorTags": [
+        "ShareUnavailable",
+        "StorageError"
+      ],
+      "executionType": "runtime",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks agent new-session",
+      "mcpExposedByDefault": false,
+      "inputFields": [],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "additionalProperties": false
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "additionalProperties": false
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        }
+      }
+    },
+    {
+      "name": "agent.profile.register",
+      "category": "agent",
+      "description": "Register a custom extensible assignment profile (owner only)",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": true,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": true,
+      "errorTags": [
+        "ValidationFailed",
+        "NotFound",
+        "Unauthorized",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks agent profile register",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "profileId",
+        "displayName",
+        "description",
+        "workspaceMode",
+        "capabilityAllowlist",
+        "policyRuleset",
+        "defaultSkills",
+        "instructionSummary"
+      ],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "profileId": {
+                "type": "string"
+              },
+              "displayName": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "workspaceMode": {
+                "type": "string",
+                "enum": [
+                  "matter",
+                  "creator-staging",
+                  "firm-crm"
+                ]
+              },
+              "capabilityAllowlist": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "policyRuleset": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "defaultSkills": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "instructionSummary": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "profileId",
+              "displayName",
+              "description",
+              "workspaceMode",
+              "capabilityAllowlist"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "profileId": {
+                "type": "string"
+              },
+              "displayName": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "workspaceMode": {
+                "type": "string",
+                "enum": [
+                  "matter",
+                  "creator-staging",
+                  "firm-crm"
+                ]
+              },
+              "capabilityAllowlist": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "policyRuleset": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "defaultSkills": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "instructionSummary": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "profileId",
+              "displayName",
+              "description",
+              "workspaceMode",
+              "capabilityAllowlist"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        }
+      }
+    },
+    {
+      "name": "agent.profiles",
+      "category": "agent",
+      "description": "List built-in and registered extensible assignment profiles",
+      "permissions": {
+        "actorRequired": false,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": false,
+      "ownerOnly": false,
+      "errorTags": [
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks agent profiles",
+      "desktopChannel": "mvryks:agent:profiles",
+      "mcpExposedByDefault": false,
+      "inputFields": [],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "additionalProperties": false
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "additionalProperties": false
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "array"
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "array"
+          },
+          "definitions": {}
+        }
+      }
+    },
+    {
+      "name": "agent.prompt",
+      "category": "agent",
+      "description": "Send a prompt message to an already-started Maverick runtime session",
+      "permissions": {
+        "actorRequired": false,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": false,
+      "ownerOnly": false,
+      "errorTags": [
+        "ValidationFailed",
+        "ShareUnavailable",
+        "StorageError"
+      ],
+      "executionType": "runtime",
+      "supportsCancellation": true,
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "message"
+      ],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "message"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "message"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        }
+      }
+    },
+    {
+      "name": "agent.run",
+      "category": "agent",
+      "description": "Submit a prompt to the supervised Maverick runtime",
+      "permissions": {
+        "actorRequired": false,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": false,
+      "ownerOnly": false,
+      "errorTags": [
+        "ValidationFailed",
+        "ShareUnavailable",
+        "StorageError"
+      ],
+      "executionType": "runtime",
+      "supportsCancellation": true,
+      "cliAlias": "mvryks agent run",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "prompt",
+        "assignmentId",
+        "sessionId",
+        "streamingBehavior",
+        "wait",
+        "matterId",
+        "workspaceCwd",
+        "agentDir"
+      ],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "prompt": {
+                "type": "string"
+              },
+              "assignmentId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "sessionId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "streamingBehavior": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "steer",
+                      "followUp"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "wait": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "matterId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "workspaceCwd": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "agentDir": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "prompt"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "prompt": {
+                "type": "string"
+              },
+              "assignmentId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "sessionId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "streamingBehavior": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "steer",
+                      "followUp"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "wait": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "matterId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "workspaceCwd": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "agentDir": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "prompt"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        }
+      }
+    },
+    {
+      "name": "agent.run.abort",
+      "category": "agent",
+      "description": "Abort a running Maverick agent run by run ID",
+      "permissions": {
+        "actorRequired": false,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": false,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "ShareUnavailable",
+        "StorageError"
+      ],
+      "executionType": "runtime",
+      "supportsCancellation": true,
+      "cliAlias": "mvryks agent run abort",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "runId"
+      ],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "runId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "runId"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "runId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "runId"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        }
+      }
+    },
+    {
+      "name": "agent.run.status",
+      "category": "agent",
+      "description": "Check the status of a Maverick agent run by run ID",
+      "permissions": {
+        "actorRequired": false,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": false,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "ShareUnavailable",
+        "StorageError"
+      ],
+      "executionType": "runtime",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks agent run status",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "runId"
+      ],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "runId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "runId"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "runId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "runId"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        }
+      }
+    },
+    {
+      "name": "agent.session.dispose",
+      "category": "agent",
+      "description": "Dispose an active Maverick session in the supervised runtime",
+      "permissions": {
+        "actorRequired": false,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": false,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "ShareUnavailable",
+        "StorageError"
+      ],
+      "executionType": "runtime",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks agent session dispose",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "sessionId"
+      ],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "sessionId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "sessionId"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "sessionId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "sessionId"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        }
+      }
+    },
+    {
+      "name": "agent.session.fork",
+      "category": "agent",
+      "description": "Fork an existing Maverick session into a new session file",
+      "permissions": {
+        "actorRequired": false,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": false,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "StorageError"
+      ],
+      "executionType": "runtime",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks agent session fork",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "sessionId",
+        "cwd",
+        "targetCwd",
+        "agentDir"
+      ],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "sessionId": {
+                "type": "string"
+              },
+              "cwd": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "targetCwd": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "agentDir": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "sessionId"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "sessionId": {
+                "type": "string"
+              },
+              "cwd": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "targetCwd": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "agentDir": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "sessionId"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        }
+      }
+    },
+    {
+      "name": "agent.session.list",
+      "category": "agent",
+      "description": "List Maverick JSONL sessions for the workspace or all directories",
+      "permissions": {
+        "actorRequired": false,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": false,
+      "ownerOnly": false,
+      "errorTags": [
+        "StorageError"
+      ],
+      "executionType": "runtime",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks agent session list",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "cwd",
+        "agentDir",
+        "all"
+      ],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "cwd": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "agentDir": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "all": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "cwd": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "agentDir": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "all": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "array"
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "array"
+          },
+          "definitions": {}
+        }
+      }
+    },
+    {
+      "name": "agent.session.show",
+      "category": "agent",
+      "description": "Show metadata and entries for a Maverick session by ID or path",
+      "permissions": {
+        "actorRequired": false,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": false,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "StorageError"
+      ],
+      "executionType": "runtime",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks agent session show",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "sessionId",
+        "cwd",
+        "agentDir"
+      ],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "sessionId": {
+                "type": "string"
+              },
+              "cwd": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "agentDir": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "sessionId"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "sessionId": {
+                "type": "string"
+              },
+              "cwd": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "agentDir": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "sessionId"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        }
+      }
+    },
+    {
+      "name": "agent.start",
+      "category": "agent",
+      "description": "Start a supervised Maverick session under an explicit actor and optional Matter",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "ValidationFailed",
+        "ShareUnavailable",
+        "StorageError"
+      ],
+      "executionType": "runtime",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks agent start",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "actor",
+        "workspaceCwd",
+        "matterId",
+        "matterIds",
+        "profileId",
+        "purpose",
+        "threadId",
+        "enforceOsIsolation",
+        "dbPath",
+        "agentDir",
+        "noExtensions",
+        "noSession"
+      ],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "actor": {
+                "type": "string"
+              },
+              "workspaceCwd": {
+                "type": "string"
+              },
+              "matterId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "matterIds": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "profileId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "purpose": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "general",
+                      "research",
+                      "drafting",
+                      "review",
+                      "planning",
+                      "other"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "threadId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "enforceOsIsolation": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "dbPath": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "agentDir": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "noExtensions": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "noSession": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "actor",
+              "workspaceCwd"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "actor": {
+                "type": "string"
+              },
+              "workspaceCwd": {
+                "type": "string"
+              },
+              "matterId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "matterIds": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "profileId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "purpose": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "general",
+                      "research",
+                      "drafting",
+                      "review",
+                      "planning",
+                      "other"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "threadId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "enforceOsIsolation": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "dbPath": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "agentDir": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "noExtensions": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "noSession": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "actor",
+              "workspaceCwd"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        }
+      }
+    },
+    {
+      "name": "agent.status",
+      "category": "agent",
+      "description": "Show Maverick supervisor and active RPC session status",
+      "permissions": {
+        "actorRequired": false,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": false,
+      "ownerOnly": false,
+      "errorTags": [
+        "ShareUnavailable",
+        "StorageError"
+      ],
+      "executionType": "runtime",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks agent status",
+      "mcpExposedByDefault": false,
+      "inputFields": [],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "additionalProperties": false
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "additionalProperties": false
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        }
+      }
+    },
+    {
+      "name": "agent.steer",
+      "category": "agent",
+      "description": "Send a steering message into an active Maverick session",
+      "permissions": {
+        "actorRequired": false,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": false,
+      "ownerOnly": false,
+      "errorTags": [
+        "ValidationFailed",
+        "ShareUnavailable",
+        "StorageError"
+      ],
+      "executionType": "runtime",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks agent steer",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "message",
+        "sessionId"
+      ],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "message": {
+                "type": "string"
+              },
+              "sessionId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "message"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "message": {
+                "type": "string"
+              },
+              "sessionId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "message"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        }
+      }
+    },
+    {
+      "name": "agent.stop",
+      "category": "agent",
+      "description": "Stop the active Maverick runtime session",
+      "permissions": {
+        "actorRequired": false,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": false,
+      "ownerOnly": false,
+      "errorTags": [
+        "ShareUnavailable",
+        "StorageError"
+      ],
+      "executionType": "runtime",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks agent stop",
+      "mcpExposedByDefault": false,
+      "inputFields": [],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "additionalProperties": false
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "additionalProperties": false
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        }
+      }
+    },
+    {
+      "name": "agent.worker.stop",
+      "category": "agent",
+      "description": "Stop/kill an isolated assignment worker process",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks agent worker stop",
+      "desktopChannel": "mvryks:agent:workerStop",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "assignmentId"
+      ],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "assignmentId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "assignmentId"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "assignmentId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "assignmentId"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        }
+      }
+    },
+    {
+      "name": "provider.credentials.list",
+      "category": "agent",
+      "description": "List shared Pi SDK model provider credential status (no secret keys exposed)",
+      "permissions": {
+        "actorRequired": false,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": false,
+      "ownerOnly": false,
+      "errorTags": [
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks provider list",
+      "desktopChannel": "mvryks:provider:list",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "sharedAgentDir"
+      ],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "sharedAgentDir": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "sharedAgentDir": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        }
+      }
+    },
+    {
+      "name": "provider.credentials.remove",
+      "category": "agent",
+      "description": "Remove a shared model provider credential from Pi SDK AuthStorage (owner only)",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": true,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": true,
+      "errorTags": [
+        "ValidationFailed",
+        "NotFound",
+        "Unauthorized",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks provider remove",
+      "desktopChannel": "mvryks:provider:remove",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "providerId",
+        "sharedAgentDir"
+      ],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "providerId": {
+                "type": "string"
+              },
+              "sharedAgentDir": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "providerId"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "providerId": {
+                "type": "string"
+              },
+              "sharedAgentDir": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "providerId"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        }
+      }
+    },
+    {
+      "name": "provider.credentials.set",
+      "category": "agent",
+      "description": "Save a shared model provider API key into Pi SDK AuthStorage (owner only)",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": true,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": true,
+      "errorTags": [
+        "ValidationFailed",
+        "NotFound",
+        "Unauthorized",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks provider set",
+      "desktopChannel": "mvryks:provider:set",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "providerId",
+        "apiKey",
+        "env",
+        "sharedAgentDir"
+      ],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "providerId": {
+                "type": "string"
+              },
+              "apiKey": {
+                "type": "string"
+              },
+              "env": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "sharedAgentDir": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "providerId",
+              "apiKey"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "providerId": {
+                "type": "string"
+              },
+              "apiKey": {
+                "type": "string"
+              },
+              "env": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "sharedAgentDir": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "providerId",
+              "apiKey"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        }
+      }
+    }
+  ]
+}

@@ -25,7 +25,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: true, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks staff add",
+      cliAlias: "mvryks staff add",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>
@@ -48,7 +48,8 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks staff list",
+      cliAlias: "mvryks staff list",
+      desktopChannel: "mvryks:actor:list",
       mcpExposedByDefault: false
     },
     ({ actor }) => ActorService.use((s) => s.listUsers(requireActor(actor, "actor.list")))
@@ -64,7 +65,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: true, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks staff activate",
+      cliAlias: "mvryks staff activate",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>
@@ -88,7 +89,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks auth token create",
+      cliAlias: "mvryks call auth.token.create",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>
@@ -111,7 +112,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks auth token list",
+      cliAlias: "mvryks call auth.token.list",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>
@@ -133,7 +134,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks auth token revoke",
+      cliAlias: "mvryks call auth.token.revoke",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>

@@ -23,8 +23,9 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks memory propose",
-      mcpExposedByDefault: true
+      cliAlias: "mvryks memory propose",
+      desktopChannel: "mvryks:memory:propose",
+      mcpExposedByDefault: false
     },
     ({ input, actor }) =>
       StructuredMemoryService.use((s) =>
@@ -52,8 +53,9 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks memory list",
-      mcpExposedByDefault: true
+      cliAlias: "mvryks memory list",
+      desktopChannel: "mvryks:memory:list",
+      mcpExposedByDefault: false
     },
     ({ input, actor }) =>
       StructuredMemoryService.use((s) =>
@@ -80,7 +82,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks memory promote",
+      cliAlias: "mvryks memory promote",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>

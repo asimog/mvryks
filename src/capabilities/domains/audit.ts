@@ -22,7 +22,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: true, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks audit list",
+      cliAlias: "mvryks audit list",
       mcpExposedByDefault: false
     },
     ({ input }) =>

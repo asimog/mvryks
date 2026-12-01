@@ -25,7 +25,8 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks dashboard",
+      cliAlias: "mvryks dashboard",
+      desktopChannel: "mvryks:dashboard:summary",
       mcpExposedByDefault: false
     },
     ({ actor }) =>
@@ -44,8 +45,9 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks task all",
-      mcpExposedByDefault: true
+      cliAlias: "mvryks task all",
+      desktopChannel: "mvryks:task:listAll",
+      mcpExposedByDefault: false
     },
     ({ input, actor }) =>
       TaskService.use((s) =>
@@ -69,8 +71,9 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks schedule add",
-      mcpExposedByDefault: true
+      cliAlias: "mvryks schedule add",
+      desktopChannel: "mvryks:schedule:create",
+      mcpExposedByDefault: false
     },
     ({ input, actor }) =>
       ScheduleService.use((s) =>
@@ -100,8 +103,9 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks schedule list",
-      mcpExposedByDefault: true
+      cliAlias: "mvryks schedule list",
+      desktopChannel: "mvryks:schedule:list",
+      mcpExposedByDefault: false
     },
     ({ input, actor }) =>
       ScheduleService.use((s) =>
@@ -126,7 +130,8 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks schedule cancel",
+      cliAlias: "mvryks schedule cancel",
+      desktopChannel: "mvryks:schedule:cancel",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>
@@ -143,8 +148,9 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks schedule agenda",
-      mcpExposedByDefault: true
+      cliAlias: "mvryks schedule agenda",
+      desktopChannel: "mvryks:schedule:agenda",
+      mcpExposedByDefault: false
     },
     ({ input, actor }) =>
       ScheduleService.use((s) =>

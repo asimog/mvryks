@@ -23,7 +23,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "job",
       supportsCancellation: true,
-      cliCommand: "mvryks document export-pdf --async",
+      cliAlias: "mvryks call jobs.submit",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>
@@ -46,7 +46,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "job",
       supportsCancellation: false,
-      cliCommand: "mvryks jobs list",
+      cliAlias: "mvryks jobs list",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>
@@ -69,7 +69,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "job",
       supportsCancellation: false,
-      cliCommand: "mvryks jobs get",
+      cliAlias: "mvryks jobs get",
       mcpExposedByDefault: false
     },
     ({ input, actor }) => JobService.use((s) => s.getJob(requireActor(actor, "jobs.get"), input.jobId))
@@ -85,7 +85,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "job",
       supportsCancellation: true,
-      cliCommand: "mvryks jobs cancel",
+      cliAlias: "mvryks jobs cancel",
       mcpExposedByDefault: false
     },
     ({ input, actor }) => JobService.use((s) => s.cancelJob(requireActor(actor, "jobs.cancel"), input.jobId))
@@ -101,7 +101,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "job",
       supportsCancellation: false,
-      cliCommand: "mvryks jobs result",
+      cliAlias: "mvryks jobs result",
       mcpExposedByDefault: false
     },
     ({ input, actor }) => JobService.use((s) => s.getJobResult(requireActor(actor, "jobs.result"), input.jobId))

@@ -1,0 +1,436 @@
+{
+  "category": "workspace",
+  "capabilityCount": 2,
+  "capabilities": [
+    {
+      "name": "workspace.init",
+      "category": "workspace",
+      "description": "Initialize a new mvryks workspace and owner identity",
+      "permissions": {
+        "actorRequired": false,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": false,
+      "ownerOnly": false,
+      "errorTags": [
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks workspace init",
+      "desktopChannel": "mvryks:workspace:init",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "firmName",
+        "rootPath",
+        "ownerHandle",
+        "ownerDisplayName",
+        "ownerEmail"
+      ],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "firmName": {
+                "type": "string"
+              },
+              "rootPath": {
+                "type": "string"
+              },
+              "ownerHandle": {
+                "type": "string"
+              },
+              "ownerDisplayName": {
+                "type": "string"
+              },
+              "ownerEmail": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "firmName",
+              "rootPath",
+              "ownerHandle",
+              "ownerDisplayName"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "firmName": {
+                "type": "string"
+              },
+              "rootPath": {
+                "type": "string"
+              },
+              "ownerHandle": {
+                "type": "string"
+              },
+              "ownerDisplayName": {
+                "type": "string"
+              },
+              "ownerEmail": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "firmName",
+              "rootPath",
+              "ownerHandle",
+              "ownerDisplayName"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "workspace": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "number"
+                  },
+                  "firmName": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "rootPath": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "schemaVersion": {
+                    "type": "number"
+                  },
+                  "createdAt": {
+                    "type": "string"
+                  },
+                  "updatedAt": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "firmName",
+                  "rootPath",
+                  "schemaVersion",
+                  "createdAt",
+                  "updatedAt"
+                ],
+                "additionalProperties": true
+              },
+              "owner": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "displayName": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "email": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "owner",
+                      "staff"
+                    ]
+                  },
+                  "active": {
+                    "type": "boolean"
+                  },
+                  "createdAt": {
+                    "type": "string"
+                  },
+                  "updatedAt": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "handle",
+                  "displayName",
+                  "email",
+                  "role",
+                  "active",
+                  "createdAt",
+                  "updatedAt"
+                ],
+                "additionalProperties": true
+              }
+            },
+            "required": [
+              "workspace",
+              "owner"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "workspace": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "number"
+                  },
+                  "firmName": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "rootPath": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "schemaVersion": {
+                    "type": "number"
+                  },
+                  "createdAt": {
+                    "type": "string"
+                  },
+                  "updatedAt": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "firmName",
+                  "rootPath",
+                  "schemaVersion",
+                  "createdAt",
+                  "updatedAt"
+                ],
+                "additionalProperties": true
+              },
+              "owner": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "displayName": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "email": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "owner",
+                      "staff"
+                    ]
+                  },
+                  "active": {
+                    "type": "boolean"
+                  },
+                  "createdAt": {
+                    "type": "string"
+                  },
+                  "updatedAt": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "handle",
+                  "displayName",
+                  "email",
+                  "role",
+                  "active",
+                  "createdAt",
+                  "updatedAt"
+                ],
+                "additionalProperties": true
+              }
+            },
+            "required": [
+              "workspace",
+              "owner"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      }
+    },
+    {
+      "name": "workspace.status",
+      "category": "workspace",
+      "description": "Show initialized workspace metadata",
+      "permissions": {
+        "actorRequired": false,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": false,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks workspace status",
+      "desktopChannel": "mvryks:workspace:status",
+      "mcpExposedByDefault": true,
+      "inputFields": [],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "additionalProperties": false
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "additionalProperties": false
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "number"
+              },
+              "firmName": {
+                "type": "string",
+                "minLength": 1
+              },
+              "rootPath": {
+                "type": "string",
+                "minLength": 1
+              },
+              "schemaVersion": {
+                "type": "number"
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "firmName",
+              "rootPath",
+              "schemaVersion",
+              "createdAt",
+              "updatedAt"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "number"
+              },
+              "firmName": {
+                "type": "string",
+                "minLength": 1
+              },
+              "rootPath": {
+                "type": "string",
+                "minLength": 1
+              },
+              "schemaVersion": {
+                "type": "number"
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "firmName",
+              "rootPath",
+              "schemaVersion",
+              "createdAt",
+              "updatedAt"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      }
+    }
+  ]
+}

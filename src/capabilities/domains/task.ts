@@ -23,7 +23,8 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks task assign",
+      cliAlias: "mvryks task assign",
+      desktopChannel: "mvryks:task:assign",
       mcpExposedByDefault: true
     },
     ({ input, actor }) => {
@@ -51,7 +52,8 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks task list",
+      cliAlias: "mvryks task list",
+      desktopChannel: "mvryks:task:list",
       mcpExposedByDefault: true
     },
     ({ input, actor }) => TaskService.use((s) => s.listTasks(requireActor(actor, "task.list"), input.matterId))
@@ -67,7 +69,8 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks task status",
+      cliAlias: "mvryks task status",
+      desktopChannel: "mvryks:task:status",
       mcpExposedByDefault: true
     },
     ({ input, actor }) =>
@@ -84,7 +87,8 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks task reschedule",
+      cliAlias: "mvryks task reschedule",
+      desktopChannel: "mvryks:task:reschedule",
       mcpExposedByDefault: true
     },
     ({ input, actor }) =>
@@ -101,7 +105,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks task today",
+      cliAlias: "mvryks task today",
       mcpExposedByDefault: false
     },
     ({ actor }) => TaskService.use((s) => s.getTodayQueue(requireActor(actor, "task.today")))

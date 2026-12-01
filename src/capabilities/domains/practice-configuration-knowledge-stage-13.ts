@@ -25,7 +25,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks practice plan",
+      cliAlias: "mvryks practice plan",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>
@@ -46,7 +46,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: true, approvalRequired: true },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks practice install",
+      cliAlias: "mvryks practice install",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>
@@ -71,7 +71,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks knowledge index",
+      cliAlias: "mvryks knowledge index",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>
@@ -97,8 +97,8 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks knowledge query",
-      mcpExposedByDefault: true
+      cliAlias: "mvryks knowledge query",
+      mcpExposedByDefault: false
     },
     ({ input, actor }) =>
       KnowledgeService.use((s) =>
@@ -122,7 +122,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks knowledge remove",
+      cliAlias: "mvryks knowledge remove",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>
@@ -144,7 +144,8 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks knowledge status",
+      cliAlias: "mvryks knowledge status",
+      desktopChannel: "mvryks:knowledge:status",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>
@@ -168,7 +169,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks authority record",
+      cliAlias: "mvryks authority record",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>
@@ -200,7 +201,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks authority list",
+      cliAlias: "mvryks authority list",
       mcpExposedByDefault: false
     },
     () => LegalAuthorityService.use((s) => s.list)
@@ -216,7 +217,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks authority resolve",
+      cliAlias: "mvryks authority resolve",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>
@@ -237,7 +238,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks authority compare",
+      cliAlias: "mvryks authority compare",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>

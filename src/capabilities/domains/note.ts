@@ -23,8 +23,9 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      relatedSkill: "matter-intake",
-      cliCommand: "mvryks note add",
+      skill: "matter-intake",
+      cliAlias: "mvryks note add",
+      desktopChannel: "mvryks:note:add",
       mcpExposedByDefault: true
     },
     ({ input, actor }) => NoteService.use((s) => s.addNote(requireActor(actor, "note.add"), input))
@@ -40,8 +41,9 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      relatedSkill: "matter-briefing",
-      cliCommand: "mvryks note list",
+      skill: "matter-briefing",
+      cliAlias: "mvryks note list",
+      desktopChannel: "mvryks:note:list",
       mcpExposedByDefault: true
     },
     ({ input, actor }) => NoteService.use((s) => s.listNotes(requireActor(actor, "note.list"), input.matterId))

@@ -1,0 +1,1222 @@
+{
+  "category": "editor",
+  "capabilityCount": 4,
+  "capabilities": [
+    {
+      "name": "editor.close",
+      "category": "editor",
+      "description": "Close an active Euro-Office editor session by token",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks call editor.close",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "token"
+      ],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "token": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "token"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "token": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "token"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "closed": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "closed"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "closed": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "closed"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      }
+    },
+    {
+      "name": "editor.getInfo",
+      "category": "editor",
+      "description": "Get metadata for an active Euro-Office editor session by token",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks call editor.getInfo",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "token"
+      ],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "token": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "token"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "token": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "token"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "token": {
+                "type": "string"
+              },
+              "documentId": {
+                "type": "string"
+              },
+              "relativePath": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "word",
+                  "cell",
+                  "pdf"
+                ]
+              },
+              "fileType": {
+                "type": "string"
+              },
+              "readOnly": {
+                "type": "boolean"
+              },
+              "actorHandle": {
+                "type": "string"
+              },
+              "actorName": {
+                "type": "string"
+              },
+              "baseSha256": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "token",
+              "documentId",
+              "relativePath",
+              "name",
+              "kind",
+              "fileType",
+              "readOnly",
+              "actorHandle",
+              "actorName",
+              "baseSha256"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "token": {
+                "type": "string"
+              },
+              "documentId": {
+                "type": "string"
+              },
+              "relativePath": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "word",
+                  "cell",
+                  "pdf"
+                ]
+              },
+              "fileType": {
+                "type": "string"
+              },
+              "readOnly": {
+                "type": "boolean"
+              },
+              "actorHandle": {
+                "type": "string"
+              },
+              "actorName": {
+                "type": "string"
+              },
+              "baseSha256": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "token",
+              "documentId",
+              "relativePath",
+              "name",
+              "kind",
+              "fileType",
+              "readOnly",
+              "actorHandle",
+              "actorName",
+              "baseSha256"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      }
+    },
+    {
+      "name": "editor.open",
+      "category": "editor",
+      "description": "Open a Euro-Office document editor session with read-only policy enforcement",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks call editor.open",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "documentId",
+        "readOnly"
+      ],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "documentId": {
+                "type": "string"
+              },
+              "readOnly": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "documentId"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "documentId": {
+                "type": "string"
+              },
+              "readOnly": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "documentId"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "token": {
+                "type": "string"
+              },
+              "document": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "matterId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "relativePath": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "docType": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "draft",
+                      "in_review",
+                      "approved"
+                    ]
+                  },
+                  "lifecycleState": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "original_evidence",
+                          "lawyer_approved",
+                          "agent_working",
+                          "proposed_change",
+                          "approved_version"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "originKind": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "ownerAssignmentId": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "ownerWorkerId": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "parentDocumentId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "parentVersionNo": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "createdBy": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "createdAt": {
+                    "type": "string"
+                  },
+                  "updatedAt": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "matterId",
+                  "relativePath",
+                  "title",
+                  "docType",
+                  "status",
+                  "createdBy",
+                  "createdAt",
+                  "updatedAt"
+                ],
+                "additionalProperties": true
+              },
+              "latestVersion": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "documentId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "versionNo": {
+                    "type": "number"
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "byteSize": {
+                    "type": "number"
+                  },
+                  "mtimeMs": {
+                    "type": "number"
+                  },
+                  "source": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "lifecycleState": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "original_evidence",
+                          "lawyer_approved",
+                          "agent_working",
+                          "proposed_change",
+                          "approved_version"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "assignmentId": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "workerId": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "approvalId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "createdBy": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "createdAt": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "documentId",
+                  "versionNo",
+                  "sha256",
+                  "byteSize",
+                  "mtimeMs",
+                  "source",
+                  "createdBy",
+                  "createdAt"
+                ],
+                "additionalProperties": true
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "word",
+                  "cell",
+                  "pdf"
+                ]
+              },
+              "fileType": {
+                "type": "string"
+              },
+              "readOnly": {
+                "type": "boolean"
+              },
+              "baseSha256": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "token",
+              "document",
+              "latestVersion",
+              "kind",
+              "fileType",
+              "readOnly",
+              "baseSha256"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "token": {
+                "type": "string"
+              },
+              "document": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "matterId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "relativePath": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "docType": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "draft",
+                      "in_review",
+                      "approved"
+                    ]
+                  },
+                  "lifecycleState": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "original_evidence",
+                          "lawyer_approved",
+                          "agent_working",
+                          "proposed_change",
+                          "approved_version"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "originKind": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "ownerAssignmentId": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "ownerWorkerId": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "parentDocumentId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "parentVersionNo": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "createdBy": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "createdAt": {
+                    "type": "string"
+                  },
+                  "updatedAt": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "matterId",
+                  "relativePath",
+                  "title",
+                  "docType",
+                  "status",
+                  "createdBy",
+                  "createdAt",
+                  "updatedAt"
+                ],
+                "additionalProperties": true
+              },
+              "latestVersion": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "documentId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "versionNo": {
+                    "type": "number"
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "byteSize": {
+                    "type": "number"
+                  },
+                  "mtimeMs": {
+                    "type": "number"
+                  },
+                  "source": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "lifecycleState": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "original_evidence",
+                          "lawyer_approved",
+                          "agent_working",
+                          "proposed_change",
+                          "approved_version"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "assignmentId": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "workerId": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "approvalId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "createdBy": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "createdAt": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "documentId",
+                  "versionNo",
+                  "sha256",
+                  "byteSize",
+                  "mtimeMs",
+                  "source",
+                  "createdBy",
+                  "createdAt"
+                ],
+                "additionalProperties": true
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "word",
+                  "cell",
+                  "pdf"
+                ]
+              },
+              "fileType": {
+                "type": "string"
+              },
+              "readOnly": {
+                "type": "boolean"
+              },
+              "baseSha256": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "token",
+              "document",
+              "latestVersion",
+              "kind",
+              "fileType",
+              "readOnly",
+              "baseSha256"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      }
+    },
+    {
+      "name": "editor.saveBytes",
+      "category": "editor",
+      "description": "Save edited Euro-Office session binary back as a new document version",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "ValidationFailed",
+        "FileConflict",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks call editor.saveBytes",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "token",
+        "documentId",
+        "expectedSha256",
+        "bytesBase64"
+      ],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "token": {
+                "type": "string"
+              },
+              "documentId": {
+                "type": "string"
+              },
+              "expectedSha256": {
+                "type": "string"
+              },
+              "bytesBase64": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "token",
+              "documentId",
+              "expectedSha256",
+              "bytesBase64"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "token": {
+                "type": "string"
+              },
+              "documentId": {
+                "type": "string"
+              },
+              "expectedSha256": {
+                "type": "string"
+              },
+              "bytesBase64": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "token",
+              "documentId",
+              "expectedSha256",
+              "bytesBase64"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "documentId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "versionNo": {
+                "type": "number"
+              },
+              "sha256": {
+                "type": "string",
+                "minLength": 1
+              },
+              "byteSize": {
+                "type": "number"
+              },
+              "mtimeMs": {
+                "type": "number"
+              },
+              "source": {
+                "type": "string",
+                "minLength": 1
+              },
+              "lifecycleState": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "original_evidence",
+                      "lawyer_approved",
+                      "agent_working",
+                      "proposed_change",
+                      "approved_version"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "assignmentId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "workerId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "approvalId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "createdBy": {
+                "type": "string",
+                "minLength": 1
+              },
+              "createdAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "documentId",
+              "versionNo",
+              "sha256",
+              "byteSize",
+              "mtimeMs",
+              "source",
+              "createdBy",
+              "createdAt"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "documentId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "versionNo": {
+                "type": "number"
+              },
+              "sha256": {
+                "type": "string",
+                "minLength": 1
+              },
+              "byteSize": {
+                "type": "number"
+              },
+              "mtimeMs": {
+                "type": "number"
+              },
+              "source": {
+                "type": "string",
+                "minLength": 1
+              },
+              "lifecycleState": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "original_evidence",
+                      "lawyer_approved",
+                      "agent_working",
+                      "proposed_change",
+                      "approved_version"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "assignmentId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "workerId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "approvalId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "createdBy": {
+                "type": "string",
+                "minLength": 1
+              },
+              "createdAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "documentId",
+              "versionNo",
+              "sha256",
+              "byteSize",
+              "mtimeMs",
+              "source",
+              "createdBy",
+              "createdAt"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      }
+    }
+  ]
+}

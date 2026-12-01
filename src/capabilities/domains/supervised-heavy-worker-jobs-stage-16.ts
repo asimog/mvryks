@@ -26,7 +26,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "job",
       supportsCancellation: true,
-      cliCommand: "mvryks jobs worker",
+      cliAlias: "mvryks call jobs.submitWorker",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>

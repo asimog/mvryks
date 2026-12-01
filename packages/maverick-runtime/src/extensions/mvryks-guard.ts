@@ -4,6 +4,7 @@
  */
 
 import type { ExtensionFactory } from "maverick";
+import { MCP_TOOL_CAPABILITIES } from "../generated/mcp-tools.generated.js";
 
 const BLOCKED_BYPASS_TOOLS = new Set([
   "bash",
@@ -26,44 +27,6 @@ const CREATOR_ALLOWED_DEV_TOOLS = new Set([
   "grep",
   "ls",
 ]);
-
-const MCP_TOOL_CAPABILITIES: Readonly<Record<string, string>> = {
-  workspace_status: "workspace.status",
-  client_list: "client.list",
-  client_create: "client.create",
-  matter_list: "matter.list",
-  matter_open: "matter.open",
-  matter_get_context: "matter.context",
-  matter_resolve_context: "matter.resolveContext",
-  matter_summarize: "matter.summarize",
-  note_add: "note.add",
-  note_list: "note.list",
-  task_assign: "task.assign",
-  task_update_status: "task.status",
-  task_reschedule: "task.reschedule",
-  task_list: "task.list",
-  hearing_upsert: "hearing.upsert",
-  hearing_list: "hearing.list",
-  calendar_upcoming: "calendar.upcoming",
-  document_register: "document.register",
-  document_list: "document.list",
-  document_history: "document.history",
-  document_sync: "document.sync",
-  document_save_bytes: "document.saveBytes",
-  document_export_pdf_job: "document.exportPdf",
-  matter_list_assigned_files: "matter.list_assigned_files",
-  matter_read_evidence: "matter.read_evidence",
-  matter_read_document: "matter.read_document",
-  matter_extract_text: "matter.extract_text",
-  matter_create_draft: "matter.create_draft",
-  matter_edit_own_draft: "matter.edit_own_draft",
-  matter_propose_document_change: "matter.propose_document_change",
-  matter_submit_for_approval: "matter.submit_for_approval",
-  approval_request: "approval.request",
-  approval_list: "approval.list",
-  approval_decide: "approval.decide",
-  capability_execute: "capabilities.list",
-};
 
 const isCapabilityAllowed = (allowed: ReadonlyArray<string>, capability: string): boolean =>
   allowed.some(

@@ -2,10 +2,10 @@
 import { defineExecutable } from "../catalogue-core.ts";
 import type { CapabilityEntry } from "../catalogue-core.ts";
 import { CapabilitiesListInputSchema, GenericArrayOutputSchema, CapabilitiesSearchInputSchema, CapabilitiesDescribeInputSchema, CapabilityDescriptorOutputSchema } from "../schemas.ts";
-import { listCapabilities, searchCapabilities, describeCapabilityEffect } from "../capability-registry.ts";
 import * as Effect from "effect/Effect";
 
 export const entries: ReadonlyArray<CapabilityEntry> = [
+
 
 
 
@@ -23,12 +23,12 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: false, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks capabilities list",
+      cliAlias: "mvryks capabilities list",
       mcpExposedByDefault: false
     },
-    ({ input, actor }) =>
+    ({ input, actor, catalogue }) =>
       Effect.sync(() =>
-        listCapabilities({
+        catalogue.list({
           ...(input.category !== undefined ? { category: input.category } : {}),
           ...(actor ? { actorRole: actor.role } : {})
         })
@@ -45,12 +45,12 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: false, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks capabilities search",
+      cliAlias: "mvryks capabilities search",
       mcpExposedByDefault: false
     },
-    ({ input, actor }) =>
+    ({ input, actor, catalogue }) =>
       Effect.sync(() =>
-        searchCapabilities(input.query, actor ? { actorRole: actor.role } : undefined)
+        catalogue.search(input.query, actor ? { actorRole: actor.role } : undefined)
       )
   ),
   defineExecutable(
@@ -64,12 +64,11 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: false, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks capabilities describe",
+      cliAlias: "mvryks capabilities describe",
       mcpExposedByDefault: false
     },
-    ({ input, actor }) => describeCapabilityEffect(input.name, actor)
+    ({ input, actor, catalogue }) => catalogue.describeEffect(input.name, actor)
   ),
-
 
 
 

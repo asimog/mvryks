@@ -1,6 +1,7 @@
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import type * as Option from "effect/Option"
 import * as fs from "node:fs"
 import { Argument, Command, Flag } from "effect/cli"
 import { ValidationFailed } from "../domain/errors.ts"
@@ -29,6 +30,46 @@ const optStringFlag = (name: string, description: string) =>
 
 const optStringArg = (name: string, description: string) =>
   Argument.String(name).pipe(Argument.withDescription(description), Argument.optional)
+
+/**
+ * Thin capability adapter: the CLI owns no business logic, only flag shaping.
+ * `--input <file|->` supplies the payload for commands without typed flags.
+ */
+const inputOnly = (name: string, capability: string, description: string) =>
+  Command.make(
+    name,
+    {},
+    Effect.fn(`cli.${capability}`)(function*() {
+      const ctx = yield* readCliContext
+      yield* executeCapability({ capability, payload: ctx.inputData })
+    })
+  ).pipe(Command.withDescription(description))
+
+const runCapabilityCommand = (
+  capabilityFlag: Option.Option<string>,
+  capabilityArg: Option.Option<string>,
+  payloadFlag: Option.Option<string>
+) =>
+  Effect.gen(function*() {
+    const ctx = yield* readCliContext
+    const capability = (
+      yield* requireString(capabilityFlag, ctx.inputData, "capability", "<capability>", capabilityArg)
+    ).trim()
+    const payloadText = pickString(payloadFlag, ctx.inputData, "payload")
+    const payload = payloadText
+      ? yield* Effect.try({
+          try: () => JSON.parse(payloadText) as unknown,
+          catch: (err) =>
+            new ValidationFailed({
+              field: "payload",
+              reason: err instanceof Error ? err.message : String(err)
+            })
+        })
+      : typeof ctx.inputData === "object" && ctx.inputData !== null
+        ? ctx.inputData
+        : {}
+    yield* executeCapability({ capability, payload })
+  })
 
 // ---------------------------------------------------------------------------
 // Top-level status & today
@@ -896,6 +937,84 @@ const documentPath = Command.make(
   })
 ).pipe(Command.withDescription("Resolve absolute file path for a document"))
 
+const documentSaveBytes = Command.make(
+  "save-bytes",
+  {
+    idArg: optStringArg("document-id", "Document ID"),
+    documentId: optStringFlag("document-id", "Document ID"),
+    expectedSha: optStringFlag("expected-sha256", "Expected current SHA-256"),
+    bytesBase64: optStringFlag("bytes-base64", "Base64-encoded new document bytes"),
+    source: optStringFlag("source", "Optional local file to upload as the new version"),
+    approvalId: optStringFlag("approval-id", "Optional approval ID")
+  },
+  Effect.fn("cli.document.saveBytes")(function*(opts) {
+    const ctx = yield* readCliContext
+    const documentId = yield* requireString(opts.documentId, ctx.inputData, "documentId", "--document-id", opts.idArg)
+    const expectedSha256 = yield* requireString(opts.expectedSha, ctx.inputData, "expectedSha256", "--expected-sha256")
+    const approvalId = pickString(opts.approvalId, ctx.inputData, "approvalId")
+    const source = pickString(opts.source, ctx.inputData, "source")
+    let bytesBase64 = pickString(opts.bytesBase64, ctx.inputData, "bytesBase64")
+    if (bytesBase64 === undefined && source !== undefined) {
+      const fileBytes = yield* Effect.try({
+        try: () => fs.readFileSync(source),
+        catch: (err) =>
+          new ValidationFailed({
+            field: "source",
+            reason: `Unable to read local file "${source}": ${err instanceof Error ? err.message : String(err)}`
+          })
+      })
+      bytesBase64 = Buffer.from(fileBytes).toString("base64")
+    }
+    if (bytesBase64 === undefined) {
+      return yield* new ValidationFailed({
+        field: "bytesBase64",
+        reason: "Provide --bytes-base64 or --source"
+      })
+    }
+    yield* executeCapability({
+      capability: "document.saveBytes",
+      payload: {
+        documentId,
+        expectedSha256,
+        bytesBase64,
+        ...(approvalId !== undefined ? { approvalId } : {})
+      }
+    })
+  })
+).pipe(Command.withDescription("Commit a new document version from base64 bytes or a local file"))
+
+const documentApprove = Command.make(
+  "approve",
+  {
+    idArg: optStringArg("document-id", "Document ID"),
+    documentId: optStringFlag("document-id", "Document ID"),
+    expectedSha: optStringFlag("expected-sha256", "Expected current SHA-256"),
+    targetState: Flag.Literals("target-state", ["lawyer_approved", "approved_version"]).pipe(
+      Flag.withDescription("Target lifecycle state"),
+      Flag.optional
+    ),
+    approvalId: optStringFlag("approval-id", "Optional approval ID")
+  },
+  Effect.fn("cli.document.approve")(function*(opts) {
+    const ctx = yield* readCliContext
+    const documentId = yield* requireString(opts.documentId, ctx.inputData, "documentId", "--document-id", opts.idArg)
+    const expectedSha256 = yield* requireString(opts.expectedSha, ctx.inputData, "expectedSha256", "--expected-sha256")
+    const target = pickString(opts.targetState, ctx.inputData, "targetLifecycleState")
+    const targetLifecycleState: "lawyer_approved" | "approved_version" | undefined =
+      target === "lawyer_approved" || target === "approved_version" ? target : undefined
+    const approvalId = pickString(opts.approvalId, ctx.inputData, "approvalId")
+    yield* executeCapability({
+      capability: "document.approve",
+      payload: {
+        documentId,
+        expectedSha256,
+        ...(targetLifecycleState !== undefined ? { targetLifecycleState } : {}),
+        ...(approvalId !== undefined ? { approvalId } : {})
+      }
+    })
+  })
+).pipe(Command.withDescription("Approve a document version (owner only)"))
+
 const documentExportPdf = Command.make(
   "export-pdf",
   {
@@ -934,7 +1053,16 @@ const documentExportPdf = Command.make(
 
 const documentCmd = Command.make("document").pipe(
   Command.withDescription("Manage local Matter documents and versions"),
-  Command.withSubcommands([documentRegister, documentList, documentHistory, documentSync, documentPath, documentExportPdf])
+  Command.withSubcommands([
+    documentRegister,
+    documentList,
+    documentHistory,
+    documentSync,
+    documentPath,
+    documentSaveBytes,
+    documentApprove,
+    documentExportPdf
+  ])
 )
 
 // ---------------------------------------------------------------------------
@@ -1255,24 +1383,7 @@ const capabilitiesRun = Command.make(
     payloadFlag: optStringFlag("payload", "JSON payload")
   },
   Effect.fn("cli.capabilities.run")(function*(opts) {
-    const ctx = yield* readCliContext
-    const capability = (
-      yield* requireString(opts.nameFlag, ctx.inputData, "capability", "<capability>", opts.nameArg)
-    ).trim()
-    const payloadText = pickString(opts.payloadFlag, ctx.inputData, "payload")
-    const payload = payloadText
-      ? yield* Effect.try({
-          try: () => JSON.parse(payloadText) as unknown,
-          catch: (err) =>
-            new ValidationFailed({
-              field: "payload",
-              reason: err instanceof Error ? err.message : String(err)
-            })
-        })
-      : typeof ctx.inputData === "object" && ctx.inputData !== null
-        ? ctx.inputData
-        : {}
-    yield* executeCapability({ capability, payload })
+    yield* runCapabilityCommand(opts.nameFlag, opts.nameArg, opts.payloadFlag)
   })
 ).pipe(Command.withDescription("Execute any catalogued capability by name or CLI command"))
 
@@ -1588,6 +1699,13 @@ const agentProfiles = Command.make("profiles", {}, Effect.fn("cli.agent.profiles
   })
 })).pipe(Command.withDescription("List built-in and registered assignment profiles"))
 
+const agentProfileCmd = Command.make("profile").pipe(
+  Command.withDescription("Manage assignment profiles"),
+  Command.withSubcommands([
+    inputOnly("register", "agent.profile.register", "Register a custom assignment profile (owner only)")
+  ])
+)
+
 const agentAssign = Command.make(
   "assign",
   {
@@ -1687,6 +1805,7 @@ const agentCmd = Command.make("agent").pipe(
     agentStop,
     agentNewSession,
     agentProfiles,
+    agentProfileCmd,
     agentAssign,
     agentWorkers,
     agentWorkerCmd,
@@ -2153,15 +2272,65 @@ const practiceAreaCmd = Command.make("practice-area").pipe(
 // dashboard, schedule, memory, review tables, threads, workspace sessions
 // ---------------------------------------------------------------------------
 
-const inputOnly = (name: string, capability: string, description: string) =>
-  Command.make(
-    name,
-    {},
-    Effect.fn(`cli.${capability}`)(function*() {
-      const ctx = yield* readCliContext
-      yield* executeCapability({ capability, payload: ctx.inputData })
-    })
-  ).pipe(Command.withDescription(description))
+const partyCmd = Command.make("party").pipe(
+  Command.withDescription("Manage parties and contacts"),
+  Command.withSubcommands([
+    inputOnly("add", "party.create", "Create a party or contact record (use --input)"),
+    inputOnly("list", "party.list", "List parties, optionally filtered by matter"),
+    inputOnly("link", "party.linkToMatter", "Link a party to a matter with a role")
+  ])
+)
+
+const knowledgeCmd = Command.make("knowledge").pipe(
+  Command.withDescription("Index and query matter knowledge"),
+  Command.withSubcommands([
+    inputOnly("index", "knowledge.indexDocument", "Index a document for retrieval"),
+    inputOnly("query", "knowledge.query", "Query indexed matter knowledge"),
+    inputOnly("remove", "knowledge.removeDocument", "Remove a document from the knowledge index"),
+    inputOnly("status", "knowledge.status", "Show index status")
+  ])
+)
+
+const authorityCmd = Command.make("authority").pipe(
+  Command.withDescription("Record, resolve, and compare legal authorities"),
+  Command.withSubcommands([
+    inputOnly("record", "authority.record", "Record a legal authority"),
+    inputOnly("list", "authority.list", "List recorded authorities"),
+    inputOnly("resolve", "authority.resolveCitation", "Resolve a citation to a recorded authority"),
+    inputOnly("compare", "authority.compare", "Compare two authorities")
+  ])
+)
+
+const contextPolicyCmd = Command.make("policy").pipe(
+  Command.withDescription("Manage firm context policies"),
+  Command.withSubcommands([inputOnly("set", "context.setFirmPolicy", "Create or update a firm context policy")])
+)
+
+const contextProfileCmd = Command.make("profile").pipe(
+  Command.withDescription("Manage lawyer context profiles"),
+  Command.withSubcommands([inputOnly("set", "context.setLawyerProfile", "Set a lawyer context profile")])
+)
+
+const contextCmd = Command.make("context").pipe(
+  Command.withDescription("Assemble matter context and manage firm and lawyer context defaults"),
+  Command.withSubcommands([
+    inputOnly("assemble", "context.assemble", "Assemble context and tool loadout inputs for the actor"),
+    contextPolicyCmd,
+    contextProfileCmd
+  ])
+)
+
+const callCmd = Command.make(
+  "call",
+  {
+    capabilityArg: optStringArg("capability", "Capability name or CLI alias"),
+    capability: optStringFlag("capability", "Capability name or CLI alias"),
+    payload: optStringFlag("payload", "JSON payload")
+  },
+  Effect.fn("cli.call")(function*(opts) {
+    yield* runCapabilityCommand(opts.capability, opts.capabilityArg, opts.payload)
+  })
+).pipe(Command.withDescription("Execute any catalogued capability by name (guaranteed CLI alias)"))
 
 const dashboardCmd = Command.make("dashboard", {}, Effect.fn("cli.dashboard")(function*() {
   yield* executeCapability({ capability: "dashboard.summary" })
@@ -2243,6 +2412,7 @@ export const mvryksCli = Command.make("mvryks").pipe(
     approvalCmd,
     jobsCmd,
     capabilitiesCmd,
+    callCmd,
     agentCmd,
     providerCmd,
     extensionCmd,
@@ -2251,6 +2421,10 @@ export const mvryksCli = Command.make("mvryks").pipe(
     matterTypeCmd,
     practiceAreaCmd,
     dashboardCmd,
+    partyCmd,
+    knowledgeCmd,
+    authorityCmd,
+    contextCmd,
     scheduleCmd,
     memoryCmd,
     reviewTableCmd,

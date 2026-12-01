@@ -15,6 +15,7 @@ import {
   AgentStartInputSchema,
   CapabilityDescriptorOutputSchema,
   CapabilityEnvelopeSchema,
+  CapabilitySummaryOutputSchema,
   CodemodeRunFinishInputSchema,
   CodemodeRunOutputSchema,
   CodemodeRunStartInputSchema,
@@ -174,25 +175,7 @@ export const SystemShutdownOutputSchema = Schema.Struct({
   shuttingDown: Schema.Boolean
 })
 
-export const CapabilitySummarySchema = Schema.Struct({
-  name: Schema.String,
-  category: Schema.String,
-  cliCommand: Schema.String,
-  description: Schema.String,
-  permissions: Schema.Struct({
-    actorRequired: Schema.Boolean,
-    ownerOnly: Schema.Boolean,
-    approvalRequired: Schema.Boolean
-  }),
-  actorRequired: Schema.Boolean,
-  ownerOnly: Schema.Boolean,
-  errorTags: Schema.Array(Schema.String),
-  executionType: Schema.Literals(["sync", "job", "runtime"]),
-  supportsCancellation: Schema.Boolean,
-  relatedSkill: Schema.optional(Schema.String),
-  mcpExposedByDefault: Schema.Boolean,
-  inputFields: Schema.Array(Schema.String)
-})
+export const CapabilitySummarySchema = CapabilitySummaryOutputSchema
 
 export const EditorOpenHttpInputSchema = Schema.Struct({
   actor: Schema.String,

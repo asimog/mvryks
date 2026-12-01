@@ -24,7 +24,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks editor open",
+      cliAlias: "mvryks call editor.open",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>
@@ -46,7 +46,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks editor save",
+      cliAlias: "mvryks call editor.saveBytes",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>
@@ -70,7 +70,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks editor close",
+      cliAlias: "mvryks call editor.close",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>
@@ -89,7 +89,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks editor info",
+      cliAlias: "mvryks call editor.getInfo",
       mcpExposedByDefault: false
     },
     ({ input, actor }) => EditorSessionService.use((s) => s.getSessionInfo(input.token, requireActor(actor, "editor.getInfo")))

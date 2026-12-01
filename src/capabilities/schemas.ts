@@ -641,10 +641,9 @@ export const JsonSchemaDocumentOutputSchema = Schema.Struct({
   definitions: GenericRecordOutputSchema
 })
 
-export const CapabilityDescriptorOutputSchema = Schema.Struct({
+export const CapabilitySummaryOutputSchema = Schema.Struct({
   name: Schema.String,
   category: Schema.String,
-  cliCommand: Schema.String,
   description: Schema.String,
   permissions: Schema.Struct({
     actorRequired: Schema.Boolean,
@@ -656,9 +655,15 @@ export const CapabilityDescriptorOutputSchema = Schema.Struct({
   errorTags: Schema.Array(Schema.String),
   executionType: Schema.Literals(["sync", "job", "runtime"]),
   supportsCancellation: Schema.Boolean,
-  relatedSkill: Schema.optional(Schema.String),
+  skill: Schema.optional(Schema.String),
+  cliAlias: Schema.optional(Schema.String),
+  desktopChannel: Schema.optional(Schema.String),
   mcpExposedByDefault: Schema.Boolean,
-  inputFields: Schema.Array(Schema.String),
+  inputFields: Schema.Array(Schema.String)
+})
+
+export const CapabilityDescriptorOutputSchema = Schema.Struct({
+  ...CapabilitySummaryOutputSchema.fields,
   inputJsonSchema: Schema.Struct({
     draft2020_12: JsonSchemaDocumentOutputSchema,
     draft07: JsonSchemaDocumentOutputSchema

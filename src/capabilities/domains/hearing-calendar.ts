@@ -24,7 +24,8 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks hearing add",
+      cliAlias: "mvryks hearing add",
+      desktopChannel: "mvryks:hearing:upsert",
       mcpExposedByDefault: true
     },
     ({ input, actor }) =>
@@ -51,7 +52,8 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks hearing list",
+      cliAlias: "mvryks hearing list",
+      desktopChannel: "mvryks:hearing:list",
       mcpExposedByDefault: true
     },
     ({ input, actor }) =>
@@ -68,7 +70,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks hearing outcome",
+      cliAlias: "mvryks hearing outcome",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>
@@ -87,7 +89,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks calendar upcoming",
+      cliAlias: "mvryks calendar upcoming",
       mcpExposedByDefault: true
     },
     ({ actor }) => ScheduleService.use((s) => s.agenda(requireActor(actor, "calendar.upcoming"), { days: 365 }))

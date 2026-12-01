@@ -1,68 +1,16 @@
-export const desktopChannels = [
-  "mvryks:workspace:status",
-  "mvryks:workspace:init",
-  "mvryks:actor:list",
-  "mvryks:client:list",
-  "mvryks:client:create",
-  "mvryks:matter:list",
-  "mvryks:matter:open",
-  "mvryks:matter:context",
-  "mvryks:matter:assign",
-  "mvryks:today:queue",
-  "mvryks:note:add",
-  "mvryks:note:list",
-  "mvryks:task:assign",
-  "mvryks:task:status",
-  "mvryks:task:reschedule",
-  "mvryks:task:list",
-  "mvryks:hearing:upsert",
-  "mvryks:hearing:list",
-  "mvryks:document:register",
-  "mvryks:document:list",
-  "mvryks:document:history",
-  "mvryks:document:sync",
-  "mvryks:document:resolvePath",
-  "mvryks:document:saveBytes",
-  "mvryks:document:exportPdf",
-  "mvryks:provider:list",
-  "mvryks:provider:set",
-  "mvryks:provider:remove",
-  "mvryks:agent:profiles",
-  "mvryks:agent:assignments",
-  "mvryks:agent:assign",
-  "mvryks:agent:workerStop",
-  "mvryks:dashboard:summary",
-  "mvryks:task:listAll",
-  "mvryks:schedule:list",
-  "mvryks:schedule:agenda",
-  "mvryks:schedule:create",
-  "mvryks:schedule:cancel",
-  "mvryks:memory:list",
-  "mvryks:memory:propose",
-  "mvryks:reviewTable:create",
-  "mvryks:reviewTable:list",
-  "mvryks:reviewTable:get",
-  "mvryks:reviewTable:addRow",
-  "mvryks:reviewTable:updateRow",
-  "mvryks:reviewTable:approve",
-  "mvryks:thread:list",
-  "mvryks:thread:create",
-  "mvryks:thread:get",
-  "mvryks:thread:linkMatter",
-  "mvryks:thread:updateSummary",
-  "mvryks:workspaceSession:create",
-  "mvryks:workspaceSession:list",
-  "mvryks:workspaceSession:get",
-  "mvryks:workspaceSession:update",
-  "mvryks:party:list",
-  "mvryks:matterType:list",
-  "mvryks:practiceArea:list",
-  "mvryks:approval:list",
-  "mvryks:extension:list",
-  "mvryks:knowledge:status",
-  "mvryks:customField:list",
-  "mvryks:customField:values",
-  "mvryks:matter:legalContext",
+/**
+ * Desktop IPC projection.
+ *
+ * Capability channels are generated from the capability contract (one writer).
+ * Only the agent runtime channels, which are not capabilities, are maintained here.
+ */
+import {
+  CAPABILITY_CHANNEL_MAP,
+  CAPABILITY_DESKTOP_CHANNELS
+} from "./desktop-channels.generated.ts"
+
+/** Runtime control channels backed by agent endpoints, not capabilities. */
+export const AGENT_DESKTOP_CHANNELS = [
   "mvryks:maverick:start",
   "mvryks:maverick:prompt",
   "mvryks:agent:submitRun",
@@ -73,74 +21,14 @@ export const desktopChannels = [
   "mvryks:maverick:stop"
 ] as const
 
-export type DesktopChannel = (typeof desktopChannels)[number]
+export { CAPABILITY_CHANNEL_MAP }
 
-export const CAPABILITY_CHANNEL_MAP = {
-  "mvryks:workspace:status": { capability: "workspace.status", actorRequired: false, emptyPayload: true },
-  "mvryks:workspace:init": { capability: "workspace.init", actorRequired: false, emptyPayload: false },
-  "mvryks:actor:list": { capability: "actor.list", actorRequired: true, emptyPayload: true },
-  "mvryks:client:list": { capability: "client.list", actorRequired: true, emptyPayload: true },
-  "mvryks:client:create": { capability: "client.create", actorRequired: true, emptyPayload: false },
-  "mvryks:matter:list": { capability: "matter.list", actorRequired: true, emptyPayload: true },
-  "mvryks:matter:open": { capability: "matter.open", actorRequired: true, emptyPayload: false },
-  "mvryks:matter:context": { capability: "matter.context", actorRequired: true, emptyPayload: false },
-  "mvryks:matter:assign": { capability: "matter.assign", actorRequired: true, emptyPayload: false },
-  "mvryks:today:queue": { capability: "today.queue", actorRequired: true, emptyPayload: true },
-  "mvryks:note:add": { capability: "note.add", actorRequired: true, emptyPayload: false },
-  "mvryks:note:list": { capability: "note.list", actorRequired: true, emptyPayload: false },
-  "mvryks:task:assign": { capability: "task.assign", actorRequired: true, emptyPayload: false },
-  "mvryks:task:status": { capability: "task.status", actorRequired: true, emptyPayload: false },
-  "mvryks:task:reschedule": { capability: "task.reschedule", actorRequired: true, emptyPayload: false },
-  "mvryks:task:list": { capability: "task.list", actorRequired: true, emptyPayload: false },
-  "mvryks:hearing:upsert": { capability: "hearing.upsert", actorRequired: true, emptyPayload: false },
-  "mvryks:hearing:list": { capability: "hearing.list", actorRequired: true, emptyPayload: false },
-  "mvryks:document:register": { capability: "document.register", actorRequired: true, emptyPayload: false },
-  "mvryks:document:list": { capability: "document.list", actorRequired: true, emptyPayload: false },
-  "mvryks:document:history": { capability: "document.history", actorRequired: true, emptyPayload: false },
-  "mvryks:document:sync": { capability: "document.sync", actorRequired: true, emptyPayload: false },
-  "mvryks:document:resolvePath": { capability: "document.resolvePath", actorRequired: true, emptyPayload: false },
-  "mvryks:document:saveBytes": { capability: "document.saveBytes", actorRequired: true, emptyPayload: false },
-  "mvryks:document:exportPdf": { capability: "document.exportPdf", actorRequired: true, emptyPayload: false },
-  "mvryks:provider:list": { capability: "provider.credentials.list", actorRequired: false, emptyPayload: false },
-  "mvryks:provider:set": { capability: "provider.credentials.set", actorRequired: true, emptyPayload: false },
-  "mvryks:provider:remove": { capability: "provider.credentials.remove", actorRequired: true, emptyPayload: false },
-  "mvryks:agent:profiles": { capability: "agent.profiles", actorRequired: false, emptyPayload: true },
-  "mvryks:agent:assignments": { capability: "agent.assignments", actorRequired: false, emptyPayload: false },
-  "mvryks:agent:assign": { capability: "agent.assign", actorRequired: true, emptyPayload: false },
-  "mvryks:agent:workerStop": { capability: "agent.worker.stop", actorRequired: true, emptyPayload: false },
-  "mvryks:dashboard:summary": { capability: "dashboard.summary", actorRequired: true, emptyPayload: true },
-  "mvryks:task:listAll": { capability: "task.listAll", actorRequired: true, emptyPayload: false },
-  "mvryks:schedule:list": { capability: "schedule.list", actorRequired: true, emptyPayload: false },
-  "mvryks:schedule:agenda": { capability: "schedule.agenda", actorRequired: true, emptyPayload: false },
-  "mvryks:schedule:create": { capability: "schedule.create", actorRequired: true, emptyPayload: false },
-  "mvryks:schedule:cancel": { capability: "schedule.cancel", actorRequired: true, emptyPayload: false },
-  "mvryks:memory:list": { capability: "memory.list", actorRequired: true, emptyPayload: false },
-  "mvryks:memory:propose": { capability: "memory.propose", actorRequired: true, emptyPayload: false },
-  "mvryks:reviewTable:create": { capability: "reviewTable.create", actorRequired: true, emptyPayload: false },
-  "mvryks:reviewTable:list": { capability: "reviewTable.list", actorRequired: true, emptyPayload: false },
-  "mvryks:reviewTable:get": { capability: "reviewTable.get", actorRequired: true, emptyPayload: false },
-  "mvryks:reviewTable:addRow": { capability: "reviewTable.addRow", actorRequired: true, emptyPayload: false },
-  "mvryks:reviewTable:updateRow": { capability: "reviewTable.updateRow", actorRequired: true, emptyPayload: false },
-  "mvryks:reviewTable:approve": { capability: "reviewTable.approve", actorRequired: true, emptyPayload: false },
-  "mvryks:thread:list": { capability: "thread.list", actorRequired: true, emptyPayload: false },
-  "mvryks:thread:create": { capability: "thread.create", actorRequired: true, emptyPayload: false },
-  "mvryks:thread:get": { capability: "thread.get", actorRequired: true, emptyPayload: false },
-  "mvryks:thread:linkMatter": { capability: "thread.linkMatter", actorRequired: true, emptyPayload: false },
-  "mvryks:thread:updateSummary": { capability: "thread.updateSummary", actorRequired: true, emptyPayload: false },
-  "mvryks:workspaceSession:create": { capability: "workspaceSession.create", actorRequired: true, emptyPayload: false },
-  "mvryks:workspaceSession:list": { capability: "workspaceSession.list", actorRequired: true, emptyPayload: false },
-  "mvryks:workspaceSession:get": { capability: "workspaceSession.get", actorRequired: true, emptyPayload: false },
-  "mvryks:workspaceSession:update": { capability: "workspaceSession.update", actorRequired: true, emptyPayload: false },
-  "mvryks:party:list": { capability: "party.list", actorRequired: true, emptyPayload: false },
-  "mvryks:matterType:list": { capability: "matterType.list", actorRequired: false, emptyPayload: true },
-  "mvryks:practiceArea:list": { capability: "practiceArea.list", actorRequired: false, emptyPayload: true },
-  "mvryks:approval:list": { capability: "approval.list", actorRequired: true, emptyPayload: false },
-  "mvryks:extension:list": { capability: "extension.list", actorRequired: true, emptyPayload: true },
-  "mvryks:knowledge:status": { capability: "knowledge.status", actorRequired: true, emptyPayload: false },
-  "mvryks:customField:list": { capability: "customField.list", actorRequired: true, emptyPayload: false },
-  "mvryks:customField:values": { capability: "customField.getValues", actorRequired: true, emptyPayload: false },
-  "mvryks:matter:legalContext": { capability: "matter.legalContext.get", actorRequired: true, emptyPayload: false }
-} as const
+export const desktopChannels = [
+  ...CAPABILITY_DESKTOP_CHANNELS,
+  ...AGENT_DESKTOP_CHANNELS
+] as const
+
+export type DesktopChannel = (typeof desktopChannels)[number]
 
 export type CapabilityDesktopChannel = keyof typeof CAPABILITY_CHANNEL_MAP
 

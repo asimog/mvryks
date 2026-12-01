@@ -23,8 +23,8 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks context assemble",
-      mcpExposedByDefault: true
+      cliAlias: "mvryks context assemble",
+      mcpExposedByDefault: false
     },
     ({ input, actor, assignment }) =>
       ContextAssembler.use((s) =>
@@ -50,7 +50,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: true, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks context policy set",
+      cliAlias: "mvryks context policy set",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>
@@ -79,7 +79,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks context profile set",
+      cliAlias: "mvryks context profile set",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>

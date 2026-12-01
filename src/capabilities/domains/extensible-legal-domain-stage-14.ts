@@ -27,8 +27,9 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: false, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks matter type list",
-      mcpExposedByDefault: true
+      cliAlias: "mvryks matter-type list",
+      desktopChannel: "mvryks:matterType:list",
+      mcpExposedByDefault: false
     },
     () => MatterTypeService.use((s) => s.list)
   ),
@@ -43,7 +44,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: true, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks matter type add",
+      cliAlias: "mvryks matter-type add",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>
@@ -69,7 +70,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: true, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks matter type update",
+      cliAlias: "mvryks call matterType.update",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>
@@ -96,8 +97,9 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: false, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks matter practice-area list",
-      mcpExposedByDefault: true
+      cliAlias: "mvryks practice-area list",
+      desktopChannel: "mvryks:practiceArea:list",
+      mcpExposedByDefault: false
     },
     () => PracticeAreaService.use((s) => s.list)
   ),
@@ -112,7 +114,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: true, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks matter practice-area add",
+      cliAlias: "mvryks practice-area add",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>
@@ -138,7 +140,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: true, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks matter practice-area update",
+      cliAlias: "mvryks call practiceArea.update",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>
@@ -165,8 +167,9 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks matter legal-context",
-      mcpExposedByDefault: true
+      cliAlias: "mvryks call matter.legalContext.get",
+      desktopChannel: "mvryks:matter:legalContext",
+      mcpExposedByDefault: false
     },
     ({ input, actor }) =>
       MatterService.use((s) =>
@@ -186,8 +189,8 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks matter set-legal-context",
-      mcpExposedByDefault: true
+      cliAlias: "mvryks call matter.setLegalContext",
+      mcpExposedByDefault: false
     },
     ({ input, actor }) =>
       MatterService.use((s) =>
@@ -214,8 +217,9 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks party add",
-      mcpExposedByDefault: true
+      cliAlias: "mvryks party add",
+      desktopChannel: "mvryks:party:create",
+      mcpExposedByDefault: false
     },
     ({ input, actor }) =>
       PartyService.use((s) =>
@@ -243,8 +247,9 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks party list",
-      mcpExposedByDefault: true
+      cliAlias: "mvryks party list",
+      desktopChannel: "mvryks:party:list",
+      mcpExposedByDefault: false
     },
     ({ input, actor }) =>
       PartyService.use((s) =>
@@ -265,7 +270,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks party link",
+      cliAlias: "mvryks party link",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>
@@ -290,7 +295,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: true, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks field define",
+      cliAlias: "mvryks field define",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>
@@ -327,7 +332,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: true, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks field update",
+      cliAlias: "mvryks call customField.updateDefinition",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>
@@ -360,8 +365,9 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks field list",
-      mcpExposedByDefault: true
+      cliAlias: "mvryks field list",
+      desktopChannel: "mvryks:customField:list",
+      mcpExposedByDefault: false
     },
     ({ input, actor }) =>
       CustomFieldService.use((s) =>
@@ -382,8 +388,9 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks field values",
-      mcpExposedByDefault: true
+      cliAlias: "mvryks field values",
+      desktopChannel: "mvryks:customField:values",
+      mcpExposedByDefault: false
     },
     ({ input, actor }) =>
       CustomFieldService.use((s) =>
@@ -404,8 +411,8 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks field set",
-      mcpExposedByDefault: true
+      cliAlias: "mvryks field set",
+      mcpExposedByDefault: false
     },
     ({ input, actor }) =>
       CustomFieldService.use((s) =>
@@ -431,8 +438,8 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks field suggest",
-      mcpExposedByDefault: true
+      cliAlias: "mvryks field suggest",
+      mcpExposedByDefault: false
     },
     ({ input, actor }) =>
       CustomFieldService.use((s) =>
@@ -455,7 +462,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: true, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks field suggestions",
+      cliAlias: "mvryks field suggestions",
       mcpExposedByDefault: false
     },
     ({ actor }) =>
@@ -476,7 +483,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: true, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks field accept-suggestion",
+      cliAlias: "mvryks field accept-suggestion",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>

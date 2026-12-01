@@ -23,8 +23,9 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks review-table create",
-      mcpExposedByDefault: true
+      cliAlias: "mvryks review-table create",
+      desktopChannel: "mvryks:reviewTable:create",
+      mcpExposedByDefault: false
     },
     ({ input, actor }) =>
       ReviewTableService.use((s) =>
@@ -60,8 +61,9 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks review-table list",
-      mcpExposedByDefault: true
+      cliAlias: "mvryks review-table list",
+      desktopChannel: "mvryks:reviewTable:list",
+      mcpExposedByDefault: false
     },
     ({ input, actor }) =>
       ReviewTableService.use((s) =>
@@ -83,8 +85,9 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks review-table get",
-      mcpExposedByDefault: true
+      cliAlias: "mvryks review-table get",
+      desktopChannel: "mvryks:reviewTable:get",
+      mcpExposedByDefault: false
     },
     ({ input, actor }) =>
       ReviewTableService.use((s) =>
@@ -104,8 +107,9 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks review-table add-row",
-      mcpExposedByDefault: true
+      cliAlias: "mvryks review-table add-row",
+      desktopChannel: "mvryks:reviewTable:addRow",
+      mcpExposedByDefault: false
     },
     ({ input, actor }) =>
       ReviewTableService.use((s) =>
@@ -131,8 +135,9 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks review-table update-row",
-      mcpExposedByDefault: true
+      cliAlias: "mvryks review-table update-row",
+      desktopChannel: "mvryks:reviewTable:updateRow",
+      mcpExposedByDefault: false
     },
     ({ input, actor }) =>
       ReviewTableService.use((s) =>
@@ -160,7 +165,8 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: true, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks review-table approve",
+      cliAlias: "mvryks review-table approve",
+      desktopChannel: "mvryks:reviewTable:approve",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>

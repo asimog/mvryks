@@ -24,7 +24,6 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks codemode run start",
       mcpExposedByDefault: false
     },
     ({ input, actor, assignment }) =>
@@ -58,7 +57,6 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
       executionType: "sync",
       supportsCancellation: false,
-      cliCommand: "mvryks codemode run finish",
       mcpExposedByDefault: false
     },
     ({ input, actor, assignment }) =>

@@ -1,0 +1,397 @@
+/** Capability descriptors owned by the matters feature. */
+import { Schema } from "effect"
+import type { CapabilityContract } from "../../capabilities/catalogue-core.ts"
+import {
+  BrokerAssignedFileEntrySchema,
+  BrokerExtractTextOutputSchema,
+  BrokerReadFileOutputSchema,
+  DocumentWithVersionsOutputSchema,
+  EmptyInputSchema,
+  GenericRecordOutputSchema,
+  MatterAssignInputSchema,
+  MatterAssignmentListOutputSchema,
+  MatterBrokerCreateDraftInputSchema,
+  MatterBrokerEditDraftInputSchema,
+  MatterBrokerExtractTextInputSchema,
+  MatterBrokerProposeChangeInputSchema,
+  MatterBrokerReadInputSchema,
+  MatterBrokerSubmitApprovalInputSchema,
+  MatterCloseInputSchema,
+  MatterContextOutputSchema,
+  MatterIdInputSchema,
+  MatterLegalContextSetInputSchema,
+  MatterListOutputSchema,
+  MatterResolveContextInputSchema,
+  MatterSummaryOutputSchema,
+  MatterUnassignOutputSchema,
+  OpenMatterInputSchema
+} from "../../capabilities/schemas.ts"
+import { Approval, DocumentVersion, Matter, MatterAssignment } from "../../domain/models.ts"
+
+const BrokerAssignedFilesOutputSchema = Schema.Array(BrokerAssignedFileEntrySchema)
+
+export const matterOpenContract: CapabilityContract<typeof OpenMatterInputSchema, typeof Matter> = {
+  name: "matter.open",
+  category: "matter",
+  description: "Open a new Matter (client-linked or notes-first)",
+  inputSchema: OpenMatterInputSchema,
+  outputSchema: Matter,
+  errorTags: ["Unauthorized", "NotFound", "ValidationFailed", "StorageError"],
+  permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
+  executionType: "sync",
+  supportsCancellation: false,
+  skill: "matter-intake",
+  cliAlias: "mvryks matter open",
+  desktopChannel: "mvryks:matter:open",
+  mcpExposedByDefault: true
+}
+
+export const matterGetContract: CapabilityContract<typeof MatterIdInputSchema, typeof Matter> = {
+  name: "matter.get",
+  category: "matter",
+  description: "Get an authorized Matter by ID or slug",
+  inputSchema: MatterIdInputSchema,
+  outputSchema: Matter,
+  errorTags: ["Unauthorized", "NotFound", "StorageError"],
+  permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
+  executionType: "sync",
+  supportsCancellation: false,
+  cliAlias: "mvryks matter get",
+  mcpExposedByDefault: false
+}
+
+export const matterListContract: CapabilityContract<typeof EmptyInputSchema, typeof MatterListOutputSchema> = {
+  name: "matter.list",
+  category: "matter",
+  description: "List Matters visible to the acting user",
+  inputSchema: EmptyInputSchema,
+  outputSchema: MatterListOutputSchema,
+  errorTags: ["Unauthorized", "StorageError"],
+  permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
+  executionType: "sync",
+  supportsCancellation: false,
+  cliAlias: "mvryks matter list",
+  desktopChannel: "mvryks:matter:list",
+  mcpExposedByDefault: true
+}
+
+export const matterContextContract: CapabilityContract<
+  typeof MatterIdInputSchema,
+  typeof MatterContextOutputSchema
+> = {
+  name: "matter.context",
+  category: "matter",
+  description: "Get full structured context bundle for an authorized Matter",
+  inputSchema: MatterIdInputSchema,
+  outputSchema: MatterContextOutputSchema,
+  errorTags: ["Unauthorized", "NotFound", "StorageError"],
+  permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
+  executionType: "sync",
+  supportsCancellation: false,
+  skill: "matter-briefing",
+  cliAlias: "mvryks matter context",
+  desktopChannel: "mvryks:matter:context",
+  mcpTool: "matter_get_context",
+  mcpExposedByDefault: true
+}
+
+export const matterSummarizeContract: CapabilityContract<
+  typeof MatterIdInputSchema,
+  typeof MatterSummaryOutputSchema
+> = {
+  name: "matter.summarize",
+  category: "matter",
+  description: "Generate a structured summary for an authorized Matter",
+  inputSchema: MatterIdInputSchema,
+  outputSchema: MatterSummaryOutputSchema,
+  errorTags: ["Unauthorized", "NotFound", "StorageError"],
+  permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
+  executionType: "sync",
+  supportsCancellation: false,
+  skill: "matter-briefing",
+  cliAlias: "mvryks matter summarize",
+  mcpExposedByDefault: true
+}
+
+export const matterAssignContract: CapabilityContract<
+  typeof MatterAssignInputSchema,
+  typeof MatterAssignment
+> = {
+  name: "matter.assign",
+  category: "matter",
+  description: "Assign a staff user to a Matter (owner only)",
+  inputSchema: MatterAssignInputSchema,
+  outputSchema: MatterAssignment,
+  errorTags: ["Unauthorized", "NotFound", "ValidationFailed", "StorageError"],
+  permissions: { actorRequired: true, ownerOnly: true, approvalRequired: false },
+  executionType: "sync",
+  supportsCancellation: false,
+  cliAlias: "mvryks matter assign",
+  desktopChannel: "mvryks:matter:assign",
+  mcpExposedByDefault: false
+}
+
+export const matterUnassignContract: CapabilityContract<
+  typeof MatterAssignInputSchema,
+  typeof MatterUnassignOutputSchema
+> = {
+  name: "matter.unassign",
+  category: "matter",
+  description: "Remove a staff assignment from a Matter (owner only)",
+  inputSchema: MatterAssignInputSchema,
+  outputSchema: MatterUnassignOutputSchema,
+  errorTags: ["Unauthorized", "NotFound", "StorageError"],
+  permissions: { actorRequired: true, ownerOnly: true, approvalRequired: false },
+  executionType: "sync",
+  supportsCancellation: false,
+  cliAlias: "mvryks matter unassign",
+  mcpExposedByDefault: false
+}
+
+export const matterAssignmentsContract: CapabilityContract<
+  typeof MatterIdInputSchema,
+  typeof MatterAssignmentListOutputSchema
+> = {
+  name: "matter.assignments",
+  category: "matter",
+  description: "List staff assignments on an authorized Matter",
+  inputSchema: MatterIdInputSchema,
+  outputSchema: MatterAssignmentListOutputSchema,
+  errorTags: ["Unauthorized", "NotFound", "StorageError"],
+  permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
+  executionType: "sync",
+  supportsCancellation: false,
+  cliAlias: "mvryks matter assignments",
+  mcpExposedByDefault: false
+}
+
+export const matterCloseContract: CapabilityContract<typeof MatterCloseInputSchema, typeof Matter> = {
+  name: "matter.close",
+  category: "matter",
+  description: "Close a Matter with optional disposition (owner only)",
+  inputSchema: MatterCloseInputSchema,
+  outputSchema: Matter,
+  errorTags: ["Unauthorized", "NotFound", "StorageError"],
+  permissions: { actorRequired: true, ownerOnly: true, approvalRequired: false },
+  executionType: "sync",
+  supportsCancellation: false,
+  cliAlias: "mvryks matter close",
+  mcpExposedByDefault: false
+}
+
+export const matterArchiveContract: CapabilityContract<typeof MatterIdInputSchema, typeof Matter> = {
+  name: "matter.archive",
+  category: "matter",
+  description: "Archive a Matter (owner only)",
+  inputSchema: MatterIdInputSchema,
+  outputSchema: Matter,
+  errorTags: ["Unauthorized", "NotFound", "StorageError"],
+  permissions: { actorRequired: true, ownerOnly: true, approvalRequired: false },
+  executionType: "sync",
+  supportsCancellation: false,
+  cliAlias: "mvryks matter archive",
+  mcpExposedByDefault: false
+}
+
+export const matterFolderContract: CapabilityContract<typeof MatterIdInputSchema, typeof Schema.String> = {
+  name: "matter.folder",
+  category: "matter",
+  description: "Resolve the local folder path for an authorized Matter",
+  inputSchema: MatterIdInputSchema,
+  outputSchema: Schema.String,
+  errorTags: ["Unauthorized", "NotFound", "StorageError"],
+  permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
+  executionType: "sync",
+  supportsCancellation: false,
+  cliAlias: "mvryks matter folder",
+  mcpExposedByDefault: false
+}
+
+export const matterListAssignedFilesContract: CapabilityContract<
+  typeof MatterIdInputSchema,
+  typeof BrokerAssignedFilesOutputSchema
+> = {
+  name: "matter.list_assigned_files",
+  category: "matter",
+  description: "List assigned matter files through the policy-enforced file broker",
+  inputSchema: MatterIdInputSchema,
+  outputSchema: BrokerAssignedFilesOutputSchema,
+  errorTags: ["Unauthorized", "NotFound", "ApprovalRequired", "StorageError"],
+  permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
+  executionType: "sync",
+  supportsCancellation: false,
+  cliAlias: "mvryks call matter.list_assigned_files",
+  mcpExposedByDefault: true
+}
+
+export const matterReadEvidenceContract: CapabilityContract<
+  typeof MatterBrokerReadInputSchema,
+  typeof BrokerReadFileOutputSchema
+> = {
+  name: "matter.read_evidence",
+  category: "matter",
+  description: "Read an immutable original_evidence document via the file broker",
+  inputSchema: MatterBrokerReadInputSchema,
+  outputSchema: BrokerReadFileOutputSchema,
+  errorTags: ["Unauthorized", "NotFound", "ApprovalRequired", "ValidationFailed", "StorageError"],
+  permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
+  executionType: "sync",
+  supportsCancellation: false,
+  cliAlias: "mvryks call matter.read_evidence",
+  mcpExposedByDefault: true
+}
+
+export const matterReadDocumentContract: CapabilityContract<
+  typeof MatterBrokerReadInputSchema,
+  typeof BrokerReadFileOutputSchema
+> = {
+  name: "matter.read_document",
+  category: "matter",
+  description: "Read a tracked matter document via the file broker",
+  inputSchema: MatterBrokerReadInputSchema,
+  outputSchema: BrokerReadFileOutputSchema,
+  errorTags: ["Unauthorized", "NotFound", "ApprovalRequired", "ValidationFailed", "StorageError"],
+  permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
+  executionType: "sync",
+  supportsCancellation: false,
+  cliAlias: "mvryks call matter.read_document",
+  mcpExposedByDefault: true
+}
+
+export const matterExtractTextContract: CapabilityContract<
+  typeof MatterBrokerExtractTextInputSchema,
+  typeof BrokerExtractTextOutputSchema
+> = {
+  name: "matter.extract_text",
+  category: "matter",
+  description: "Extract text from an assigned matter document without mutating original evidence",
+  inputSchema: MatterBrokerExtractTextInputSchema,
+  outputSchema: BrokerExtractTextOutputSchema,
+  errorTags: ["Unauthorized", "NotFound", "ApprovalRequired", "StorageError"],
+  permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
+  executionType: "sync",
+  supportsCancellation: false,
+  cliAlias: "mvryks call matter.extract_text",
+  mcpExposedByDefault: true
+}
+
+export const matterResolveContextContract: CapabilityContract<
+  typeof MatterResolveContextInputSchema,
+  typeof GenericRecordOutputSchema
+> = {
+  name: "matter.resolveContext",
+  category: "matter",
+  description:
+    "Resolve jurisdiction, governing law, practice area, skill/capability scope, and missing-context clarification prompts using 6-tier precedence",
+  inputSchema: MatterResolveContextInputSchema,
+  outputSchema: GenericRecordOutputSchema,
+  errorTags: ["NotFound", "Unauthorized", "StorageError"],
+  permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
+  executionType: "sync",
+  supportsCancellation: false,
+  cliAlias: "mvryks call matter.resolveContext",
+  mcpExposedByDefault: true
+}
+
+export const matterCreateDraftContract: CapabilityContract<
+  typeof MatterBrokerCreateDraftInputSchema,
+  typeof DocumentWithVersionsOutputSchema
+> = {
+  name: "matter.create_draft",
+  category: "matter",
+  description: "Create a new agent_working draft inside an assigned matter",
+  inputSchema: MatterBrokerCreateDraftInputSchema,
+  outputSchema: DocumentWithVersionsOutputSchema,
+  errorTags: ["Unauthorized", "NotFound", "ApprovalRequired", "ValidationFailed", "StorageError"],
+  permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
+  executionType: "sync",
+  supportsCancellation: false,
+  cliAlias: "mvryks call matter.create_draft",
+  mcpExposedByDefault: true
+}
+
+export const matterEditOwnDraftContract: CapabilityContract<
+  typeof MatterBrokerEditDraftInputSchema,
+  typeof DocumentVersion
+> = {
+  name: "matter.edit_own_draft",
+  category: "matter",
+  description: "Edit an agent_working draft owned by the current assignment",
+  inputSchema: MatterBrokerEditDraftInputSchema,
+  outputSchema: DocumentVersion,
+  errorTags: ["Unauthorized", "NotFound", "ApprovalRequired", "FileConflict", "StorageError"],
+  permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
+  executionType: "sync",
+  supportsCancellation: false,
+  cliAlias: "mvryks call matter.edit_own_draft",
+  mcpExposedByDefault: true
+}
+
+export const matterProposeDocumentChangeContract: CapabilityContract<
+  typeof MatterBrokerProposeChangeInputSchema,
+  typeof DocumentWithVersionsOutputSchema
+> = {
+  name: "matter.propose_document_change",
+  category: "matter",
+  description: "Create a proposed_change document linked to a target document without altering it",
+  inputSchema: MatterBrokerProposeChangeInputSchema,
+  outputSchema: DocumentWithVersionsOutputSchema,
+  errorTags: ["Unauthorized", "NotFound", "ApprovalRequired", "ValidationFailed", "StorageError"],
+  permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
+  executionType: "sync",
+  supportsCancellation: false,
+  cliAlias: "mvryks call matter.propose_document_change",
+  mcpExposedByDefault: true
+}
+
+export const matterSubmitForApprovalContract: CapabilityContract<
+  typeof MatterBrokerSubmitApprovalInputSchema,
+  typeof Approval
+> = {
+  name: "matter.submit_for_approval",
+  category: "matter",
+  description: "Submit a document or proposed change for hash-bound owner approval",
+  inputSchema: MatterBrokerSubmitApprovalInputSchema,
+  outputSchema: Approval,
+  errorTags: ["Unauthorized", "NotFound", "ApprovalRequired", "ValidationFailed", "StorageError"],
+  permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
+  executionType: "sync",
+  supportsCancellation: false,
+  cliAlias: "mvryks call matter.submit_for_approval",
+  mcpExposedByDefault: true
+}
+
+export const matterLegalContextGetContract: CapabilityContract<
+  typeof MatterIdInputSchema,
+  typeof GenericRecordOutputSchema
+> = {
+  name: "matter.legalContext.get",
+  category: "matter",
+  description: "Get a Matter's matter type, practice areas, jurisdictions, governing laws, and forums",
+  inputSchema: MatterIdInputSchema,
+  outputSchema: GenericRecordOutputSchema,
+  errorTags: ["NotFound", "Unauthorized", "StorageError"],
+  permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
+  executionType: "sync",
+  supportsCancellation: false,
+  cliAlias: "mvryks call matter.legalContext.get",
+  desktopChannel: "mvryks:matter:legalContext",
+  mcpExposedByDefault: false
+}
+
+export const matterSetLegalContextContract: CapabilityContract<
+  typeof MatterLegalContextSetInputSchema,
+  typeof GenericRecordOutputSchema
+> = {
+  name: "matter.setLegalContext",
+  category: "matter",
+  description: "Set a Matter's matter type, practice areas, jurisdictions, governing laws, and forums",
+  inputSchema: MatterLegalContextSetInputSchema,
+  outputSchema: GenericRecordOutputSchema,
+  errorTags: ["NotFound", "Unauthorized", "ValidationFailed", "StorageError"],
+  permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
+  executionType: "sync",
+  supportsCancellation: false,
+  cliAlias: "mvryks call matter.setLegalContext",
+  mcpExposedByDefault: false
+}

@@ -1,11 +1,10 @@
 /** Generated capability domain: Extensible Legal Domain (Stage 14). */
 import { defineExecutable, requireActor } from "../catalogue-core.ts";
 import type { CapabilityEntry } from "../catalogue-core.ts";
-import { EmptyInputSchema, GenericArrayOutputSchema, MatterTypeCreateInputSchema, GenericRecordOutputSchema, MatterTypeUpdateInputSchema, PracticeAreaCreateInputSchema, PracticeAreaUpdateInputSchema, MatterIdInputSchema, MatterLegalContextSetInputSchema, PartyCreateInputSchema, PartyListInputSchema, PartyLinkInputSchema, CustomFieldDefineInputSchema, CustomFieldUpdateInputSchema, CustomFieldListInputSchema, CustomFieldValuesInputSchema, CustomFieldSetValueInputSchema, CustomFieldSuggestInputSchema, CustomFieldIdInputSchema } from "../schemas.ts";
+import { EmptyInputSchema, GenericArrayOutputSchema, MatterTypeCreateInputSchema, GenericRecordOutputSchema, MatterTypeUpdateInputSchema, PracticeAreaCreateInputSchema, PracticeAreaUpdateInputSchema, PartyCreateInputSchema, PartyListInputSchema, PartyLinkInputSchema, CustomFieldDefineInputSchema, CustomFieldUpdateInputSchema, CustomFieldListInputSchema, CustomFieldValuesInputSchema, CustomFieldSetValueInputSchema, CustomFieldSuggestInputSchema, CustomFieldIdInputSchema } from "../schemas.ts";
 import { MatterTypeService } from "../../services/MatterTypeService.ts";
 import * as Effect from "effect/Effect";
 import { PracticeAreaService } from "../../services/PracticeAreaService.ts";
-import { MatterService } from "../../services/MatterService.ts";
 import { PartyService } from "../../services/PartyService.ts";
 import { CustomFieldService } from "../../services/CustomFieldService.ts";
 
@@ -154,56 +153,6 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
             ...(input.active !== undefined ? { active: input.active } : {})
           })
           .pipe(Effect.map((record) => ({ ...record })))
-      )
-  ),
-  defineExecutable(
-    {
-      name: "matter.legalContext.get",
-      category: "matter",
-      description: "Get a Matter's matter type, practice areas, jurisdictions, governing laws, and forums",
-      inputSchema: MatterIdInputSchema,
-      outputSchema: GenericRecordOutputSchema,
-      errorTags: ["NotFound", "Unauthorized", "StorageError"],
-      permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
-      executionType: "sync",
-      supportsCancellation: false,
-      cliAlias: "mvryks call matter.legalContext.get",
-      desktopChannel: "mvryks:matter:legalContext",
-      mcpExposedByDefault: false
-    },
-    ({ input, actor }) =>
-      MatterService.use((s) =>
-        s
-          .getLegalContext(requireActor(actor, "matter.legalContext.get"), input.matterId)
-          .pipe(Effect.map((context) => ({ ...context })))
-      )
-  ),
-  defineExecutable(
-    {
-      name: "matter.setLegalContext",
-      category: "matter",
-      description: "Set a Matter's matter type, practice areas, jurisdictions, governing laws, and forums",
-      inputSchema: MatterLegalContextSetInputSchema,
-      outputSchema: GenericRecordOutputSchema,
-      errorTags: ["NotFound", "Unauthorized", "ValidationFailed", "StorageError"],
-      permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
-      executionType: "sync",
-      supportsCancellation: false,
-      cliAlias: "mvryks call matter.setLegalContext",
-      mcpExposedByDefault: false
-    },
-    ({ input, actor }) =>
-      MatterService.use((s) =>
-        s
-          .setLegalContext(requireActor(actor, "matter.setLegalContext"), {
-            matterId: input.matterId,
-            ...(input.jurisdictions !== undefined ? { jurisdictions: input.jurisdictions } : {}),
-            ...(input.governingLaws !== undefined ? { governingLaws: input.governingLaws } : {}),
-            ...(input.forums !== undefined ? { forums: input.forums } : {}),
-            ...(input.matterTypeId !== undefined ? { matterTypeId: input.matterTypeId } : {}),
-            ...(input.practiceAreaIds !== undefined ? { practiceAreaIds: input.practiceAreaIds } : {})
-          })
-          .pipe(Effect.map((context) => ({ ...context })))
       )
   ),
   defineExecutable(

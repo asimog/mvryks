@@ -10,7 +10,7 @@ import {
 import { isUncPath, isUnsafeWorkspaceRoot } from "../src/domain/workspacePath.ts"
 import { makeCoreAppLayer } from "../src/services/AppLayer.ts"
 import { ActorService } from "../src/services/ActorService.ts"
-import { MatterService } from "../src/services/MatterService.ts"
+import { MatterService } from "../src/features/matters/public.ts"
 import { ThreadService } from "../src/services/ThreadService.ts"
 import { WorkspaceService } from "../src/services/WorkspaceService.ts"
 

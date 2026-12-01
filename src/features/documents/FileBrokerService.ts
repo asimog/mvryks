@@ -4,7 +4,7 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as SqlClient from "effect/sql/SqlClient"
-import type { TrustedAssignmentContext } from "../domain/assignment.ts"
+import type { TrustedAssignmentContext } from "../../domain/assignment.ts"
 import {
   ApprovalRequired,
   FileConflict,
@@ -12,21 +12,21 @@ import {
   StorageError,
   Unauthorized,
   ValidationFailed
-} from "../domain/errors.ts"
+} from "../../domain/errors.ts"
 import type {
   ActorContext,
   Approval,
   Document,
   DocumentVersion
-} from "../domain/models.ts"
-import { ApprovalService } from "./ApprovalService.ts"
-import { AuditService } from "./AuditService.ts"
-import { requireMatterAccess } from "./Authorization.ts"
-import { DocumentService, type DocumentWithVersions } from "./DocumentService.ts"
+} from "../../domain/models.ts"
+import { ApprovalService } from "../../services/ApprovalService.ts"
+import { AuditService } from "../../services/AuditService.ts"
+import { requireMatterAccess } from "../../services/Authorization.ts"
+import { DocumentService, type DocumentWithVersions } from "./service.ts"
 import type { ExtractedTextPage } from "./DocumentExtraction.ts"
-import { PolicyService } from "./PolicyService.ts"
-import { resolveSafeSubpath } from "./WorkerWorkspaceService.ts"
-import { WorkspaceService } from "./WorkspaceService.ts"
+import { PolicyService } from "../../services/PolicyService.ts"
+import { resolveSafeSubpath } from "../../services/WorkerWorkspaceService.ts"
+import { WorkspaceService } from "../../services/WorkspaceService.ts"
 
 export interface BrokerContext {
   readonly actor: ActorContext

@@ -1,6 +1,6 @@
 import * as path from "node:path"
 import * as Effect from "effect/Effect"
-import { StorageError, ValidationFailed } from "../domain/errors.ts"
+import { StorageError, ValidationFailed } from "../../domain/errors.ts"
 
 export interface ExtractedTextPage {
   readonly pageNumber: number

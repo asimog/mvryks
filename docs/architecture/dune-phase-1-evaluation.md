@@ -1091,3 +1091,73 @@ Fallback: `mvryks capabilities run <capability> --payload '<json>'`.
 - **Dune limitation:** `sand/dune` is internal; implementation detail beyond the reproduced spec is secondary.
 - **Status limitation:** the implementation-status report is a baseline; code wins. Discrepancies are recorded in §4.3.
 - **Archive rule:** after acceptance, old architecture/stage/status documents are archived; this document is the single Phase 1 source.
+
+---
+
+## Appendix D - Step 3 implementation record and deferred knowledge work (2026-12-02)
+
+**Status:** Step 3 accepted. The three pilot features (`documents`, `matters`, `review-tables`) own 8, 22 and 6 capabilities respectively. The 167 capability names and schema fingerprints are unchanged. `npm run check` is green.
+
+### D.1 Accepted Step 3 decisions
+
+- **Capability list order is not part of the capability contract.** The pilot move changed the insertion order of `CAPABILITY_ENTRIES`; the capability set, names, schemas, permissions and sorted `catalog/**` files are unchanged. The order change is accepted. If a surface later needs stable presentation order, sort deliberately at that projection (for example category then name); do not encode the old stage-module order into the generator.
+- **Documents owns document bytes, versions, hashes, extraction and the file broker.** The eight `document.*` capabilities live in `documents`. The file-broker implementation also lives in `documents`, while the eight `matter.*` broker contracts remain in `matters` so their matter-scoped authorization and namespace stay together. The only cross-feature edge is `matters/capabilities -> documents/public`.
+- **`knowledge.*` remains legacy for Step 3.** `KnowledgeService` stays in `src/services/` and imports `DocumentService` through `documents/public.ts`. Today it is a matter-scoped, document-scoped, lexical chunk index bound to a document version SHA. It is not firm-wide knowledge, not a statute/judgment library, not procedural knowledge, and not semantic retrieval.
+- **`MatterContextService` and `LegalContextResolver` live in `matters`.** They implement `matter.context`, `matter.summarize` and `matter.resolveContext`. They are a matter read model and a Configured legal-classification resolver, not Matter Intelligence or Jurisdiction Intelligence.
+- **`ConverterService` remains shared.** It is a byte-conversion adapter used by Documents and the Editor host. OCR and other conversion engines should later be selected through `ExtensionRegistryService`, not hardcoded into a feature.
+- **`storageErrors` moved to `src/domain/`.** Feature code does not import `src/db` or construct `AppLayer`; the SQLite owner gate is unchanged.
+- **Review-tables owns six `reviewTable.*` capabilities.** Review tables remain structured review artifacts with row provenance; they are not a general knowledge store.
+
+### D.2 Knowledge domains and proposed future ownership
+
+This section is planning context, not implemented Step 3 scope. It records the intended separation so later work does not merge incompatible concepts.
+
+| Knowledge domain | What it contains | Authority | Proposed owner |
+|---|---|---|---|
+| **Record knowledge** | Matter documents, versions, hashes, orders, evidence, correspondence | Authoritative | `documents` + `matters` |
+| **Document-derived knowledge** | Extracted text, document chunks, document-level index | Derived, version-bound | `documents`; cross-source retrieval may be a separate `knowledge` feature |
+| **Matter-derived knowledge** | Facts, assertions, chronology, contradictions, issues, evidence maps, intelligence reports | Derived, source-bound, never silently authoritative | Future `intelligence` feature |
+| **Firm knowledge** | Templates, house style, standard clauses, checklists, precedent bank, firm playbooks | Firm-scoped, curated, versioned | Future `firm-library` (or equivalent) feature |
+| **Legal-source knowledge** | Statutes, regulations, court rules, practice directions, judgments, commentary | External law; versioned and effective-dated | Future `legal-sources` feature |
+| **Procedural knowledge** | Court rules, filing requirements, deadlines, proceeding state, procedural posture | Matter/proceeding-scoped; rules are effective-dated | Future `procedures` feature |
+| **Operational knowledge** | Skills, prompts, capability loadout, context assemblies, audit | Operational, not legal authority | Runtime/context (Step 5) |
+
+The four current uses of the word "knowledge" are distinct and must not be merged casually:
+
+1. `KnowledgeService` = matter-document chunk index.
+2. `StructuredMemoryService` = proposed/accepted matter and firm memory.
+3. `LegalAuthorityService` = citation/authority registry.
+4. `ContextAssembler` and firm/lawyer profiles = configuration, not knowledge.
+
+### D.3 Deferred to later steps
+
+- Harvey/NotebookLM-style vault and cross-source retrieval.
+- Firm knowledge library and firm-scoped document scope.
+- Legal-source library with jurisdiction, court, effective dates, versions, section text and official source references.
+- Procedural knowledge, court rules and proceeding state.
+- OCR, semantic/vector retrieval, page/paragraph/heading anchors and citation verification.
+- Derived intelligence reports, intelligence agents and specialist delegation.
+- Context Resolver integration and agent tool-loadout changes (Step 5).
+- Generalizing the feature ownership checker and generating the feature map (Step 7).
+
+### D.4 Open issues to resolve later
+
+1. **Stable list ordering.** Decide whether any consumer requires deterministic capability list order. If yes, sort at the projection boundary; do not preserve historical module order in the generator.
+2. **`knowledge.*` ownership.** Decide whether matter-document indexing stays in `documents` or moves to a separate `knowledge` feature that depends on `documents/public`.
+3. **Firm/global scope.** `documents.matter_id` and `knowledge_documents.matter_id` are `NOT NULL`; firm libraries and global legal sources need a scope model and ACL before schema changes.
+4. **Legal-source model.** `legal_authorities` lacks jurisdiction, effective dates, versions, sections and source text. Decide whether to extend it or introduce versioned legal sources behind the existing authority capabilities.
+5. **Procedural model.** Hearings, schedule events and tasks are records, not court rules or proceeding state. Define procedural knowledge separately.
+6. **Firm knowledge.** `firm_policies` and `lawyer_profiles` are configuration. Do not treat them as a firm library; define a firm-scoped knowledge owner.
+7. **Derived intelligence.** `memory_entries` is the closest seed, but `source_refs_json` is untyped and not version-bound. Define a common source-reference/citation model before storing intelligence reports.
+8. **Common citations.** Documents, statutes, judgments, firm templates and derived findings need one citation shape: source kind, source ID, version/effective date, page/paragraph/section, and hash where applicable.
+9. **Retrieval quality.** The current index is lexical. Decide when semantic retrieval, reranking and provider adapters are required; keep them behind the one extension registry.
+10. **Feature-local tests.** The Step 3 test lives in `tests/`. Moving feature tests into feature folders belongs to later coverage work.
+11. **Checker scale.** The ownership checker is hardcoded to three pilot prefixes and its anatomy rule depends on `src/capabilities`. Later features need a manifest-driven ownership map.
+
+### D.5 Step dependencies
+
+- **No Step 3 change requires Step 4 or later to function.** The feature public surfaces, generated composition, AppLayer wiring and gates are self-contained.
+- **Step 4 (desktop + Client)** consumes transport and feature public surfaces; it does not require the knowledge/vault work.
+- **Step 5 (agent boundary)** owns the typed Context Resolver and tool loadout. Intelligence delegation must not be added before that boundary is settled.
+- **Step 6/7** are the appropriate place for anchors/verification, the feature map, remaining feature moves, and a dedicated knowledge/intelligence slice.
+- Any future knowledge work must preserve the invariants: Documents owns bytes/versions; derived knowledge is rebuildable and source-bound; intelligence agents investigate but do not decide truth; human approvals remain authoritative; one extension registry; one SQLite owner; no second backend.

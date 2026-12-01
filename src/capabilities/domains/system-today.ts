@@ -2,7 +2,7 @@
 import { defineRuntime, defineExecutable, requireActor } from "../catalogue-core.ts";
 import type { CapabilityEntry } from "../catalogue-core.ts";
 import { EmptyInputSchema, GenericRecordOutputSchema, TodayQueueOutputSchema } from "../schemas.ts";
-import { MatterContextService } from "../../services/MatterContextService.ts";
+import { MatterContextService } from "../../features/matters/public.ts";
 
 export const entries: ReadonlyArray<CapabilityEntry> = [
 

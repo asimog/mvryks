@@ -1,4 +1,4 @@
-import { StorageError } from "../domain/errors.ts"
+import { StorageError } from "./errors.ts"
 
 const describeCause = (cause: unknown): string => {
   const parts: Array<string> = []

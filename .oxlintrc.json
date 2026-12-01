@@ -13,5 +13,5 @@
     "mvryks/no-backend-in-desktop": "error",
     "mvryks/no-second-sqlite-owner": "error"
   },
-  "ignorePatterns": ["repos/**", "packages/maverick/**", "apps/desktop/dist-*/**", "node_modules/**", "dist/**", "out/**"]
+  "ignorePatterns": ["repos/**", "packages/maverick/**", "apps/desktop/dist-*/**", "tools/fixtures/**", "node_modules/**", "dist/**", "out/**"]
 }

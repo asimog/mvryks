@@ -6,8 +6,8 @@ import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
 import * as SqlClient from "effect/sql/SqlClient"
-import { isUniqueConstraintError, toStorageError } from "../db/errors.ts"
-import type { TrustedAssignmentContext } from "../domain/assignment.ts"
+import { isUniqueConstraintError, toStorageError } from "../../domain/storageErrors.ts"
+import type { TrustedAssignmentContext } from "../../domain/assignment.ts"
 import {
   ApprovalRequired,
   FileConflict,
@@ -15,22 +15,22 @@ import {
   StorageError,
   Unauthorized,
   ValidationFailed
-} from "../domain/errors.ts"
-import { asApprovalId, asDocumentId, asDocumentVersionId, asMatterId, asUserId, makeId } from "../domain/ids.ts"
+} from "../../domain/errors.ts"
+import { asApprovalId, asDocumentId, asDocumentVersionId, asMatterId, asUserId, makeId } from "../../domain/ids.ts"
 import type {
   ActorContext,
   Document,
   DocumentLifecycleState,
   DocumentStatus,
   DocumentVersion
-} from "../domain/models.ts"
-import { ApprovalService } from "./ApprovalService.ts"
-import { AuditService } from "./AuditService.ts"
-import { requireMatterAccess } from "./Authorization.ts"
-import { ConverterService } from "./ConverterService.ts"
+} from "../../domain/models.ts"
+import { ApprovalService } from "../../services/ApprovalService.ts"
+import { AuditService } from "../../services/AuditService.ts"
+import { requireMatterAccess } from "../../services/Authorization.ts"
+import { ConverterService } from "../../services/ConverterService.ts"
 import { type ExtractedTextPage, extractTextFromDocumentBytes } from "./DocumentExtraction.ts"
-import { PolicyService } from "./PolicyService.ts"
-import { WorkspaceService } from "./WorkspaceService.ts"
+import { PolicyService } from "../../services/PolicyService.ts"
+import { WorkspaceService } from "../../services/WorkspaceService.ts"
 
 export type DocumentTemplateKind = "docx" | "xlsx"
 

@@ -1,6 +1,6 @@
 import * as Effect from "effect/Effect"
 import * as SqlClient from "effect/sql/SqlClient"
-import { toStorageError } from "../db/errors.ts"
+import { toStorageError } from "../domain/storageErrors.ts"
 import { NotFound, StorageError, Unauthorized } from "../domain/errors.ts"
 import { asClientId, asMatterId, asUserId } from "../domain/ids.ts"
 import type { ActorContext, Matter, MatterStatus } from "../domain/models.ts"

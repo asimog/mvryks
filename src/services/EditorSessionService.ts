@@ -6,7 +6,7 @@ import * as Path from "effect/Path"
 import { ApprovalRequired, FileConflict, NotFound, StorageError, Unauthorized, ValidationFailed } from "../domain/errors.ts"
 import type { ActorContext, Document, DocumentVersion } from "../domain/models.ts"
 import { ConverterService } from "./ConverterService.ts"
-import { DocumentService } from "./DocumentService.ts"
+import { DocumentService } from "../features/documents/public.ts"
 import { detectEditorDocKind, type EditorDocKind } from "./EuroOfficePlatform.ts"
 
 export interface OpenEditorSessionInput {

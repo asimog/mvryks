@@ -8,7 +8,7 @@ import * as SqlClient from "effect/sql/SqlClient"
 import { createHash } from "node:crypto"
 import * as fs from "node:fs"
 import * as nodePath from "node:path"
-import { toStorageError } from "../db/errors.ts"
+import { toStorageError } from "../domain/storageErrors.ts"
 import type {
   TrustedAssignmentContext,
   WorkerWorkspaceLayout,

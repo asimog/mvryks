@@ -8,7 +8,7 @@ import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as SqlClient from "effect/sql/SqlClient"
 import { AuthStorage } from "maverick"
-import { toStorageError } from "../db/errors.ts"
+import { toStorageError } from "../domain/storageErrors.ts"
 import type {
   AssignmentProfileId,
   AssignmentStatus,

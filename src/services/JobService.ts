@@ -6,14 +6,14 @@ import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as SqlClient from "effect/sql/SqlClient"
-import { toStorageError } from "../db/errors.ts"
+import { toStorageError } from "../domain/storageErrors.ts"
 import type { DomainError } from "../domain/errors.ts"
 import { NotFound, StorageError, Unauthorized, ValidationFailed } from "../domain/errors.ts"
 import { asJobId, asMatterId, asUserId, makeId } from "../domain/ids.ts"
 import type { ActorContext, JobRecord, JobStatus } from "../domain/models.ts"
 import { AuditService } from "./AuditService.ts"
 import { requireMatterAccess } from "./Authorization.ts"
-import { DocumentService } from "./DocumentService.ts"
+import { DocumentService } from "../features/documents/public.ts"
 
 export type SubmitJobInput =
   | {

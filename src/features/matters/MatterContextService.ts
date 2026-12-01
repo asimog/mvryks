@@ -1,12 +1,12 @@
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import type { NotFound, StorageError, Unauthorized } from "../domain/errors.ts"
-import type { ActorContext, CalendarEntry, Client, Matter, MatterAssignment, Task } from "../domain/models.ts"
-import { ClientService } from "./ClientService.ts"
-import { MatterService } from "./MatterService.ts"
-import { ScheduleService } from "./ScheduleService.ts"
-import { TaskService } from "./TaskService.ts"
+import type { NotFound, StorageError, Unauthorized } from "../../domain/errors.ts"
+import type { ActorContext, CalendarEntry, Client, Matter, MatterAssignment, Task } from "../../domain/models.ts"
+import { ClientService } from "../../services/ClientService.ts"
+import { MatterService } from "./service.ts"
+import { ScheduleService } from "../../services/ScheduleService.ts"
+import { TaskService } from "../../services/TaskService.ts"
 
 export interface MatterContextBundle {
   readonly matter: Matter

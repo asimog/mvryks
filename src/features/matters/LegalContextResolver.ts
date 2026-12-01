@@ -1,9 +1,9 @@
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import type { TrustedAssignmentContext } from "../domain/assignment.ts"
-import { NotFound, StorageError, Unauthorized, ValidationFailed } from "../domain/errors.ts"
-import { ContextAssembler, CONTEXT_TIERS, type ContextFields } from "./ContextAssembler.ts"
+import type { TrustedAssignmentContext } from "../../domain/assignment.ts"
+import { NotFound, StorageError, Unauthorized, ValidationFailed } from "../../domain/errors.ts"
+import { ContextAssembler, CONTEXT_TIERS, type ContextFields } from "../../services/ContextAssembler.ts"
 
 /**
  * Backwards-compatible resolver facade over ContextAssembler. No jurisdiction or practice-area

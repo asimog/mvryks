@@ -65,18 +65,20 @@ export default {
       meta: {
         type: "problem",
         docs: {
-          description: "Forbid untyped throw statements inside src/services/ (use Schema.TaggedError)",
+          description: "Forbid untyped throw statements inside src/services/ and src/features/*/service.ts (use Schema.TaggedError)",
         },
         schema: [],
       },
       create(context) {
         const filename = normalizePath(context.filename)
-        if (!isUnder(filename, "src/services")) return {}
+        const isFeatureService = /(^|\/)src\/features\/[^/]+\/(service|[A-Za-z]+Service)\.ts$/.test(filename)
+        if (!isUnder(filename, "src/services") && !isFeatureService) return {}
         return {
           ThrowStatement(node) {
             context.report({
               node,
-              message: "Untyped `throw` is forbidden in src/services/. Fail with a Schema.TaggedError in Effect.",
+              message:
+                "Untyped `throw` is forbidden in services. Fail with a Schema.TaggedError in Effect.",
             })
           },
         }
@@ -87,16 +89,19 @@ export default {
       meta: {
         type: "problem",
         docs: {
-          description: "Forbid SQL client imports inside thin adapters (src/mcp, src/cli, desktop renderer)",
+          description:
+            "Forbid SQL client imports inside thin adapters (src/mcp, src/cli, desktop renderer, feature capability handlers)",
         },
         schema: [],
       },
       create(context) {
         const filename = normalizePath(context.filename)
+        const isFeatureCapabilities = /(^|\/)src\/features\/[^/]+\/capabilities\.ts$/.test(filename)
         const isThinAdapter =
           isUnder(filename, "src/mcp") ||
           isUnder(filename, "src/cli") ||
-          isUnder(filename, "apps/desktop/src")
+          isUnder(filename, "apps/desktop/src") ||
+          isFeatureCapabilities
         if (!isThinAdapter) return {}
         return {
           ImportDeclaration(node) {
@@ -190,9 +195,9 @@ export default {
           "src/services/AppLayer",
           "src/db/",
           "src/db",
+          "src/features/",
           "src/services/MaverickSupervisor",
           "src/services/ConverterService",
-          "src/services/DocumentService",
           "src/services/EditorSessionService",
           "src/services/ActorService",
           "src/services/JobService",

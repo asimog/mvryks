@@ -1153,11 +1153,11 @@ Profiles: `FirmPolicy`, `LawyerProfile`, `AssignmentProfile`. Provenance recorde
 
 ---
 
-# Reconciliation Decisions (Effect and Dune Audits)
+# Additional Decisions from Effect and Dune Audits
 
 These decisions were added after the read-only Effect audit and Dune ownership audit. They refine the 45 decisions above; they do not replace the numbered questions. Each is a normal architecture decision, not an exception.
 
-## R-01 — Feature handlers declare their own requirements
+## D-46 — Feature handlers declare their own requirements
 
 **Status:** Accepted — refines D-20, D-28, D-39.
 
@@ -1177,7 +1177,7 @@ These decisions were added after the read-only Effect audit and Dune ownership a
 
 **Reopen only if.** Effect v4 cannot express heterogeneous handler requirements without a service locator that is worse than the global union.
 
-## R-02 — Feature DTOs belong to the owning feature
+## D-47 — Feature DTOs belong to the owning feature
 
 **Status:** Accepted — refines D-20.
 
@@ -1197,7 +1197,7 @@ These decisions were added after the read-only Effect audit and Dune ownership a
 
 **Reopen only if.** A schema is genuinely cross-feature protocol, not a feature-owned DTO.
 
-## R-03 — Output schemas are enforced or labelled as metadata
+## D-48 — Output schemas are enforced or labelled as metadata
 
 **Status:** Accepted — refines D-20, D-39.
 
@@ -1217,7 +1217,7 @@ These decisions were added after the read-only Effect audit and Dune ownership a
 
 **Reopen only if.** A universal validation boundary is added and proven for all surfaces.
 
-## R-04 — `contacts` owns Contact identity
+## D-49 — `contacts` owns Contact identity
 
 **Status:** Accepted — refines D-09.
 
@@ -1237,7 +1237,7 @@ These decisions were added after the read-only Effect audit and Dune ownership a
 
 **Reopen only if.** Contact identity cannot be separated from client/party role behavior without breaking legal semantics.
 
-## R-05 — `actors` owns users; `workspace` owns the workspace record
+## D-50 — `actors` owns users; `workspace` owns the workspace record
 
 **Status:** Accepted — refines D-01, D-28.
 
@@ -1257,7 +1257,7 @@ These decisions were added after the read-only Effect audit and Dune ownership a
 
 **Reopen only if.** A legal/workspace requirement makes owner identity inseparable from workspace initialization.
 
-## R-06 — `matters` owns matter-type and practice-area taxonomy; extensions seed through public operations
+## D-51 — `matters` owns matter-type and practice-area taxonomy; extensions seed through public operations
 
 **Status:** Accepted — refines D-07, D-08.
 
@@ -1277,7 +1277,7 @@ These decisions were added after the read-only Effect audit and Dune ownership a
 
 **Reopen only if.** Taxonomy becomes a shared legal-knowledge resource with independent lifecycle/permissions.
 
-## R-07 — `extensions` owns `extension_records`; `practice` writes through it
+## D-52 — `extensions` owns `extension_records`; `practice` writes through it
 
 **Status:** Accepted — refines D-04, D-05.
 
@@ -1297,7 +1297,7 @@ These decisions were added after the read-only Effect audit and Dune ownership a
 
 **Reopen only if.** Practice installation records are proven independent of extension metadata.
 
-## R-08 — `context` owns context configuration and assemblies; profiles are inputs
+## D-53 — `context` owns context configuration and assemblies; profiles are inputs
 
 **Status:** Accepted — refines D-08, D-28, D-34.
 
@@ -1317,7 +1317,7 @@ These decisions were added after the read-only Effect audit and Dune ownership a
 
 **Reopen only if.** Firm/lawyer profiles become a first-class configuration domain with separate ownership.
 
-## R-09 — Read-only projections must be explicit contracts
+## D-54 — Read-only projections must be explicit contracts
 
 **Status:** Accepted — refines D-28, D-43.
 
@@ -1337,7 +1337,7 @@ These decisions were added after the read-only Effect audit and Dune ownership a
 
 **Reopen only if.** A projection cannot meet performance/consistency without a materialized read model.
 
-## R-10 — Effect is allowed in transport client adapters; no Effect type crosses the wire
+## D-55 — Effect is allowed in transport client adapters; no Effect type crosses the wire
 
 **Status:** Accepted — refines D-36, D-39.
 
@@ -1357,7 +1357,7 @@ These decisions were added after the read-only Effect audit and Dune ownership a
 
 **Reopen only if.** A serialized contract requires an Effect type.
 
-## R-11 — Step 7 platform and Phase 1 deprecation are explicit migration steps
+## D-56 — Step 7 platform and Phase 1 deprecation are explicit migration steps
 
 **Status:** Accepted — refines D-45.
 
@@ -1377,7 +1377,7 @@ These decisions were added after the read-only Effect audit and Dune ownership a
 
 **Reopen only if.** Phase D docs are not adopted, in which case Phase 1 remains current.
 
-## R-12 — Central files are reduced only where ownership is mixed
+## D-57 — Central files are reduced only where ownership is mixed
 
 **Status:** Accepted — refines D-40, D-41, D-42.
 
@@ -1410,12 +1410,12 @@ These decisions are mutually consistent:
 - Legal sources are signed (D-11–D-19); personal/firm libraries are non-binding (D-15, D-16).
 - Human authority exists for approval, verification, legal context, and row acceptance (D-08, D-10, D-19, D-28, D-45).
 - Replaceability applies to implementations, not authority (D-03, D-06, D-37, D-42).
-- Feature handlers declare their own requirements; `AppServices` is composition-root only (R-01).
-- Feature DTOs and schemas belong to their feature; central schemas are shared envelopes (R-02).
-- Contact identity, user identity, taxonomy, extension records, and context configuration each have one owner (R-04–R-08).
-- Cross-feature read models are explicit projections, not hidden SQL (R-09).
-- Effect may be used in client adapters, but no Effect type crosses the wire or renderer (R-10).
-- Step 7 platform completion precedes Phase 1 deprecation (R-11).
-- Central files are split only where ownership is mixed (R-12).
+- Feature handlers declare their own requirements; `AppServices` is composition-root only (D-46).
+- Feature DTOs and schemas belong to their feature; central schemas are shared envelopes (D-47).
+- Contact identity, user identity, taxonomy, extension records, and context configuration each have one owner (D-49–D-53).
+- Cross-feature read models are explicit projections, not hidden SQL (D-54).
+- Effect may be used in client adapters, but no Effect type crosses the wire or renderer (D-55).
+- Step 7 platform completion precedes Phase 1 deprecation (D-56).
+- Central files are split only where ownership is mixed (D-57).
 
 Any proposal that adds a second registry, workflow engine, agent runtime, SQLite owner, document byte authority, or hardcoded legal taxonomy contradicts these decisions and requires an approved exception under `architecture-exceptions.md`.

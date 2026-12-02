@@ -70,7 +70,6 @@ Every item below specifies:
 | FM-13.0 | Research providers and connectors | Knowledge | Requires extension | FM-03.0, FM-05.0 |
 | FM-14.0 | Personal library | Knowledge | Architectural conflict | FM-02.0, FM-07.0 |
 | FM-15.0 | Firm library | Knowledge | Requires extension | FM-02.0, FM-07.0 |
-| FM-15.1 | Shared spaces and collaboration | Workbench | Requires extension | FM-02.0, FM-11.0, FM-15.0 |
 | FM-16.0 | Horizon scanning | Legal knowledge | Requires extension | FM-03.0, FM-11.0 |
 | FM-17.0 | Matter/procedural/drafting intelligence workflows | Intelligence | Requires extension | FM-05.0-FM-12.0 |
 | FM-17.4 | Contract intelligence workflow | Intelligence | Requires extension | FM-10.0, FM-17.0 |
@@ -84,6 +83,7 @@ Every item below specifies:
 | FM-25.0 | LAN/SMB multi-PC acceptance | Release | Requires extension | FM-24.0; deferred timing |
 | FM-26.0 | External office editors/add-ins | Extensibility | Requires extension | FM-19.0; deferred timing |
 | FM-27.0 | Release/CI gate | Release | Requires extension | FM-24.0, FM-25.0, FM-26.0 |
+| FM-28.0 | Shared Spaces and Collaboration | Deferred integration | Requires extension | FM-02.0, FM-11.0, FM-15.0; deferred after release |
 
 **Readiness note:** the sequence table uses implementation labels for readability. The canonical five-state readiness is normalized in Appendix C; `Deferred` is a timing note, not a sixth readiness state.
 
@@ -726,33 +726,7 @@ Every item below specifies:
 
 ---
 
-## FM-15.1 — Shared Spaces and Collaboration
-
-**Tier:** Post-Step-7 workbench  
-**Readiness:** Requires extension  
-**Prerequisites:** FM-02.0, FM-11.0, FM-15.0
-
-**Owner/boundary:** `spaces` feature (matter/proceeding environments, shared firm spaces, membership); reads matters/documents/threads through public contracts.
-
-**Changes:**
-
-- Add explicit shared spaces: firm/team space, matter space, membership/roles.
-- Scope resources/capabilities to a space without duplicating matter records.
-- Share a thread/document/review table into a space by reference/provenance.
-- No global cross-matter search; access is membership + matter ACL.
-
-**Verification:**
-
-- A firm space can share a precedent/template with staff.
-- A matter space cannot leak into another matter/firm space.
-- Membership changes are audited.
-- `npm run check` + E2E space access.
-
-**Harvey benchmark:** Spaces. Explicit local shared workspace with scoped membership, unlike a cloud tenant.
-
----
-
-## FM-16.0 — Horizon Scanning
+## FM-16.0 - Horizon Scanning
 
 **Tier:** Legal knowledge  
 **Readiness:** Requires extension  
@@ -1093,6 +1067,36 @@ Every item below specifies:
 
 ---
 
+## FM-28.0 — Shared Spaces and Collaboration
+
+**Tier:** Deferred integration (very end; after release)  
+**Readiness:** Requires extension  
+**Timing:** Deferred — not part of Step 7 or first release  
+**Prerequisites:** FM-02.0, FM-11.0, FM-15.0
+
+**Owner/boundary:** future `spaces` feature; integration points only in the current architecture. It reads matters/documents/threads through public contracts and never copies matter records.
+
+**Why deferred:** the first release uses a single-owner local workspace plus firm/matter scopes. A network/collaboration model is not needed now.
+
+**Design for later integration:**
+
+- Reserve `spaces` as a future feature boundary; do not add space tables/capabilities now.
+- Reuse `documents`/`knowledge` scope (`firm`/`matter`) and `threads`/`review-tables` public contracts.
+- When enabled: `space.create/list/get/addMember/removeMember`, membership roles, explicit share-by-reference.
+- No global cross-matter search; access remains membership + matter ACL.
+- No network model in the current release.
+
+**Verification (when built):**
+
+- A firm space can share a precedent/template with staff.
+- A matter space cannot leak into another matter/firm space.
+- Membership changes are audited.
+- `npm run check` + E2E space access.
+
+**Harvey benchmark:** Spaces. Explicit local shared workspace with scoped membership, integrated later without changing current feature ownership.
+
+---
+
 ## 2. Dependency Graph
 
 ```text
@@ -1116,7 +1120,6 @@ FM-01.2
                            -> FM-12.0 Delegation
                            -> FM-14.0 Personal library
                            -> FM-15.0 Firm library
-                                -> FM-15.1 Shared spaces
                       -> FM-13.0 Research providers
             -> FM-10.0 Procedures/presentation
                  -> FM-17.0 Intelligence workflows
@@ -1135,6 +1138,7 @@ FM-10.0 + FM-17.0 -> FM-17.4 Contract intelligence (FM-18.0 enriches it)
 FM-17.0 -> FM-23.0 Evals -> FM-24.0 Packaging -> FM-25.0 LAN/SMB
 FM-19.0 -> FM-26.0 External editors
 FM-24.0 + FM-25.0 + FM-26.0 -> FM-27.0 Release gate
+FM-27.0 -> FM-28.0 Shared spaces (deferred)
 ```
 
 ---
@@ -1207,7 +1211,7 @@ FM-24.0 + FM-25.0 + FM-26.0 -> FM-27.0 Release gate
 | Vault | FM-02, FM-05, FM-07, FM-14, FM-18, FM-21 |
 | Review Tables | FM-18, FM-12, FM-07 |
 | Knowledge | FM-03, FM-04, FM-07, FM-13, FM-14, FM-15 |
-| Spaces | FM-02, FM-04, FM-15, FM-15.1, FM-20, FM-25 |
+| Spaces | FM-02, FM-04, FM-15, FM-20, FM-25; shared collaboration deferred to FM-28 |
 | Contract Intelligence | FM-10, FM-17, FM-17.4, FM-18 |
 | Horizon Scanning | FM-16 |
 | Ecosystem | FM-00.3, FM-01.1, FM-08, FM-13, FM-19 |
@@ -1221,7 +1225,7 @@ Every Harvey capability has an owning sequence item and a Maverick differentiati
 
 **Overview note:** Overview is delivered as the generated desktop shell/projection in FM-01.1/FM-01.3, not as a separate domain feature. It owns no legal state; it projects feature-owned state. This avoids inventing a boundary without a business capability.
 
-**Spaces and Contract Intelligence:** FM-15.1 covers shared spaces/membership explicitly; FM-17.4 covers contract review/drafting explicitly. They are no longer implied only by other items.
+**Spaces and Contract Intelligence:** FM-28 covers shared spaces/membership as a deferred integration; FM-17.4 covers contract review/drafting explicitly. Spaces is not part of the first release.
 
 ---
 
@@ -1266,7 +1270,6 @@ This matrix supplies the required field 5 for every feature entry. "Verification
 | 13.0 | Requires extension | `research.search/fetch`; provider route | research | UI/CLI/MCP/agent | Provider swap; offline fallback |
 | 14.0 | Architectural conflict | Personal-scope document/knowledge operations | documents, knowledge | UI/CLI/MCP/agent | Owner-only; share provenance |
 | 15.0 | Requires extension | Firm-scope document/knowledge operations | documents, knowledge | UI/CLI/MCP/agent | Staff read; firm provenance |
-| 15.1 | Requires extension | `space.create/list/get/addMember/removeMember` | spaces, memberships | UI/CLI/MCP/agent | Space isolation; membership audit |
 | 16.0 | Requires extension | `legalSource.sync/diff/impact`; `inbox.*` | legal-sources, review-inbox | UI/CLI/MCP/agent | Rule impact; sign-off; pinned instance |
 | 17.0 | Requires extension | Workflow capabilities; no new engine | workflows, review-tables, memory, documents | UI/agent | Counter-affidavit E2E |
 | 17.4 | Requires extension | Reuses contract review/drafting capabilities | workflows, review-tables, documents, practice | UI/agent | Contract review/draft E2E |
@@ -1280,6 +1283,7 @@ This matrix supplies the required field 5 for every feature entry. "Verification
 | 25.0 | Requires extension | LAN/SMB access | Release | UI/CLI | Two-PC acceptance; no SQLite over SMB |
 | 26.0 | Requires extension | External editor adapters | editor, documents | UI/CLI | Round-trip hash; read-only guard |
 | 27.0 | Requires extension | Release/CI gate | Release | CI | Full check + E2E |
+| 28.0 | Requires extension (deferred) | `space.create/list/get/addMember/removeMember` (when built) | spaces, memberships | UI/CLI/MCP/agent (future) | Space isolation; membership audit |
 
 ## Appendix B — Owner and Extension Point Map
 
@@ -1306,7 +1310,6 @@ This matrix supplies the required field 5 for every feature entry. "Verification
 | 13.0 | `research`, `plugin-host` | `research.provider`; connectors |
 | 14.0 | `documents`, `knowledge` | personal scope; `documents.public` |
 | 15.0 | `documents`, `knowledge` | firm scope; `documents.public` |
-| 15.1 | `spaces` | `spaces.public`; membership/ACL |
 | 16.0 | `legal-sources`, `review-inbox` | `legal.source`; `inbox.public` |
 | 17.0 | `workflows`, `memory`, `review-tables`, `documents` | public feature contracts |
 | 17.4 | `workflows`, `review-tables`, `documents`, `practice` | contract workflow; `reviewTable.schema` |
@@ -1320,6 +1323,7 @@ This matrix supplies the required field 5 for every feature entry. "Verification
 | 25.0 | release/transport | LAN/SMB config |
 | 26.0 | `editor` | external adapter contract |
 | 27.0 | CI/release | `npm run check` + `test:e2e` |
+| 28.0 | future `spaces` | `spaces.public` (deferred integration) |
 
 ## Appendix C — Readiness Normalization
 
@@ -1337,7 +1341,11 @@ These are not part of Step 7 acceptance, and the feature map does not claim them
 - voice interaction;
 - MCP Apps;
 - real-time multi-user co-editing;
+- shared spaces/collaboration (FM-28);
 - external Word/LibreOffice add-ins beyond FM-26;
+- agent-operated Word automation;
+- external executable plugin sandbox beyond the current worker boundary;
+- formal verification (TLA+/Lean);
 - full evals/packaging/LAN acceptance before FM-23–FM-27.
 
 If any deferred item is pulled into scope, it must enter this map as a new sequence item with readiness, prerequisites, owner, contracts, state, surfaces, and verification.
@@ -1351,7 +1359,7 @@ If any deferred item is pulled into scope, it must enter this map as a new seque
 | Vault | FM-02/05/07/14/18/21 hash-bound documents + version-bound index + citations |
 | Review Tables | FM-18 row provenance + human acceptance + table approval |
 | Knowledge | FM-03/04/07/13/14/15 signed/effective legal sources + personal/firm/matter scopes |
-| Spaces | FM-15.1 explicit shared spaces/membership; local ACLs |
+| Spaces | FM-28 explicit shared spaces/membership; deferred integration; local ACLs |
 | Contract Intelligence | FM-10/17.4/18 practice pack + clause/risk review + drafting workflow |
 | Horizon Scanning | FM-16 source diff → rule/matter impact → inbox → owner sign-off |
 | Ecosystem | FM-00.3/01.1/08/13/19 signed providers/skills/workflows; one registry |

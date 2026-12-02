@@ -302,20 +302,20 @@ The Phase D reconciliation reviewed the read-only Effect audit and the Dune owne
 
 **Result:** no architecture exceptions are required.
 
-The findings were handled as normal decision refinements in `phase-d-decision-register.md` under `R-01`–`R-12`:
+The findings were handled as normal decision refinements in `phase-d-decision-register.md` under `D-46`–`D-57`:
 
-- feature-specific handler requirements (`R-01`);
-- feature-owned DTOs (`R-02`);
-- output-schema enforcement/labelling (`R-03`);
-- contact identity owner (`R-04`);
-- user identity owner (`R-05`);
-- taxonomy owner and extension seed path (`R-06`);
-- extension-record owner (`R-07`);
-- context/profile ownership (`R-08`);
-- explicit read-only projections (`R-09`);
-- Effect client-adapter boundary (`R-10`);
-- Step 7 platform and Phase 1 deprecation (`R-11`);
-- targeted central-file reduction (`R-12`).
+- feature-specific handler requirements (`D-46`);
+- feature-owned DTOs (`D-47`);
+- output-schema enforcement/labelling (`D-48`);
+- contact identity owner (`D-49`);
+- user identity owner (`D-50`);
+- taxonomy owner and extension seed path (`D-51`);
+- extension-record owner (`D-52`);
+- context/profile ownership (`D-53`);
+- explicit read-only projections (`D-54`);
+- Effect client-adapter boundary (`D-55`);
+- Step 7 platform and Phase 1 deprecation (`D-56`);
+- targeted central-file reduction (`D-57`).
 
 None of these adds a second authority, registry, workflow engine, agent runtime, SQLite owner, document byte authority, or hardcoded legal taxonomy. Therefore:
 

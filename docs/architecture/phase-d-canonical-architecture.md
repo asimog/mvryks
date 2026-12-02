@@ -78,7 +78,7 @@ mvryks daemon
 
 `src/features/*` and migrated services:
 
-`matters`, `clients`, `contacts`, `parties`, `custom-fields`, `documents`, `editor`, `verification`, `review-tables`, `threads`, `workspace-sessions`, `memory`, `context`, `knowledge`, `legal-sources`, `workflows`, `procedures`, `review-inbox`, `skills`, `agents`, `jobs`, `tasks`, `scheduling`, `practice`, `research`, `intake`, `spaces`, `workspace`, `auth`.
+`matters`, `clients`, `contacts`, `parties`, `custom-fields`, `documents`, `editor`, `verification`, `review-tables`, `threads`, `workspace-sessions`, `memory`, `context`, `knowledge`, `legal-sources`, `workflows`, `procedures`, `review-inbox`, `skills`, `agents`, `jobs`, `tasks`, `scheduling`, `practice`, `research`, `intake`, `workspace`, `auth`.
 
 **Ring 3 — Replaceable implementations:**
 
@@ -167,7 +167,6 @@ Rules:
 | `practice` | Practice planning/installation/provider routing |
 | `research` | Research provider selection/orchestration |
 | `intake` | Intake workflow/projection over clients/parties/matters |
-| `spaces` | Shared firm/team/matter spaces and membership |
 | `actors` | Users, owner/staff identity, role, active state |
 | `workspace` | Workspace record/root/init/status |
 | `auth` | Login/token/rotation/revocation |
@@ -298,7 +297,7 @@ Migrations remain centrally owned under `src/db/migrations/` because the daemon 
 
 Every capability name belongs to exactly one feature. Namespaces follow ownership:
 
-`matter.*`, `contact.*`, `client.*`, `party.*`, `document.*`, `editor.*`, `verification.*`, `reviewTable.*`, `thread.*`, `memory.*`, `knowledge.*`, `legalSource.*`, `workflow.*`, `procedure.*`, `inbox.*`, `skill.*`, `agent.*`, `job.*`, `task.*`, `schedule.*`, `hearing.*`, `practice.*`, `research.*`, `space.*`, `actor.*`, `workspace.*`, `auth.*`, `approval.*`.
+`matter.*`, `contact.*`, `client.*`, `party.*`, `document.*`, `editor.*`, `verification.*`, `reviewTable.*`, `thread.*`, `memory.*`, `knowledge.*`, `legalSource.*`, `workflow.*`, `procedure.*`, `inbox.*`, `skill.*`, `agent.*`, `job.*`, `task.*`, `schedule.*`, `hearing.*`, `practice.*`, `research.*`, `actor.*`, `workspace.*`, `auth.*`, `approval.*`.
 
 No feature may implement another feature’s namespace.
 
@@ -932,7 +931,6 @@ No separate god agent per intelligence type.
 | `memory.propose/list/promote/supersede` | `memory` | sync | human promote; agent approval | writes memory entries |
 | `knowledge.index/query/status/remove` | `knowledge` | sync/job | actor/assignment | writes knowledge index; reads documents public |
 | `contact.create/list/resolve` | `contacts` | sync | actor | writes contact identity |
-| `space.create/list/get/addMember/removeMember` | `spaces` | sync | owner/firm admin | writes spaces/membership |
 
 Exact input/output schemas are defined in each feature `contract.ts`; owner routing uses the one extension registry.
 
@@ -1298,15 +1296,32 @@ Full reasoning, alternatives, trade-offs, evidence, consequences, and reopen con
 | D-43 | Boundaries to strengthen |
 | D-44 | Automatic architectural rules |
 | D-45 | Smallest pre-Slice-7 changes |
-| R-01 | Feature-specific handler requirements |
-| R-02 | Feature-owned DTOs |
-| R-03 | Output-schema enforcement/labelling |
-| R-04 | Contact identity owner |
-| R-05 | User identity owner |
-| R-06 | Taxonomy owner and extension seeds |
-| R-07 | Extension-record owner |
-| R-08 | Context/profile ownership |
-| R-09 | Explicit read-only projections |
-| R-10 | Effect client-adapter boundary |
-| R-11 | Step 7 platform and Phase 1 deprecation |
-| R-12 | Targeted central-file reduction |
+| D-46 | Feature-specific handler requirements |
+| D-47 | Feature-owned DTOs |
+| D-48 | Output-schema enforcement/labelling |
+| D-49 | Contact identity owner |
+| D-50 | User identity owner |
+| D-51 | Taxonomy owner and extension seeds |
+| D-52 | Extension-record owner |
+| D-53 | Context/profile ownership |
+| D-54 | Explicit read-only projections |
+| D-55 | Effect client-adapter boundary |
+| D-56 | Step 7 platform and Phase 1 deprecation |
+| D-57 | Targeted central-file reduction |
+
+---
+
+## 22. Deferred Integration Points
+
+These are intentionally **not** in the current target implementation. They are documented so later integration does not require re-architecting.
+
+### 22.1 Shared Spaces and Collaboration (very end)
+
+- **Status:** Deferred; no network model in the first release.
+- **Future owner:** `spaces` feature.
+- **Integration points reserved now:** `documents`/`knowledge` scope (`firm`/`matter`), `threads`, `review-tables`, `documents.public`, existing ACLs.
+- **When enabled:** `space.create/list/get/addMember/removeMember`, membership roles, explicit share-by-reference; no global cross-matter search.
+- **Not now:** space tables, space capabilities, network/sync model, real-time co-editing.
+- **Why deferred:** the first release is single-owner local plus firm/matter scope; a collaboration/network model is not required to complete Step 7 or the legal harness.
+
+This is the only planned feature deliberately placed after release. It must not be used as a reason to add a network model, a second backend, or a space registry now.

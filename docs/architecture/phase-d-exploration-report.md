@@ -119,6 +119,10 @@ The correct simplification is:
 | 40 | MCP Apps | MCP/desktop | **Requires extension** | Deferred; requires sandboxed third-party UI and runtime middleware. |
 | 41 | Contact merge/dedupe | `contacts` | **Requires extension** | Deferred; contact identity owner first. |
 | 42 | First-class lawyer practice areas | `actors`/`matters` | **Requires extension** | Deferred; explicit profile/practice-area mapping. |
+| 43 | Shared spaces/collaboration | future `spaces` | **Requires extension** | Deferred to very end; no network model now. |
+| 44 | External executable plugin sandbox | `plugin-host` | **Requires extension** | Deferred; worker-only, signed, owner-approved. |
+| 45 | Formal verification / TLA+ | architecture/CI | **Requires extension** | Deferred; property tests first. |
+| 46 | Word/LibreOffice/agent-Word automation | `editor` | **Requires extension** | Deferred; FM-26 covers adapter boundary only. |
 
 ### 2.3 Readiness normalization
 
@@ -442,7 +446,7 @@ The 45 questions from the investigation are resolved below. Each answer is the c
 | 44 | Which rules should be automatic? | Import direction, cycles, DB owner, feature anatomy/ownership, contract parity, generated freshness, renderer restrictions, feature map, E2E, authority denials. |
 | 45 | Smallest changes before Slice 7? | Authority/integrity fixes V1–V5, contract/provider fixes V6–V7, thread binding/D11 extraction, then Slice 7 feature platform/migration. |
 
-**No question is left as "it depends."** Full reasoning, alternatives, trade-offs, evidence, consequences, and reopen conditions for every decision are recorded in `docs/architecture/phase-d-decision-register.md` (`D-01`–`D-45`, `R-01`–`R-12`). Remaining implementation choices are recorded in §17 and the feature map.
+**No question is left as "it depends."** Full reasoning, alternatives, trade-offs, evidence, consequences, and reopen conditions for every decision are recorded in `docs/architecture/phase-d-decision-register.md` (`D-01`–`D-45`, `D-46`–`D-57`). Remaining implementation choices are recorded in §17 and the feature map.
 
 ---
 
@@ -1048,6 +1052,57 @@ These are the only remaining material questions. They are implementation/spec ch
 
 By keeping **authority in a small non-replaceable kernel**, giving every legal/workbench responsibility **one owned feature and one writer**, pushing variable legal content and implementations **behind one signed provider registry**, making agents use **human-authorised capabilities and bounded delegation**, and enforcing the boundaries **mechanically** with generated composition, feature maps, and runtime E2E. The product scope expands through providers, packs, skills, workflows, procedures, and libraries; the architecture does not expand into a second backend, registry, engine, or authority.
 
+### 17.11 Phase 1 gap coverage (R1–R16)
+
+| Phase 1 item | Phase D owner / disposition |
+|---|---|
+| R1 Auth/authz UX, rotation, all routes | `auth`/`actors`; FM-00.1/00.4; rotation UX deferred |
+| R2 Remove `sourcePath` | Resolved in Step 0; `document.register` rejects it |
+| R3 Binary extraction | `documents`/`document.processor`; FM-07 |
+| R4 Typed/generated MCP/CLI | Slice 7 generator; FM-01.1/22 |
+| R5 Context output → tool loadout | `context`; FM-05 |
+| R6 Stronger legal prompt | `context`/agents; FM-05 |
+| R7 Extension lifecycle/materialisation | `extensions`; FM-00.3/08 |
+| R8 Production packaging | FM-24 |
+| R9 Desktop UX gaps | FM-01.1/19 |
+| R10 Structured memory completion | `memory`; FM-06 |
+| R11 Contact merge / first-class practice areas | `contacts`/`actors`; deferred rows 41–42 |
+| R12 MCP/SSE hardening | current SSE limits + FM-22 |
+| R13 RPC transport | deferred row 38 |
+| R14 LAN/SMB acceptance | FM-25 |
+| R15 Test coverage restoration | FM-01.1/27 |
+| R16 Release/CI gate | FM-27 |
+
+### 17.12 Phase 1 bug/gap coverage (B1–B19)
+
+| Phase 1 item | Current disposition |
+|---|---|
+| B1 `sourcePath` host read | Resolved: `document.register` rawCheck rejects `sourcePath` |
+| B2 `requireOwner` role-only | Resolved: human-owner check |
+| B3 Agent/SSE route scoping | Resolved/partially hardened in Steps 0/5; keep regression tests |
+| B4 PDF/DOCX UTF-8 decode | Resolved via Converter/DocumentExtraction path |
+| B5 Context not applied to tools | Step 5 loadout; FM-05 tightens |
+| B6 Extension seed/runtime | `extensions`; FM-00.3/08 |
+| B7 Packaging copies TS | FM-24 |
+| B8 No typed MCP/CLI | Resolved by generated projections; FM-22 |
+| B9 Editor refs not persisted | WorkspaceSession editorRefs; verify in FM-19 |
+| B10 Thread-bound chat | FM-00.4 |
+| B11 Knowledge provider ignored | FM-07 |
+| B12 Memory supersession | FM-06 |
+| B13 Contact merge | Deferred; D-49 / row 41 |
+| B14 Practice areas first-class | Deferred; row 42 |
+| B15 SSE filtering/rate limit | Current limiter/filter; verify in FM-22 |
+| B16 stdio MCP SQLite | Resolved by Step 1 DB-owner gate; verify in release |
+| B17 Plaintext discovery token | Accepted local risk; tighten in auth |
+| B18 Official unsigned allowlist | Operational; keep trust-key policy |
+| B19 Stale docs | Phase 1 archive after adoption; §17.9 |
+
+### 17.13 Slice 7 status and exit criteria
+
+**Status:** incomplete by design. Five feature slices own 56 capabilities; 127 capabilities remain in 22 legacy files. `check:features` enforces cross-feature imports for all features but anatomy/ownership only for the five pilots. `docs/feature-map.md/json`, generated desktop composition, and `test:e2e` are absent.
+
+**Exit criteria:** all 183 capabilities in `src/features/*`; `src/capabilities/domains` empty; all-feature anatomy/ownership checks; generated feature map/desktop contributions/commands; feature-local tests; Electron/daemon/runtime E2E; `npm run check` green.
+
 ## 18. Phase D Readiness Conclusion
 
 The architecture is coherent, locally operable, and extensible enough for the complete intended product. The core should not be rebuilt. The work is:
@@ -1094,13 +1149,13 @@ Each trace records the baseline boundary path, the target path, and the decision
 - **Baseline:** desktop onboarding → `workspace.init`; `practice.plan` scores installed manifests with hardcoded jurisdiction tokens; `provides` providers are not materialized; editor/knowledge adapters are static.
 - **Target:** onboarding intake → `practice.plan` from manifest metadata → signed plugin install → owner `provider.route` → dynamic editor/retrieval/research adapters → matter creation.
 - **Ownership/state:** workspace row belongs to `workspace`; providers to `extensions`; route to `practice`; no core jurisdiction enums.
-- **Revision:** R-11, FM-00.3, FM-01.1; provider materialization and no hardcoded tokens.
+- **Revision:** D-56, FM-00.3, FM-01.1; provider materialization and no hardcoded tokens.
 
 ### B — New jurisdiction
 - **Baseline:** seeds install, but court/procedure/legal providers never become selectable; `matter.setLegalContext` accepts unvalidated strings.
 - **Target:** signed jurisdiction/court/legal-source providers; `matters.public` validates classification; resolver returns rule IDs/clarifications.
 - **Ownership/state:** `matters` owns matter/proceeding; `legal-sources` owns sources/rules; no core hierarchy.
-- **Revision:** FM-03.0, FM-04.0, R-06.
+- **Revision:** FM-03.0, FM-04.0, D-51.
 
 ### C — One rulebook, many consumers
 - **Baseline:** flat `legal_authorities`; no sections/effective dates; no presentation/procedure model.
@@ -1130,7 +1185,7 @@ Each trace records the baseline boundary path, the target path, and the decision
 - **Baseline:** threads exist but chat key is matter-based; no primary thread; memory not injected.
 - **Target:** `matter_case_manager`; `thread:<id>` chat; agent start/run threadId; controlled summary + accepted facts/open issues/procedures in context.
 - **Ownership/state:** `threads` owns threads/case mapping; `memory` owns facts; conversation is private.
-- **Revision:** R-11, FM-00.4, FM-05.0, FM-06.0.
+- **Revision:** D-56, FM-00.4, FM-05.0, FM-06.0.
 
 ### H — Research vs drafting
 - **Baseline:** purpose only changes recommended tools; no legal-source/research retrieval; accepted facts not injected.
@@ -1142,28 +1197,28 @@ Each trace records the baseline boundary path, the target path, and the decision
 - **Baseline:** no proceeding/procedure/workflow; no legal-source rules; merge source not pinned; review rows agent-acceptable.
 - **Target:** SLP proceeding → signed procedure → research/facts/authorities → review table → draft fork → verification → owner approval → pinned export.
 - **Ownership/state:** `matters` owns proceeding; `procedures`/`workflows` own definitions/instances; `documents` owns bytes/versions; `verification`/`approvals` own decisions.
-- **Revision:** R-01, R-03, FM-00.1/00.2, FM-10.0, FM-17.0.
+- **Revision:** D-46, D-48, FM-00.1/00.2, FM-10.0, FM-17.0.
 
 ### J — Writ against District Court order
 - **Baseline:** flat `matter_legal_context`; one forum; no proceeding.
 - **Target:** two proceedings under one matter; per-proceeding resolver; court hierarchy from adapters; no hardcoded taxonomy.
 - **Ownership/state:** `matters` owns proceedings; `context` owns resolution; `legal-sources` owns rules.
-- **Revision:** FM-04.0, R-06.
+- **Revision:** FM-04.0, D-51.
 
 ### K — Replace implementation
 - **Baseline:** static editor map; hardcoded host/UI IDs; OCR hardcoded; provider metadata only; runtime strategy fixed.
 - **Target:** dynamic adapter registry; `rendererKind`/`hostProtocol`; processor/retrieval/research ports; workflow/profile strategy; read-only fallback.
 - **Ownership/state:** `editor` owns sessions; `documents` owns bytes; provider owns implementation only.
-- **Revision:** R-10, FM-00.3, FM-07.0, FM-19.0.
+- **Revision:** D-55, FM-00.3, FM-07.0, FM-19.0.
 
 ### L — Firm extension
 - **Baseline:** install/approval works; `provides` dead; skills unreadable; no runtime loader/fallback.
 - **Target:** materialized providers; skill roots; worker-only runtime; route/disable/rollback; affected workflow pinning; inbox.
 - **Ownership/state:** `extensions` owns registry/records; `practice` routes; plugin owns only its contribution.
-- **Revision:** R-07, FM-00.3, FM-08.0, FM-13.0.
+- **Revision:** D-52, FM-00.3, FM-08.0, FM-13.0.
 
 ### M — Independent coding agent
 - **Baseline:** feature contracts discoverable, but AppLayer/commands/RightPane/card host are shared roots; checks are pilot-only; no feature map/E2E.
 - **Target:** generated feature map/commands/UI; all-feature anatomy/ownership; E2E; feature-owned tests; no shared-root edits.
 - **Ownership/state:** feature owns its state/contract/tests; composition root only wires.
-- **Revision:** R-01/R-02/R-11/R-12, FM-01.1–01.3, FM-27.0.
+- **Revision:** D-46/D-47/D-56/D-57, FM-01.1–01.3, FM-27.0.

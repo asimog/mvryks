@@ -6,6 +6,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
+import * as SqlClient from "effect/sql/SqlClient"
 import type { TrustedAssignmentContext, WorkerWorkspaceLayout } from "../domain/assignment.ts"
 import { resolveEnforceOsIsolation } from "../domain/assignmentPolicy.ts"
 import { NotFound, StorageError } from "../domain/errors.ts"
@@ -302,6 +303,7 @@ export class MaverickSupervisor extends Context.Service<
         const isoOpt = yield* Effect.serviceOption(WorkerIsolationProvider)
         const isolation = Option.isSome(isoOpt) ? isoOpt.value : makeWorkerIsolationProvider()
         const authOpt = yield* Effect.serviceOption(AuthService)
+        const sqlOpt = yield* Effect.serviceOption(SqlClient.SqlClient)
 
         const workers = new Map<string, ActiveRuntimeProcess>()
         const runsById = new Map<
@@ -310,6 +312,26 @@ export class MaverickSupervisor extends Context.Service<
         >()
         const sessionOwners = new Map<string, { readonly assignmentId: string; readonly actorId: string }>()
         const knownAssignmentOwners = new Map<string, string>()
+
+        const persistSessionOwner = (
+          sessionId: string,
+          assignmentId: string,
+          actorId: string,
+          cwd: string
+        ): Effect.Effect<void> => {
+          sessionOwners.set(sessionId, { assignmentId, actorId })
+          if (Option.isNone(sqlOpt)) return Effect.void
+          const now = new Date().toISOString()
+          return sqlOpt.value`
+            INSERT INTO agent_sessions (session_id, assignment_id, actor_id, workspace_cwd, created_at, updated_at)
+            VALUES (${sessionId}, ${assignmentId}, ${actorId}, ${cwd}, ${now}, ${now})
+            ON CONFLICT(session_id) DO UPDATE SET
+              assignment_id = excluded.assignment_id,
+              actor_id = excluded.actor_id,
+              workspace_cwd = excluded.workspace_cwd,
+              updated_at = excluded.updated_at
+          `.pipe(Effect.ignore)
+        }
         let defaultMcpServerUrl: string | undefined
         let primaryAssignmentId: string | null = null
         let activeRuntime: ActiveRuntimeProcess | null = null
@@ -894,10 +916,12 @@ export class MaverickSupervisor extends Context.Service<
             return yield* createRes.failure
           }
           if (createRes.success.state.sessionId) {
-            sessionOwners.set(createRes.success.state.sessionId, {
-              assignmentId: rt.assignmentId,
-              actorId: rt.actorId
-            })
+            yield* persistSessionOwner(
+              createRes.success.state.sessionId,
+              rt.assignmentId,
+              rt.actorId,
+              rt.workspaceCwd
+            )
           }
           return createRes.success.state
         })
@@ -1021,10 +1045,7 @@ export class MaverickSupervisor extends Context.Service<
             sessionId: run.sessionId
           })
           if (run.sessionId) {
-            sessionOwners.set(run.sessionId, {
-              assignmentId: targetRt.assignmentId,
-              actorId: targetRt.actorId
-            })
+            yield* persistSessionOwner(run.sessionId, targetRt.assignmentId, targetRt.actorId, targetRt.workspaceCwd)
           }
           return run
         })
@@ -1293,6 +1314,7 @@ export class MaverickSupervisor extends Context.Service<
           readonly targetCwd?: string
           readonly agentDir?: string
         }) {
+          const sourceOwner = yield* getSessionOwner(options.sessionIdOrPath)
           const target = yield* resolveSessionTarget(options.agentDir)
           const d = yield* requestRuntimeDataOrNotFound({
             target,
@@ -1308,6 +1330,10 @@ export class MaverickSupervisor extends Context.Service<
               ...(options.targetCwd !== undefined ? { targetCwd: options.targetCwd } : {})
             }
           })
+          const effectiveOwner = sourceOwner ?? (yield* getSessionOwner(d.sourceSessionId))
+          if (effectiveOwner) {
+            yield* persistSessionOwner(d.id, effectiveOwner.assignmentId, effectiveOwner.actorId, d.cwd)
+          }
           return {
             sourceSessionId: d.sourceSessionId,
             id: d.id,
@@ -1386,7 +1412,25 @@ export class MaverickSupervisor extends Context.Service<
           Effect.sync(() => runsById.get(runId) ?? null)
 
         const getSessionOwner = (sessionId: string) =>
-          Effect.sync(() => sessionOwners.get(sessionId) ?? null)
+          Effect.gen(function*() {
+            const cached = sessionOwners.get(sessionId)
+            if (cached) return cached
+            if (Option.isNone(sqlOpt)) return null
+            const rows = yield* sqlOpt.value<{
+              readonly assignment_id: string
+              readonly actor_id: string
+            }>`
+              SELECT assignment_id, actor_id
+              FROM agent_sessions
+              WHERE session_id = ${sessionId}
+              LIMIT 1
+            `.pipe(Effect.orElseSucceed(() => []))
+            const row = rows[0]
+            if (!row) return null
+            const owner = { assignmentId: row.assignment_id, actorId: row.actor_id }
+            sessionOwners.set(sessionId, owner)
+            return owner
+          })
 
         const getActiveWorkerOwner = Effect.sync(() => {
           const rt = activeRuntime ?? (primaryAssignmentId ? workers.get(primaryAssignmentId) : undefined)

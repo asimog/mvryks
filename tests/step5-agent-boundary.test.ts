@@ -825,4 +825,319 @@ server.listen(0, "127.0.0.1", () => {
       }
     }
   )
+
+  it(
+    "expandTools enforces role policy rules, POST /capability emits RUN_RESUMED, and staff session ownership persists across daemon restarts",
+    { timeout: 45_000 },
+    async () => {
+      const baseDir = makeTempDir("mvryks-step5-persist-")
+      const firmRoot = path.join(baseDir, "firm")
+      const sharedAgentDir = path.join(baseDir, "shared-agent")
+      const dbPath = path.join(baseDir, "mvryks.sqlite")
+      const runtimeFile = path.join(baseDir, "runtime.json")
+      const masterToken = "step5-persist-master"
+      const capturedTokenPath = path.join(baseDir, "admin-worker-token.txt")
+      const realRuntimeBin = path.join(resolveMaverickRuntimeRoot(), "dist", "bin.js")
+      const wrapperBin = path.join(baseDir, "wrapper.mjs")
+
+      fs.writeFileSync(
+        wrapperBin,
+        `import fs from "node:fs";
+import { pathToFileURL } from "node:url";
+if (process.env.MVRYKS_MCP_TOKEN) {
+  fs.writeFileSync(${JSON.stringify(capturedTokenPath)}, process.env.MVRYKS_MCP_TOKEN, "utf8");
+}
+await import(pathToFileURL(${JSON.stringify(realRuntimeBin)}).href);
+`,
+        "utf8"
+      )
+
+      const prevShared = process.env.MVRYKS_SHARED_AGENT_DIR
+      const prevAllow = process.env.MVRYKS_ALLOW_UNSANDBOXED_WORKERS
+      process.env.MVRYKS_SHARED_AGENT_DIR = sharedAgentDir
+      process.env.MVRYKS_ALLOW_UNSANDBOXED_WORKERS = "1"
+
+      let sessionId = ""
+      let assignmentId = ""
+      let matterId = ""
+      let ashaToken = ""
+      let bobToken = ""
+      let ownerToken = ""
+
+      // Boot #1: register custom wildcard admin profile, start admin worker as staff (asha), test expandTools & legacy POST /capability
+      const daemon1 = Effect.runFork(
+        runServiceDaemon({
+          dbPath,
+          port: 0,
+          runtimeFile,
+          token: masterToken,
+          maverickCliPath: wrapperBin
+        })
+      )
+      try {
+        const discovery1 = await waitFor(() => readRuntimeDiscovery(runtimeFile))
+        const baseUrl1 = `http://127.0.0.1:${discovery1.port}`
+        const bootstrap1 = makeMvryksTransportClient({ baseUrl: baseUrl1, token: masterToken })
+        await bootstrap1.promise.executeCapability({
+          capability: "workspace.init",
+          payload: {
+            firmName: "Persist Chambers",
+            rootPath: firmRoot,
+            ownerHandle: "owner",
+            ownerDisplayName: "Owner"
+          }
+        })
+        ownerToken = fs.readFileSync(path.join(baseDir, "user.token"), "utf8").trim()
+        const owner1 = makeMvryksTransportClient({ baseUrl: baseUrl1, token: ownerToken })
+
+        await owner1.promise.executeCapability({
+          capability: "actor.createStaff",
+          payload: { handle: "asha", displayName: "Asha" }
+        })
+        await owner1.promise.executeCapability({
+          capability: "actor.createStaff",
+          payload: { handle: "bob", displayName: "Bob" }
+        })
+        ashaToken = (
+          (await owner1.promise.executeCapability({
+            capability: "auth.token.create",
+            payload: { userHandle: "asha", name: "asha" }
+          })) as { token: string }
+        ).token
+        bobToken = (
+          (await owner1.promise.executeCapability({
+            capability: "auth.token.create",
+            payload: { userHandle: "bob", name: "bob" }
+          })) as { token: string }
+        ).token
+
+        const matter = (await owner1.promise.executeCapability({
+          capability: "matter.open",
+          payload: { title: "Staff Persist Case" }
+        })) as { id: string }
+        matterId = matter.id
+        await owner1.promise.executeCapability({
+          capability: "matter.assign",
+          payload: { matterId, user: "asha" }
+        })
+
+        // Custom admin profile with wildcard allowlist so only PolicyService role rules block confidential matter reads
+        await owner1.promise.executeCapability({
+          capability: "agent.profile.register",
+          payload: {
+            profileId: "custom-admin-wide",
+            displayName: "Wide Admin",
+            description: "Tests role-level policy filtering in expandTools",
+            workspaceMode: "firm-crm",
+            capabilityAllowlist: ["*"],
+            policyRuleset: "firm-crm-v1"
+          }
+        })
+
+        const ashaClient1 = makeMvryksTransportClient({ baseUrl: baseUrl1, token: ashaToken })
+        const assigned = (await ashaClient1.promise.executeCapability({
+          capability: "agent.assign",
+          payload: {
+            profileId: "custom-admin-wide",
+            matterIds: [matterId],
+            startWorker: true,
+            enforceOsIsolation: false,
+            noExtensions: true
+          }
+        })) as {
+          context: { assignmentId: string }
+          worker: { session: { sessionId: string } }
+        }
+        sessionId = assigned.worker.session.sessionId
+        assignmentId = assigned.context.assignmentId
+        const adminWorkerToken = fs.readFileSync(capturedTokenPath, "utf8").trim()
+
+        // expandTools must strip confidential matter capabilities denied by firm-crm role rules even when allowlist is ["*"]
+        const expandRes = await fetch(`${baseUrl1}/worker/tools/expand`, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${adminWorkerToken}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            capabilities: ["matter.read_evidence", "client.list"],
+            reason: "Check role enforcement"
+          })
+        })
+        expect(expandRes.status).toBe(200)
+        const expandData = (await expandRes.json()) as {
+          expanded: ReadonlyArray<string>
+          activeCapabilities: ReadonlyArray<string>
+        }
+        expect(expandData.activeCapabilities).not.toContain("matter.read_evidence")
+        expect(expandData.activeCapabilities).toContain("client.list")
+
+        // Verify legacy POST /capability also emits RUN_RESUMED on approval.decide
+        const sseCtrl = new AbortController()
+        const sseRes = await fetch(`${baseUrl1}/events`, {
+          headers: { Authorization: `Bearer ${ashaToken}` },
+          signal: sseCtrl.signal
+        })
+        const reader = sseRes.body!.getReader()
+        const decoder = new TextDecoder()
+        const events: Array<Record<string, unknown>> = []
+        let connected = false
+        const pump = (async () => {
+          let buf = ""
+          while (!sseCtrl.signal.aborted) {
+            const { value, done } = await reader.read()
+            if (done) break
+            buf += decoder.decode(value, { stream: true })
+            if (buf.includes(": connected")) connected = true
+            const frames = buf.split(/\r?\n\r?\n/)
+            buf = frames.pop() ?? ""
+            for (const f of frames) {
+              for (const line of f.split(/\r?\n/)) {
+                if (!line.startsWith("data:")) continue
+                try {
+                  const p = JSON.parse(line.slice(5).trim()) as {
+                    channel?: string
+                    event?: Record<string, unknown>
+                  }
+                  if (p.channel === "agui" && p.event) events.push(p.event)
+                } catch {
+                  // ignore
+                }
+              }
+            }
+          }
+        })().catch(() => undefined)
+        await waitFor(() => (connected ? true : null))
+
+        const reqRes = await fetch(`${baseUrl1}/worker/capabilities/execute`, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${adminWorkerToken}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            capability: "approval.request",
+            payload: {
+              matterId,
+              resource: `matter:${matterId}`,
+              operation: "engagement.approve",
+              contentHash: "abc123"
+            }
+          })
+        })
+        expect(reqRes.status).toBe(200)
+        const approval = (await reqRes.json()) as { id: string }
+
+        const legacyDecide = await fetch(`${baseUrl1}/capability`, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${ownerToken}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            capability: "approval.decide",
+            payload: { approvalId: approval.id, decision: "approved", rationale: "Legacy route parity" }
+          })
+        })
+        expect(legacyDecide.status).toBe(200)
+        const resumed = await waitFor(() =>
+          events.find((e) => e.type === "RUN_RESUMED" && e.approvalId === approval.id)
+        )
+        expect(resumed.assignmentId).toBe(assigned.context.assignmentId)
+        sseCtrl.abort()
+        await pump
+      } finally {
+        await Effect.runPromise(Fiber.interrupt(daemon1))
+      }
+
+      // Boot #2: new daemon instance on the SAME dbPath (empty in-memory sessionOwners!)
+      const runtimeFile2 = path.join(baseDir, "runtime2.json")
+      const daemon2 = Effect.runFork(
+        runServiceDaemon({
+          dbPath,
+          port: 0,
+          runtimeFile: runtimeFile2,
+          token: masterToken
+        })
+      )
+      try {
+        const discovery2 = await waitFor(() => readRuntimeDiscovery(runtimeFile2))
+        const baseUrl2 = `http://127.0.0.1:${discovery2.port}`
+        const ownerToken2 = fs.readFileSync(path.join(baseDir, "user.token"), "utf8").trim()
+        const bobClient2 = makeMvryksTransportClient({ baseUrl: baseUrl2, token: bobToken })
+        const ownerClient2 = makeMvryksTransportClient({ baseUrl: baseUrl2, token: ownerToken2 })
+
+        // Asha still owns her pre-restart session via SQLite agent_sessions
+        const assignmentDirSessions = path.join(firmRoot, "MaverickData", "workers")
+        const workerDir = fs.readdirSync(assignmentDirSessions)[0]!
+        const agentDir = path.join(assignmentDirSessions, workerDir, "agent")
+        const sessionCwd = path.join(firmRoot, "MaverickData", "admin", assignmentId)
+        const sessionBucketDir = path.join(agentDir, "sessions")
+        fs.mkdirSync(sessionBucketDir, { recursive: true })
+        fs.writeFileSync(
+          path.join(sessionBucketDir, `2026-12-02T00-00-00-000Z_${sessionId}.jsonl`),
+          [
+            JSON.stringify({
+              type: "session",
+              version: 3,
+              id: sessionId,
+              timestamp: new Date().toISOString(),
+              cwd: sessionCwd
+            }),
+            JSON.stringify({
+              type: "message",
+              id: "msg_1",
+              parentId: null,
+              timestamp: new Date().toISOString(),
+              message: {
+                role: "user",
+                content: [{ type: "text", text: "Persisted staff chat" }],
+                timestamp: Date.now()
+              }
+            })
+          ].join("\n") + "\n",
+          "utf8"
+        )
+
+        const ashaShowRes = await fetch(`${baseUrl2}/agent/sessions/${encodeURIComponent(sessionId)}`, {
+          headers: { Authorization: `Bearer ${ashaToken}` }
+        })
+        // Ownership check MUST pass (not 403!)
+        expect(ashaShowRes.status).not.toBe(403)
+
+        // Bob MUST get 403 Unauthorized on Asha's persisted session
+        const bobShowRes = await fetch(`${baseUrl2}/agent/sessions/${encodeURIComponent(sessionId)}`, {
+          headers: { Authorization: `Bearer ${bobToken}` }
+        })
+        expect(bobShowRes.status).toBe(403)
+
+        // Owner can fork Asha's persisted session offline via utility sidecar
+        const listed = (await ownerClient2.promise.listAgentSessions({ agentDir, all: true })) as ReadonlyArray<{
+          id: string
+          cwd: string
+        }>
+        const targetSess = listed.find((s) => s.id === sessionId)
+        expect(targetSess).toBeDefined()
+        const forkedReal = (await ownerClient2.promise.forkAgentSession(sessionId, {
+          agentDir,
+          cwd: targetSess!.cwd
+        })) as { id: string; sourceSessionId: string }
+        expect(forkedReal.id).toBeTruthy()
+        expect(forkedReal.id).not.toBe(sessionId)
+
+        // Newly forked session inherited Asha's persisted ownership in SQLite (so Bob still gets 403, Asha does not)
+        await expect(bobClient2.promise.getAgentSession(forkedReal.id)).rejects.toThrow(/Unauthorized|403/i)
+        const ashaForkCheck = await fetch(`${baseUrl2}/agent/sessions/${encodeURIComponent(forkedReal.id)}`, {
+          headers: { Authorization: `Bearer ${ashaToken}` }
+        })
+        expect(ashaForkCheck.status).not.toBe(403)
+      } finally {
+        if (prevShared === undefined) delete process.env.MVRYKS_SHARED_AGENT_DIR
+        else process.env.MVRYKS_SHARED_AGENT_DIR = prevShared
+        if (prevAllow === undefined) delete process.env.MVRYKS_ALLOW_UNSANDBOXED_WORKERS
+        else process.env.MVRYKS_ALLOW_UNSANDBOXED_WORKERS = prevAllow
+        await Effect.runPromise(Fiber.interrupt(daemon2))
+      }
+    }
+  )
 })

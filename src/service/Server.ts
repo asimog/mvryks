@@ -261,6 +261,32 @@ const resolveBearerPrincipal = (token: string, rawCredential: string) =>
 const formatSseEvent = (eventName: string, payload: MvryksServerEvent): string =>
   `event: ${eventName}\ndata: ${JSON.stringify(payload)}\n\n`
 
+const executeUserCapabilityWithHooks = (
+  capability: string,
+  actorHandle: string,
+  payload: unknown
+) =>
+  Effect.gen(function*() {
+    const result = yield* executeCapability(capability, actorHandle, payload)
+    if (capability === "approval.decide" && typeof result === "object" && result !== null) {
+      const rec = result as {
+        readonly id?: unknown
+        readonly decision?: unknown
+        readonly assignmentId?: unknown
+      }
+      if (typeof rec.id === "string" && typeof rec.decision === "string" && typeof rec.assignmentId === "string") {
+        const maverick = yield* MaverickSupervisor
+        maverick.emitRuntimeEvent({
+          type: "run_resumed",
+          approvalId: rec.id,
+          decision: rec.decision,
+          assignmentId: rec.assignmentId
+        })
+      }
+    }
+    return result
+  })
+
 const makeApiLayer = (params: {
   readonly token: string
   readonly dbPath: string
@@ -403,24 +429,7 @@ const makeApiLayer = (params: {
             }
             return result
           }
-          const result = yield* executeCapability(payload.capability, auth.actor.handle, payload.payload)
-          if (payload.capability === "approval.decide" && typeof result === "object" && result !== null) {
-            const rec = result as {
-              readonly id?: unknown
-              readonly decision?: unknown
-              readonly assignmentId?: unknown
-            }
-            if (typeof rec.id === "string" && typeof rec.decision === "string" && typeof rec.assignmentId === "string") {
-              const maverick = yield* MaverickSupervisor
-              maverick.emitRuntimeEvent({
-                type: "run_resumed",
-                approvalId: rec.id,
-                decision: rec.decision,
-                assignmentId: rec.assignmentId
-              })
-            }
-          }
-          return result
+          return yield* executeUserCapabilityWithHooks(payload.capability, auth.actor.handle, payload.payload)
         })
       )
   )
@@ -986,6 +995,7 @@ const makeApiLayer = (params: {
             "worker.tools.expand"
           )
           const policy = yield* PolicyService
+          const actors = yield* ActorService
           const audit = yield* AuditService
           const maverick = yield* MaverickSupervisor
           const assignment = yield* policy.resolveTrustedAssignment(workerAuth.assignmentId)
@@ -996,18 +1006,29 @@ const makeApiLayer = (params: {
               reason: "Worker token actor does not match assignment actor"
             })
           }
+          const actor = yield* actors.resolveAssignmentActor(assignment.actorHandle)
           const alwaysDenied = new Set<string>(ALWAYS_DENIED_FOR_AGENTS)
           const permitted = payload.capabilities
             .map((cap) => cap.trim())
             .filter((cap) => {
               if (!cap || alwaysDenied.has(cap)) return false
-              if (assignment.capabilities.length === 0 || assignment.capabilities.includes("*")) return true
-              return assignment.capabilities.some(
-                (pat) =>
-                  pat === cap ||
-                  (pat.endsWith("*") && cap.startsWith(pat.slice(0, -1))) ||
-                  (pat.endsWith(".") && cap.startsWith(pat))
-              )
+              const inAssignment =
+                assignment.capabilities.length === 0 ||
+                assignment.capabilities.includes("*") ||
+                assignment.capabilities.some(
+                  (pat) =>
+                    pat === cap ||
+                    (pat.endsWith("*") && cap.startsWith(pat.slice(0, -1))) ||
+                    (pat.endsWith(".") && cap.startsWith(pat))
+                )
+              if (!inAssignment) return false
+              const roleDecision = policy.evaluate({
+                assignment,
+                actor,
+                capability: cap,
+                action: cap
+              })
+              return roleDecision.decision !== "DENY"
             })
           const result = yield* maverick.expandWorkerTools({
             assignmentId: assignment.assignmentId,
@@ -1278,7 +1299,7 @@ const makeExtraRoutes = (params: { readonly token: string }) => {
         runDomain(
           Effect.gen(function*() {
             const env = yield* decodeJsonBody(req, CapabilityEnvelopeSchema)
-            return yield* executeCapability(env.capability, actor.handle, env.payload)
+            return yield* executeUserCapabilityWithHooks(env.capability, actor.handle, env.payload)
           })
         )
       )

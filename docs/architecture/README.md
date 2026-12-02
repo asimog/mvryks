@@ -10,8 +10,9 @@ Read in this order:
 1. **`phase-d-canonical-architecture.md`** — the target architecture blueprint: core/feature/adapter ownership, contracts, legal knowledge, agents, workflows, memory, documents, security, enforcement.
 2. **`phase-d-decision-register.md`** — the full reasoning record for every accepted decision (`D-01`–`D-57`): alternatives, trade-offs, evidence, consequences, reopen conditions.
 3. **`phase-d-sequential-feature-map.md`** — the spec-ready ordered roadmap (`FM-00.1`–`FM-28.0`), with readiness, prerequisites, owners, contracts, state, surfaces, verification, and Harvey signals.
-4. **`architecture-exceptions.md`** — the only valid mechanism for a controlled deviation from an invariant/decision.
-5. **`phase-d-exploration-report.md`** — the Phase D reasoning/evidence report: inventory, current architecture, philosophy, evidence register, scenarios A–M, simplification, Harvey benchmark, evolution plan.
+4. **`architecture-exceptions.md`** - the only valid mechanism for a controlled deviation from an invariant/decision.
+5. **`phase-d-exploration-report.md`** - the Phase D reasoning/evidence report: inventory, current architecture, philosophy, evidence register, scenarios A-M, simplification, Harvey benchmark, evolution plan.
+6. **`docs/tech-stack.md`** - technology stack and Effect TS v4 conventions.
 
 ## Historical
 

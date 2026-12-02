@@ -7,7 +7,6 @@ import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as SqlClient from "effect/sql/SqlClient"
-import { AuthStorage } from "maverick"
 import { toStorageError } from "../domain/storageErrors.ts"
 import type {
   AssignmentProfileId,
@@ -95,20 +94,10 @@ export interface AssignWorkerResult {
 
 export interface ProviderCredentialSummary {
   readonly providerId: string
-  readonly type: "api_key" | "oauth"
+  readonly type: string
   readonly configured: boolean
   readonly source: "auth.json" | "env" | "unconfigured"
 }
-
-const KNOWN_PROVIDERS: ReadonlyArray<{ readonly providerId: string; readonly envVars: ReadonlyArray<string> }> = [
-  { providerId: "anthropic", envVars: ["ANTHROPIC_API_KEY"] },
-  { providerId: "openai", envVars: ["OPENAI_API_KEY"] },
-  { providerId: "google", envVars: ["GEMINI_API_KEY", "GOOGLE_API_KEY"] },
-  { providerId: "openrouter", envVars: ["OPENROUTER_API_KEY"] },
-  { providerId: "groq", envVars: ["GROQ_API_KEY"] },
-  { providerId: "mistral", envVars: ["MISTRAL_API_KEY"] },
-  { providerId: "xai", envVars: ["XAI_API_KEY"] }
-]
 
 const BUILTIN_PROFILE_DEFINITIONS: ReadonlyArray<AssignmentProfileDefinition> = [
   {
@@ -262,11 +251,7 @@ const collectMatterDenyPaths = (maverickDataRoot: string, allowedMatterIds: Read
 const ensureSharedAgentFiles = (sharedAgentDir: string): string => {
   const resolved = nodePath.resolve(sharedAgentDir)
   fs.mkdirSync(resolved, { recursive: true })
-  const authPath = nodePath.join(resolved, "auth.json")
   const modelsPath = nodePath.join(resolved, "models.json")
-  if (!fs.existsSync(authPath)) {
-    fs.writeFileSync(authPath, "{}\n", "utf8")
-  }
   if (!fs.existsSync(modelsPath)) {
     fs.writeFileSync(modelsPath, JSON.stringify({ providers: {} }, null, 2), "utf8")
   }
@@ -406,7 +391,7 @@ export class AssignmentProfileService extends Context.Service<
         readonly defaultSkills?: ReadonlyArray<string>
         readonly instructionSummary?: string
       }) {
-        const actor = yield* actorService.resolveActor(input.actorHandle, "human")
+        const actor = yield* actorService.resolveActor(input.actorHandle)
         yield* requireOwner(actor, "assignment.profile.register")
         const profileId = input.profileId.trim().toLowerCase()
         if (!/^[a-z0-9][a-z0-9-_]{1,63}$/.test(profileId)) {
@@ -451,7 +436,7 @@ export class AssignmentProfileService extends Context.Service<
         `.pipe(Effect.mapError(toStorageError("AssignmentProfileService.registerProfile.persist")))
         yield* audit.append({
           actorUserId: actor.userId,
-          performerKind: "human",
+          performerKind: actor.performerKind,
           action: "assignment.profile.register",
           subjectKind: "assignment_profile",
           subjectId: profileId,
@@ -478,7 +463,7 @@ export class AssignmentProfileService extends Context.Service<
       })
 
       const assignWorker = Effect.fn("AssignmentProfileService.assignWorker")(function*(input: AssignWorkerInput) {
-        const actor = yield* actorService.resolveActor(input.actorHandle, "human")
+        const actor = yield* actorService.resolveActor(input.actorHandle)
         const profile = yield* getProfile(input.profileId)
         const rawMatterIds = (input.matterIds ?? []).map((id) => id.trim()).filter(Boolean)
 
@@ -572,6 +557,7 @@ export class AssignmentProfileService extends Context.Service<
               : [])
           ]
           const dbPath = input.dbPath ?? nodePath.join(nodePath.dirname(maverickDataRoot), "mvryks.sqlite")
+          const effectiveMcpUrl = input.mcpServerUrl ?? supervisorOpt.value.getDefaultMcpServerUrl()
           const startRes = yield* supervisorOpt.value.startWorker({
             actorHandle: actor.handle,
             actorRole: actor.role,
@@ -591,7 +577,7 @@ export class AssignmentProfileService extends Context.Service<
               requested: input.enforceOsIsolation,
               allowUnsandboxed: process.env.MVRYKS_ALLOW_UNSANDBOXED_WORKERS === "1"
             }),
-            ...(input.mcpServerUrl !== undefined ? { mcpServerUrl: input.mcpServerUrl } : {}),
+            ...(effectiveMcpUrl !== undefined ? { mcpServerUrl: effectiveMcpUrl } : {}),
             ...(input.mcpServerHeaders !== undefined ? { mcpServerHeaders: input.mcpServerHeaders } : {}),
             ...(input.allowedEgressHosts !== undefined ? { allowedEgressHosts: input.allowedEgressHosts } : {}),
             ...(input.noExtensions !== undefined ? { noExtensions: input.noExtensions } : {})
@@ -601,7 +587,7 @@ export class AssignmentProfileService extends Context.Service<
 
         yield* audit.append({
           actorUserId: actor.userId,
-          performerKind: "human",
+          performerKind: actor.performerKind,
           action: "agent.assign",
           subjectKind: "assignment",
           subjectId: assignmentId,
@@ -721,7 +707,7 @@ export class AssignmentProfileService extends Context.Service<
         readonly actorHandle: string
         readonly assignmentId: string
       }) {
-        const actor = yield* actorService.resolveActor(input.actorHandle, "human")
+        const actor = yield* actorService.resolveActor(input.actorHandle)
         const existing = yield* getAssignment(input.assignmentId)
         if (actor.role !== "owner" && existing.actorId !== actor.userId) {
           return yield* new Unauthorized({
@@ -752,7 +738,7 @@ export class AssignmentProfileService extends Context.Service<
 
         yield* audit.append({
           actorUserId: actor.userId,
-          performerKind: "human",
+          performerKind: actor.performerKind,
           action: "agent.worker.stop",
           subjectKind: "assignment",
           subjectId: input.assignmentId,
@@ -765,56 +751,23 @@ export class AssignmentProfileService extends Context.Service<
         return { assignmentId: input.assignmentId, stopped }
       })
 
+      const requireSupervisorForCredentials = (operation: string) =>
+        Effect.fromOption(supervisorOpt).pipe(
+          Effect.mapError(
+            () =>
+              new StorageError({
+                operation,
+                detail: "MaverickSupervisor is unavailable for provider credential operations"
+              })
+          )
+        )
+
       const listProviderCredentials = Effect.fn("AssignmentProfileService.listProviderCredentials")(function*(input?: {
         readonly sharedAgentDir?: string
       }) {
         const sharedAgentDir = yield* resolveSharedAgentDir(input?.sharedAgentDir)
-        const authPath = nodePath.join(sharedAgentDir, "auth.json")
-        const stored = yield* Effect.tryPromise({
-          try: () => AuthStorage.create(authPath).list(),
-          catch: (err) =>
-            new StorageError({
-              operation: "AssignmentProfileService.listProviderCredentials",
-              detail: err instanceof Error ? err.message : String(err)
-            })
-        })
-
-        const storedById = new Map(stored.map((entry) => [entry.providerId, entry]))
-        const seen = new Set<string>()
-        const credentials: Array<ProviderCredentialSummary> = []
-
-        for (const known of KNOWN_PROVIDERS) {
-          seen.add(known.providerId)
-          const fileEntry = storedById.get(known.providerId)
-          if (fileEntry) {
-            credentials.push({
-              providerId: known.providerId,
-              type: fileEntry.type,
-              configured: true,
-              source: "auth.json"
-            })
-          } else {
-            const envHit = known.envVars.some((name) => Boolean(process.env[name]?.trim()))
-            credentials.push({
-              providerId: known.providerId,
-              type: "api_key",
-              configured: envHit,
-              source: envHit ? "env" : "unconfigured"
-            })
-          }
-        }
-
-        for (const extra of stored) {
-          if (seen.has(extra.providerId)) continue
-          credentials.push({
-            providerId: extra.providerId,
-            type: extra.type,
-            configured: true,
-            source: "auth.json"
-          })
-        }
-
-        return { sharedAgentDir, credentials }
+        const supervisor = yield* requireSupervisorForCredentials("AssignmentProfileService.listProviderCredentials")
+        return yield* supervisor.listProviderCredentials({ sharedAgentDir })
       })
 
       const setProviderCredential = Effect.fn("AssignmentProfileService.setProviderCredential")(function*(input: {
@@ -824,7 +777,7 @@ export class AssignmentProfileService extends Context.Service<
         readonly env?: string
         readonly sharedAgentDir?: string
       }) {
-        const actor = yield* actorService.resolveActor(input.actorHandle, "human")
+        const actor = yield* actorService.resolveActor(input.actorHandle)
         yield* requireOwner(actor, "provider.credentials.set")
         const providerId = input.providerId.trim().toLowerCase()
         const apiKey = input.apiKey.trim()
@@ -836,36 +789,23 @@ export class AssignmentProfileService extends Context.Service<
         }
 
         const sharedAgentDir = yield* resolveSharedAgentDir(input.sharedAgentDir)
-        const authPath = nodePath.join(sharedAgentDir, "auth.json")
-        const authStorage = AuthStorage.create(authPath)
-
-        yield* Effect.tryPromise({
-          try: () =>
-            authStorage.modify(providerId, async () => ({
-              type: "api_key" as const,
-              key: apiKey
-            })),
-          catch: (err) =>
-            new StorageError({
-              operation: "AssignmentProfileService.setProviderCredential",
-              detail: err instanceof Error ? err.message : String(err)
-            })
+        const supervisor = yield* requireSupervisorForCredentials("AssignmentProfileService.setProviderCredential")
+        const saved = yield* supervisor.setProviderCredential({
+          providerId,
+          apiKey,
+          sharedAgentDir
         })
 
         yield* audit.append({
           actorUserId: actor.userId,
-          performerKind: "human",
+          performerKind: actor.performerKind,
           action: "provider.credential.set",
           subjectKind: "provider",
           subjectId: providerId,
-          detail: { sharedAgentDir, type: "api_key", ...(input.env ? { envHint: input.env } : {}) }
+          detail: { sharedAgentDir: saved.sharedAgentDir, type: "api_key", ...(input.env ? { envHint: input.env } : {}) }
         })
 
-        return {
-          sharedAgentDir,
-          providerId,
-          configured: true
-        }
+        return saved
       })
 
       const removeProviderCredential = Effect.fn("AssignmentProfileService.removeProviderCredential")(function*(input: {
@@ -873,7 +813,7 @@ export class AssignmentProfileService extends Context.Service<
         readonly providerId: string
         readonly sharedAgentDir?: string
       }) {
-        const actor = yield* actorService.resolveActor(input.actorHandle, "human")
+        const actor = yield* actorService.resolveActor(input.actorHandle)
         yield* requireOwner(actor, "provider.credentials.remove")
         const providerId = input.providerId.trim().toLowerCase()
         if (!providerId) {
@@ -881,32 +821,22 @@ export class AssignmentProfileService extends Context.Service<
         }
 
         const sharedAgentDir = yield* resolveSharedAgentDir(input.sharedAgentDir)
-        const authPath = nodePath.join(sharedAgentDir, "auth.json")
-        const authStorage = AuthStorage.create(authPath)
-
-        yield* Effect.tryPromise({
-          try: () => authStorage.delete(providerId),
-          catch: (err) =>
-            new StorageError({
-              operation: "AssignmentProfileService.removeProviderCredential",
-              detail: err instanceof Error ? err.message : String(err)
-            })
+        const supervisor = yield* requireSupervisorForCredentials("AssignmentProfileService.removeProviderCredential")
+        const removed = yield* supervisor.removeProviderCredential({
+          providerId,
+          sharedAgentDir
         })
 
         yield* audit.append({
           actorUserId: actor.userId,
-          performerKind: "human",
+          performerKind: actor.performerKind,
           action: "provider.credential.remove",
           subjectKind: "provider",
           subjectId: providerId,
-          detail: { sharedAgentDir }
+          detail: { sharedAgentDir: removed.sharedAgentDir }
         })
 
-        return {
-          sharedAgentDir,
-          providerId,
-          removed: true
-        }
+        return removed
       })
 
       return AssignmentProfileService.of({

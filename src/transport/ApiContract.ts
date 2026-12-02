@@ -233,7 +233,7 @@ export const AgentSessionForkResultSchema = Schema.Struct({
   cwd: Schema.String
 })
 
-export const AgentRunStatusValueSchema = Schema.Literals(["running", "completed", "aborted", "failed"])
+export const AgentRunStatusValueSchema = Schema.Literals(["running", "paused", "completed", "aborted", "failed"])
 
 export const AgentRunRecordSchema = Schema.Struct({
   runId: Schema.String,
@@ -506,15 +506,31 @@ export const WorkerGroup = HttpApiGroup.make("worker")
   .add(
     HttpApiEndpoint.post("executeCapability", "/worker/capabilities/execute", {
       headers: {
-        "x-mvryks-assignment": Schema.String
+        "x-mvryks-assignment": Schema.optional(Schema.String)
       },
       payload: CapabilityEnvelopeSchema,
       success: Schema.Unknown,
       error: [...DomainErrorWireSchemas]
     }),
+    HttpApiEndpoint.post("expandTools", "/worker/tools/expand", {
+      headers: {
+        "x-mvryks-assignment": Schema.optional(Schema.String)
+      },
+      payload: Schema.Struct({
+        capabilities: Schema.Array(Schema.String),
+        reason: Schema.optional(Schema.String)
+      }),
+      success: Schema.Struct({
+        expanded: Schema.Array(Schema.String),
+        activeCapabilities: Schema.Array(Schema.String),
+        allowedCapabilities: Schema.Array(Schema.String),
+        activeTools: Schema.Array(Schema.String)
+      }),
+      error: [...DomainErrorWireSchemas]
+    }),
     HttpApiEndpoint.post("startCodemodeRun", "/worker/codemode/runs/start", {
       headers: {
-        "x-mvryks-assignment": Schema.String
+        "x-mvryks-assignment": Schema.optional(Schema.String)
       },
       payload: CodemodeRunStartInputSchema,
       success: CodemodeRunOutputSchema,
@@ -522,7 +538,7 @@ export const WorkerGroup = HttpApiGroup.make("worker")
     }),
     HttpApiEndpoint.post("finishCodemodeRun", "/worker/codemode/runs/finish", {
       headers: {
-        "x-mvryks-assignment": Schema.String
+        "x-mvryks-assignment": Schema.optional(Schema.String)
       },
       payload: CodemodeRunFinishInputSchema,
       success: CodemodeRunOutputSchema,

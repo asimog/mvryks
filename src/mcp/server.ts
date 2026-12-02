@@ -142,6 +142,13 @@ export interface MvryksMcpRegistrationOptions {
   readonly expectedBearerToken?: string | undefined
   readonly requireWorkerToken?: boolean | undefined
   readonly restrictUnscopedByDefault?: boolean | undefined
+  readonly onApprovalRequired?: ((info: {
+    readonly assignmentId: string
+    readonly capability: string
+    readonly action: string
+    readonly subjectKind: string
+    readonly subjectId: string
+  }) => void) | undefined
 }
 
 const constantTimeEqual = (a: string, b: string): boolean => {
@@ -207,7 +214,7 @@ export const makeMvryksMcpRegistrations = (
                 message: "Unauthorized: invalid, expired, or revoked worker bearer token for /mcp"
               })
             }
-            if (!headerAssignmentId || headerAssignmentId !== workerToken.assignmentId) {
+            if (headerAssignmentId !== undefined && headerAssignmentId !== workerToken.assignmentId) {
               return yield* new McpSchema.InvalidRequest({
                 message: "Unauthorized: x-mvryks-assignment must match the authenticated worker assignment"
               })
@@ -250,7 +257,7 @@ export const makeMvryksMcpRegistrations = (
 
           const effectiveActorHandle = resolvedAssignment?.actorHandle ?? actorHandle
 
-          const resolvedActor = yield* actors.resolveActor(effectiveActorHandle, "agent").pipe(
+          const resolvedActor = yield* actors.resolveAssignmentActor(effectiveActorHandle).pipe(
             Effect.mapError((err) => new McpSchema.InvalidRequest({ message: formatDomainError(err) }))
           )
 
@@ -338,7 +345,23 @@ export const makeMvryksMcpRegistrations = (
           channel: "direct",
           ...(caller.assignment !== undefined ? { assignment: caller.assignment } : {}),
           ...(approvalId !== undefined ? { approvalId } : {})
-        }).pipe(Effect.provideContext(appContext), Effect.mapError(formatDomainError))
+        }).pipe(
+          Effect.provideContext(appContext),
+          Effect.tapError((err) =>
+            Effect.sync(() => {
+              if (err._tag === "ApprovalRequired" && caller.assignment && options?.onApprovalRequired) {
+                options.onApprovalRequired({
+                  assignmentId: caller.assignment.assignmentId,
+                  capability,
+                  action: err.action,
+                  subjectKind: err.subjectKind,
+                  subjectId: err.subjectId
+                })
+              }
+            })
+          ),
+          Effect.mapError(formatDomainError)
+        )
       }
 
       type ToolHandler = (params: unknown) => Effect.Effect<unknown, string, CurrentMcpCaller>

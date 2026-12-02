@@ -44,6 +44,9 @@ export class ActorService extends Context.Service<
       handleOrId: string,
       performerKind?: PerformerKind
     ) => Effect.Effect<ActorContext, Unauthorized | StorageError>
+    readonly resolveAssignmentActor: (
+      handleOrId: string
+    ) => Effect.Effect<ActorContext, Unauthorized | StorageError>
     readonly createStaffUser: (
       actor: ActorContext,
       input: CreateStaffInput
@@ -105,6 +108,12 @@ export class ActorService extends Context.Service<
           role: row.role,
           performerKind
         }
+      })
+
+      const resolveAssignmentActor = Effect.fn("ActorService.resolveAssignmentActor")(function*(
+        handleOrId: string
+      ) {
+        return yield* resolveActor(handleOrId, "agent")
       })
 
       const createStaffUser = Effect.fn("ActorService.createStaffUser")(function*(
@@ -232,7 +241,7 @@ export class ActorService extends Context.Service<
         return rows.map(mapUser)
       })
 
-      return ActorService.of({ resolveActor, createStaffUser, setUserActive, listUsers })
+      return ActorService.of({ resolveActor, resolveAssignmentActor, createStaffUser, setUserActive, listUsers })
     })
   )
 }

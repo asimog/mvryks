@@ -1,47 +1,43 @@
 /**
  * Inline extension enforcing mvryks policy & non-bypass boundaries at Pi's `tool_call`
- * hook, preventing raw filesystem/shell bypasses and untrusted context spoofing.
+ * hook, preventing raw filesystem/shell bypasses, untrusted context spoofing, and
+ * calls outside the authoritative assignment/loadout allowlist.
+ *
+ * Imports rule sets from `../generated/policy-rules.generated.js` (generated from
+ * `src/domain/policyRules.ts`) so server and runtime never drift.
  */
 
 import type { ExtensionFactory } from "maverick";
 import { MCP_TOOL_CAPABILITIES } from "../generated/mcp-tools.generated.js";
+import {
+  ALWAYS_DENIED_FOR_AGENTS,
+  BLOCKED_BYPASS_TOOLS,
+  CREATOR_ALLOWED_DEV_TOOLS,
+} from "../generated/policy-rules.generated.js";
 
-const BLOCKED_BYPASS_TOOLS = new Set([
-  "bash",
-  "powershell",
-  "write",
-  "edit",
-  "read",
-  "find",
-  "grep",
-  "ls",
-]);
+const BLOCKED_BYPASS_TOOL_SET = new Set<string>(BLOCKED_BYPASS_TOOLS);
+const CREATOR_ALLOWED_DEV_TOOL_SET = new Set<string>(CREATOR_ALLOWED_DEV_TOOLS);
+const ALWAYS_DENIED_FOR_AGENTS_SET = new Set<string>(ALWAYS_DENIED_FOR_AGENTS);
 
-const CREATOR_ALLOWED_DEV_TOOLS = new Set([
-  "bash",
-  "powershell",
-  "write",
-  "edit",
-  "read",
-  "find",
-  "grep",
-  "ls",
-]);
-
-const isCapabilityAllowed = (allowed: ReadonlyArray<string>, capability: string): boolean =>
-  allowed.some(
+export const isCapabilityAllowed = (allowed: ReadonlyArray<string>, capability: string): boolean => {
+  if (ALWAYS_DENIED_FOR_AGENTS_SET.has(capability)) {
+    return false;
+  }
+  return allowed.some(
     (pattern) =>
       pattern === "*" ||
       pattern === capability ||
       (pattern.endsWith("*") && capability.startsWith(pattern.slice(0, -1))) ||
       (pattern.endsWith(".") && capability.startsWith(pattern)),
   );
+};
 
 export interface MvryksGuardOptions {
   readonly profileId?: string | undefined;
   readonly assignmentId?: string | undefined;
   readonly allowedCapabilities?: ReadonlyArray<string> | undefined;
   readonly getAllowedCapabilities?: (() => ReadonlyArray<string> | undefined) | undefined;
+  readonly getActiveCapabilities?: (() => ReadonlyArray<string> | undefined) | undefined;
 }
 
 /**
@@ -66,8 +62,8 @@ export function createMvryksGuardExtension(options: MvryksGuardOptions = {}): Ex
         };
       }
 
-      if (BLOCKED_BYPASS_TOOLS.has(event.toolName)) {
-        if (profileId === "maverick-creator" && CREATOR_ALLOWED_DEV_TOOLS.has(event.toolName)) {
+      if (BLOCKED_BYPASS_TOOL_SET.has(event.toolName)) {
+        if (profileId === "maverick-creator" && CREATOR_ALLOWED_DEV_TOOL_SET.has(event.toolName)) {
           return;
         }
         return {
@@ -88,42 +84,55 @@ export function createMvryksGuardExtension(options: MvryksGuardOptions = {}): Ex
       }
 
       const allowed = options.getAllowedCapabilities?.() ?? options.allowedCapabilities;
-      if (allowed !== undefined) {
-        if (event.toolName === "mvryks_capability") {
+      const active = options.getActiveCapabilities?.();
+      const enforceCapability = (cap: string) => {
+        if (!cap || ALWAYS_DENIED_FOR_AGENTS_SET.has(cap)) {
+          return {
+            block: true as const,
+            reason: `Capability "${cap || "(unknown)"}" is denied for agent assignment ${options.assignmentId ?? "(unscoped)"} (${profileId}).`,
+          };
+        }
+        if (allowed !== undefined && !isCapabilityAllowed(allowed, cap)) {
+          return {
+            block: true as const,
+            reason: `Capability "${cap}" is not permitted for assignment ${options.assignmentId ?? "(unscoped)"} (${profileId}).`,
+          };
+        }
+        if (
+          active !== undefined &&
+          !cap.startsWith("capabilities.") &&
+          !isCapabilityAllowed(active, cap)
+        ) {
+          return {
+            block: true as const,
+            reason: `Capability "${cap}" is outside the active tool loadout for this turn; call mvryks_expand_tools first if permitted.`,
+          };
+        }
+        return undefined;
+      };
+
+      if (event.toolName === "mvryks_capability") {
+        const inputObj =
+          event.input && typeof event.input === "object" && !Array.isArray(event.input)
+            ? (event.input as Record<string, unknown>)
+            : null;
+        const cap = typeof inputObj?.capability === "string" ? inputObj.capability.trim() : "";
+        const denied = enforceCapability(cap);
+        if (denied) return denied;
+      } else if (event.toolName.startsWith("mcp__mvryks__")) {
+        const suffix = event.toolName.slice("mcp__mvryks__".length);
+        if (suffix === "capability_execute") {
           const inputObj =
             event.input && typeof event.input === "object" && !Array.isArray(event.input)
               ? (event.input as Record<string, unknown>)
               : null;
-          const cap = typeof inputObj?.capability === "string" ? inputObj.capability.trim() : "";
-          if (!cap || !isCapabilityAllowed(allowed, cap)) {
-            return {
-              block: true,
-              reason: `Capability "${cap || "(unknown)"}" is not permitted for assignment ${options.assignmentId ?? "(unscoped)"} (${profileId}).`,
-            };
-          }
-        } else if (event.toolName.startsWith("mcp__mvryks__")) {
-          const suffix = event.toolName.slice("mcp__mvryks__".length);
-          if (suffix === "capability_execute") {
-            const inputObj =
-              event.input && typeof event.input === "object" && !Array.isArray(event.input)
-                ? (event.input as Record<string, unknown>)
-                : null;
-            const innerCap = typeof inputObj?.capability === "string" ? inputObj.capability.trim() : "";
-            if (!innerCap || !isCapabilityAllowed(allowed, innerCap)) {
-              return {
-                block: true,
-                reason: `Capability "${innerCap || "(unknown)"}" is not permitted for assignment ${options.assignmentId ?? "(unscoped)"} (${profileId}).`,
-              };
-            }
-          } else {
-            const cap = MCP_TOOL_CAPABILITIES[suffix] ?? suffix.replaceAll("_", ".");
-            if (!isCapabilityAllowed(allowed, cap)) {
-              return {
-                block: true,
-                reason: `Capability "${cap}" is not permitted for assignment ${options.assignmentId ?? "(unscoped)"} (${profileId}).`,
-              };
-            }
-          }
+          const innerCap = typeof inputObj?.capability === "string" ? inputObj.capability.trim() : "";
+          const denied = enforceCapability(innerCap);
+          if (denied) return denied;
+        } else {
+          const cap = MCP_TOOL_CAPABILITIES[suffix] ?? suffix.replaceAll("_", ".");
+          const denied = enforceCapability(cap);
+          if (denied) return denied;
         }
       }
 

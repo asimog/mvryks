@@ -475,5 +475,103 @@ export default {
         }
       },
     },
+
+    "no-daemon-maverick-import": {
+      meta: {
+        type: "problem",
+        docs: {
+          description: "Forbid src/** from importing Pi SDK (maverick) or @mvryks/maverick-runtime",
+        },
+        schema: [],
+      },
+      create(context) {
+        const filename = normalizePath(context.filename)
+        const isBackendSrc =
+          isUnder(filename, "src") && !isUnder(filename, "packages") && !isUnder(filename, "apps")
+        if (!isBackendSrc) return {}
+        return {
+          ImportDeclaration(node) {
+            const source = getImportSource(node)
+            if (
+              source === "maverick" ||
+              source.startsWith("maverick/") ||
+              source === "@mvryks/maverick-runtime" ||
+              source.startsWith("@mvryks/maverick-runtime/")
+            ) {
+              context.report({
+                node,
+                message: `Daemon/application code must not import "${source}". Communicate over src/runtime/ Control Contract instead.`,
+              })
+            }
+          },
+        }
+      },
+    },
+
+    "no-hardcoded-performer": {
+      meta: {
+        type: "problem",
+        docs: {
+          description: "Forbid hardcoded performerKind literals outside designated provenance boundaries",
+        },
+        schema: [],
+      },
+      create(context) {
+        const filename = normalizePath(context.filename)
+        const isBackendSrc =
+          isUnder(filename, "src") && !isUnder(filename, "packages") && !isUnder(filename, "apps")
+        if (!isBackendSrc) return {}
+        const allowlisted =
+          filename.endsWith("/src/services/ActorService.ts") ||
+          filename === "src/services/ActorService.ts" ||
+          filename.endsWith("/src/services/WorkspaceService.ts") ||
+          filename === "src/services/WorkspaceService.ts" ||
+          filename.endsWith("/src/services/WorkerWorkspaceService.ts") ||
+          filename === "src/services/WorkerWorkspaceService.ts" ||
+          filename.endsWith("/src/services/ApprovalService.ts") ||
+          filename === "src/services/ApprovalService.ts"
+        if (allowlisted) return {}
+        const performerValues = new Set(["human", "agent", "system"])
+        return {
+          Property(node) {
+            if (
+              node.key &&
+              node.key.type === "Identifier" &&
+              node.key.name === "performerKind" &&
+              node.value &&
+              node.value.type === "Literal" &&
+              typeof node.value.value === "string" &&
+              performerValues.has(node.value.value)
+            ) {
+              context.report({
+                node,
+                message: `Hardcoded performerKind: "${node.value.value}" is forbidden; pass ActorContext end-to-end.`,
+              })
+            }
+          },
+          CallExpression(node) {
+            const callee = node.callee
+            const isResolveActor =
+              (callee?.type === "Identifier" && callee.name === "resolveActor") ||
+              (callee?.type === "MemberExpression" &&
+                callee.property?.type === "Identifier" &&
+                callee.property.name === "resolveActor")
+            if (!isResolveActor) return
+            const secondArg = node.arguments?.[1]
+            if (
+              secondArg &&
+              secondArg.type === "Literal" &&
+              typeof secondArg.value === "string" &&
+              performerValues.has(secondArg.value)
+            ) {
+              context.report({
+                node,
+                message: `Hardcoded resolveActor(..., "${secondArg.value}") is forbidden outside ActorService; pass ActorContext or use resolveAssignmentActor.`,
+              })
+            }
+          },
+        }
+      },
+    },
   },
 }

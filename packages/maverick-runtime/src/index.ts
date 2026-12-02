@@ -10,6 +10,7 @@
 export {
   createMaverickSessionHost,
   resolveDefaultAgentDir,
+  type AssembledAgentContext,
   type MaverickSessionHost,
   type MaverickSessionHostOptions,
 } from "./sdk-host.js";
@@ -30,6 +31,12 @@ export {
   type MvryksContextProvider,
 } from "./extensions/mvryks-context.js";
 
-export { createMvryksGuardExtension } from "./extensions/mvryks-guard.js";
+export { createMvryksGuardExtension, isCapabilityAllowed } from "./extensions/mvryks-guard.js";
 
-export { toAguiEvents, type AguiEvent } from "./agui-adapter.js";
+export {
+  runtimeEventToAgui,
+  toAguiEvents,
+  toRuntimeEvents,
+  type AguiEvent,
+  type RuntimeEvent,
+} from "./agui-adapter.js";

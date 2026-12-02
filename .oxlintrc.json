@@ -16,7 +16,9 @@
     "mvryks/no-renderer-node": "error",
     "mvryks/no-main-renderer": "error",
     "mvryks/no-useeffect": "error",
-    "mvryks/no-raw-channel-in-renderer": "error"
+    "mvryks/no-raw-channel-in-renderer": "error",
+    "mvryks/no-daemon-maverick-import": "error",
+    "mvryks/no-hardcoded-performer": "error"
   },
   "ignorePatterns": ["repos/**", "packages/maverick/**", "apps/desktop/dist-*/**", "tools/fixtures/**", "node_modules/**", "dist/**", "out/**"]
 }

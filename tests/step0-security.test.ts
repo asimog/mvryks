@@ -474,6 +474,11 @@ const server = http.createServer(async (req, res) => {
     res.end(JSON.stringify({ ok: true, data: { sessionId: "sess_fake_1", state: { thinkingLevel: "off", isStreaming: false, isCompacting: false, steeringMode: "all", followUpMode: "one-at-a-time", sessionId: "sess_fake_1", autoCompactionEnabled: false, messageCount: 0, pendingMessageCount: 0 } } }));
     return;
   }
+  if (req.method === "POST" && /^\\/sessions\\/[^/]+\\/context$/.test(url.pathname)) {
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ ok: true, data: { updated: true } }));
+    return;
+  }
   if (req.method === "POST" && /^\\/sessions\\/[^/]+\\/runs$/.test(url.pathname)) {
     const run = { runId: "run_fake_1", sessionId: "sess_fake_1", status: "completed", prompt: "hi", error: null, startedAt: new Date().toISOString(), finishedAt: new Date().toISOString() };
     broadcastSse({

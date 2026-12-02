@@ -1,18 +1,50 @@
+import { spawn, type ChildProcess } from "node:child_process"
 import { randomBytes } from "node:crypto"
-import * as fs from "node:fs"
-import * as os from "node:os"
 import * as path from "node:path"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
-import { SessionManager, type SessionEntry, type SessionHeader, type SessionInfo } from "maverick"
-import type { RpcEventListener } from "maverick/rpc-client"
-import type { RpcSessionState } from "maverick/rpc-types"
 import type { TrustedAssignmentContext, WorkerWorkspaceLayout } from "../domain/assignment.ts"
 import { resolveEnforceOsIsolation } from "../domain/assignmentPolicy.ts"
 import { NotFound, StorageError } from "../domain/errors.ts"
+import {
+  fetchRuntimeHealth,
+  parseRuntimeEventJson,
+  requestRuntimeData,
+  requestRuntimeDataOrNotFound,
+  type RuntimeEndpointTarget
+} from "../runtime/client.ts"
+import {
+  RuntimeAbortSessionResponseSchema,
+  RuntimeCreateSessionRequestSchema,
+  RuntimeCreateSessionResponseSchema,
+  RuntimeCredentialsListResponseSchema,
+  RuntimeDispositionResponseSchema,
+  RuntimeDisposeSessionResponseSchema,
+  RuntimeExpandToolsRequestSchema,
+  RuntimeExpandToolsResponseSchema,
+  RuntimeForkSessionRequestSchema,
+  RuntimeForkSessionResponseSchema,
+  RuntimeMessageRequestSchema,
+  RuntimeNewSessionResponseSchema,
+  RuntimeRemoveCredentialResponseSchema,
+  RuntimeRunRecordSchema,
+  RuntimeSessionDetailSchema,
+  RuntimeSessionListResponseSchema,
+  RuntimeSetCredentialRequestSchema,
+  RuntimeSetCredentialResponseSchema,
+  RuntimeSubmitRunRequestSchema,
+  RuntimeUpdateContextRequestSchema,
+  RuntimeUpdateContextResponseSchema,
+  type RuntimeCredentialSummary,
+  type RuntimeCredentialsListResponse,
+  type RuntimeEvent,
+  type RuntimeRunRecord,
+  type RuntimeRunStatusValue,
+  type RuntimeSessionState
+} from "../runtime/contract.ts"
 import { AuthService } from "./AuthService.ts"
 import type { AssembledContext } from "./ContextAssembler.ts"
 import { resolveAppRoot, resolveMaverickPackageRoot, resolveMaverickRuntimeRoot } from "./RuntimePaths.ts"
@@ -35,7 +67,7 @@ export interface MaverickStartOptions {
   readonly noExtensions?: boolean
   readonly noSession?: boolean
   readonly mcpExposure?: "codemode" | "deferred" | "direct"
-  readonly context?: TrustedAssignmentContext
+  readonly context: TrustedAssignmentContext
   readonly layout?: WorkerWorkspaceLayout
   readonly allowedEgressHosts?: ReadonlyArray<string>
   readonly enforceOsIsolation?: boolean
@@ -59,7 +91,7 @@ export interface ManagedWorkerSnapshot {
   readonly osIsolated: boolean
   readonly status: MaverickHealthStatus
   readonly lastError: string | null
-  readonly session: RpcSessionState | null
+  readonly session: RuntimeSessionState | null
 }
 
 export type MaverickHealthStatus = "stopped" | "running" | "degraded"
@@ -70,20 +102,12 @@ export interface MaverickSupervisorStatus {
   readonly matterId: string | null
   readonly workspaceCwd: string | null
   readonly lastError: string | null
-  readonly session: RpcSessionState | null
+  readonly session: RuntimeSessionState | null
 }
 
-export type AgentRunStatusValue = "running" | "completed" | "aborted" | "failed"
-
-export interface AgentRunRecord {
-  readonly runId: string
-  readonly sessionId: string
-  readonly status: AgentRunStatusValue
-  readonly prompt: string
-  readonly error: string | null
-  readonly startedAt: string
-  readonly finishedAt: string | null
-}
+export type AgentRunStatusValue = RuntimeRunStatusValue
+export type AgentRunRecord = RuntimeRunRecord
+export type RuntimeEventListener = (event: RuntimeEvent) => void
 
 export interface AgentSessionListOptions {
   readonly cwd?: string
@@ -108,8 +132,8 @@ export interface AgentSessionDetail {
   readonly sessionFile: string | null
   readonly cwd: string
   readonly name: string | null
-  readonly header: SessionHeader | null
-  readonly entries: ReadonlyArray<SessionEntry>
+  readonly header: unknown
+  readonly entries: ReadonlyArray<unknown>
 }
 
 export interface AgentSessionForkResult {
@@ -117,6 +141,11 @@ export interface AgentSessionForkResult {
   readonly id: string
   readonly sessionFile: string | null
   readonly cwd: string
+}
+
+export interface ProviderCredentialListResult {
+  readonly sharedAgentDir: string
+  readonly credentials: ReadonlyArray<RuntimeCredentialSummary>
 }
 
 interface ActiveRuntimeProcess {
@@ -138,68 +167,14 @@ interface ActiveRuntimeProcess {
   intentionallyStopping: boolean
 }
 
-const normalizeForCompare = (targetPath: string): string => {
-  const resolved = path.resolve(targetPath)
-  return process.platform === "win32" ? resolved.toLowerCase() : resolved
+interface UtilityRuntimeProcess {
+  readonly proc: ChildProcess
+  readonly baseUrl: string
+  readonly token: string
+  readonly agentDir: string | null
+  readonly sharedAgentDir: string | null
+  exited: boolean
 }
-
-const canonicalizeExistingOrParent = (targetPath: string): string => {
-  const resolved = path.resolve(targetPath)
-  try {
-    return fs.realpathSync.native(resolved)
-  } catch {
-    const parent = path.dirname(resolved)
-    if (parent !== resolved) {
-      return path.join(canonicalizeExistingOrParent(parent), path.basename(resolved))
-    }
-    return resolved
-  }
-}
-
-const isPathInsideRoot = (candidatePath: string, rootPath: string): boolean => {
-  const candidate = normalizeForCompare(canonicalizeExistingOrParent(candidatePath))
-  const root = normalizeForCompare(canonicalizeExistingOrParent(rootPath))
-  const rel = path.relative(root, candidate)
-  return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel))
-}
-
-const resolveDefaultAgentSessionsRoot = (): string => {
-  const configured = process.env.MAVERICK_CODING_AGENT_DIR?.trim()
-  const baseDir = configured ? path.resolve(configured) : path.join(os.homedir(), ".maverick", "agent")
-  return path.join(baseDir, "sessions")
-}
-
-const encodeCwdDir = (cwd: string): string =>
-  `--${path.resolve(cwd).replace(/^[/\\]/, "").replace(/[/\\:]/g, "-")}--`
-
-const resolveSessionDirs = (cwd: string | undefined, agentDir: string | undefined) => {
-  const effectiveCwd = path.resolve(cwd?.trim() || process.cwd())
-  if (!agentDir || !agentDir.trim()) {
-    return {
-      cwd: effectiveCwd,
-      sessionDir: undefined as string | undefined,
-      sessionsRoot: undefined as string | undefined
-    }
-  }
-  const resolvedAgentDir = path.resolve(agentDir.trim())
-  return {
-    cwd: effectiveCwd,
-    sessionDir: path.join(resolvedAgentDir, "sessions", encodeCwdDir(effectiveCwd)),
-    sessionsRoot: path.join(resolvedAgentDir, "sessions")
-  }
-}
-
-const mapSessionInfo = (info: SessionInfo): AgentSessionSummary => ({
-  id: info.id,
-  path: info.path,
-  cwd: info.cwd,
-  name: info.name ?? null,
-  parentSessionPath: info.parentSessionPath ?? null,
-  createdAt: info.created.toISOString(),
-  modifiedAt: info.modified.toISOString(),
-  messageCount: info.messageCount,
-  firstMessage: info.firstMessage
-})
 
 const mapRuntimeError =
   (operation: string) =>
@@ -211,10 +186,28 @@ const mapRuntimeError =
 
 const makeSseAbort = () => new AbortController()
 
+const toRuntimeAssembledContext = (assembled: AssembledContext | undefined) =>
+  assembled
+    ? {
+        profileId: assembled.profileId,
+        instructions: assembled.instructions,
+        skills: [...assembled.skills],
+        promptSections: assembled.promptSections,
+        clarifications: assembled.clarifications.map((c) => ({
+          question: c.question,
+          reason: c.reason
+        })),
+        allowedCapabilities: [...assembled.allowedCapabilities],
+        recommendedCapabilities: [...assembled.recommendedCapabilities],
+        activeCapabilities: [...assembled.activeCapabilities]
+      }
+    : undefined
+
 export class MaverickSupervisor extends Context.Service<
   MaverickSupervisor,
   {
-    readonly startSession: (options: MaverickStartOptions) => Effect.Effect<RpcSessionState, StorageError>
+    readonly setDefaultMcpServerUrl: (url: string) => void
+    readonly getDefaultMcpServerUrl: () => string | undefined
     readonly startWorker: (options: MaverickStartOptions) => Effect.Effect<ManagedWorkerSnapshot, StorageError>
     readonly stopWorker: (assignmentId: string) => Effect.Effect<{ readonly stopped: boolean; readonly assignmentId: string }, NotFound | StorageError>
     readonly listWorkers: Effect.Effect<ReadonlyArray<ManagedWorkerSnapshot>>
@@ -251,6 +244,19 @@ export class MaverickSupervisor extends Context.Service<
       assignmentId: string,
       assembledContext: AssembledContext
     ) => Effect.Effect<{ readonly updated: boolean }, NotFound | StorageError>
+    readonly expandWorkerTools: (options: {
+      readonly assignmentId: string
+      readonly capabilities: ReadonlyArray<string>
+      readonly reason?: string
+    }) => Effect.Effect<
+      {
+        readonly expanded: ReadonlyArray<string>
+        readonly activeCapabilities: ReadonlyArray<string>
+        readonly allowedCapabilities: ReadonlyArray<string>
+        readonly activeTools: ReadonlyArray<string>
+      },
+      NotFound | StorageError
+    >
     readonly getRunStatus: (runId: string) => Effect.Effect<AgentRunRecord, NotFound | StorageError>
     readonly abortRun: (runId: string) => Effect.Effect<AgentRunRecord, NotFound | StorageError>
     readonly steer: (message: string, sessionId?: string) => Effect.Effect<{ readonly disposition: string }, StorageError>
@@ -258,7 +264,7 @@ export class MaverickSupervisor extends Context.Service<
     readonly abort: Effect.Effect<void, StorageError>
     readonly newSession: Effect.Effect<boolean, StorageError>
     readonly disposeSession: (sessionId: string) => Effect.Effect<{ readonly disposed: boolean; readonly sessionId: string }, NotFound | StorageError>
-    readonly getState: Effect.Effect<RpcSessionState, StorageError>
+    readonly getState: Effect.Effect<RuntimeSessionState, StorageError>
     readonly getSupervisorStatus: Effect.Effect<MaverickSupervisorStatus>
     readonly listSessions: (options?: AgentSessionListOptions) => Effect.Effect<ReadonlyArray<AgentSessionSummary>, StorageError>
     readonly getSession: (options: {
@@ -272,8 +278,21 @@ export class MaverickSupervisor extends Context.Service<
       readonly targetCwd?: string
       readonly agentDir?: string
     }) => Effect.Effect<AgentSessionForkResult, NotFound | StorageError>
+    readonly listProviderCredentials: (options?: {
+      readonly sharedAgentDir?: string
+    }) => Effect.Effect<ProviderCredentialListResult, StorageError>
+    readonly setProviderCredential: (options: {
+      readonly providerId: string
+      readonly apiKey: string
+      readonly sharedAgentDir?: string
+    }) => Effect.Effect<{ readonly sharedAgentDir: string; readonly providerId: string; readonly configured: boolean }, StorageError>
+    readonly removeProviderCredential: (options: {
+      readonly providerId: string
+      readonly sharedAgentDir?: string
+    }) => Effect.Effect<{ readonly sharedAgentDir: string; readonly providerId: string; readonly removed: boolean }, StorageError>
+    readonly emitRuntimeEvent: (event: RuntimeEvent) => void
     readonly stop: Effect.Effect<void, StorageError>
-    readonly subscribe: (listener: RpcEventListener) => () => void
+    readonly subscribe: (listener: RuntimeEventListener) => () => void
   }
 >()("mvryks/MaverickSupervisor") {
   static readonly layer = (runtimeBinPath?: string): Layer.Layer<MaverickSupervisor> =>
@@ -291,6 +310,7 @@ export class MaverickSupervisor extends Context.Service<
         >()
         const sessionOwners = new Map<string, { readonly assignmentId: string; readonly actorId: string }>()
         const knownAssignmentOwners = new Map<string, string>()
+        let defaultMcpServerUrl: string | undefined
         let primaryAssignmentId: string | null = null
         let activeRuntime: ActiveRuntimeProcess | null = null
         let status: MaverickHealthStatus = "stopped"
@@ -299,14 +319,18 @@ export class MaverickSupervisor extends Context.Service<
         let workspaceCwd: string | null = null
         let activeAgentDir: string | null = null
         let lastError: string | null = null
-        const listeners = new Set<RpcEventListener>()
+        const listeners = new Set<RuntimeEventListener>()
+
+        // Lazy persistent utility sidecar (daemon-owned, never an isolated worker)
+        let utilityRuntime: UtilityRuntimeProcess | null = null
+        let utilityStarting: Promise<UtilityRuntimeProcess> | null = null
 
         const resolveRuntimeBinPath = () =>
           runtimeBinPath ?? path.join(resolveMaverickRuntimeRoot(), "dist", "bin.js")
 
-        const emitEvent = (event: unknown) => {
+        const emitRuntimeEvent = (event: RuntimeEvent) => {
           for (const listener of listeners) {
-            listener(event as never)
+            listener(event)
           }
         }
 
@@ -327,32 +351,146 @@ export class MaverickSupervisor extends Context.Service<
           }
         }
 
-        const requestControl = async <T>(
-          rt: ActiveRuntimeProcess,
-          method: string,
-          pathname: string,
-          body?: unknown
-        ): Promise<{ readonly status: number; readonly json: { readonly ok: boolean; readonly data?: T; readonly error?: { readonly tag?: string; readonly reason?: string } } }> => {
-          const headers: Record<string, string> = {
-            Authorization: `Bearer ${rt.token}`
+        const stopUtilityRuntime = async (): Promise<void> => {
+          const current = utilityRuntime
+          utilityRuntime = null
+          if (!current) return
+          current.exited = true
+          try {
+            await fetch(`${current.baseUrl}/shutdown`, {
+              method: "POST",
+              headers: { Authorization: `Bearer ${current.token}` },
+              signal: AbortSignal.timeout(1500)
+            })
+          } catch {
+            // ignore shutdown error
           }
-          let payload: string | undefined
-          if (body !== undefined) {
-            headers["Content-Type"] = "application/json"
-            payload = JSON.stringify(body)
+          if (!current.proc.killed) {
+            current.proc.kill()
           }
-          const res = await fetch(`${rt.baseUrl}${pathname}`, {
-            method,
-            headers,
-            ...(payload !== undefined ? { body: payload } : {})
-          })
-          const json = (await res.json()) as {
-            readonly ok: boolean
-            readonly data?: T
-            readonly error?: { readonly tag?: string; readonly reason?: string }
-          }
-          return { status: res.status, json }
         }
+
+        const startUtilityProcess = (opts?: {
+          readonly agentDir?: string | undefined
+          readonly sharedAgentDir?: string | undefined
+        }): Promise<UtilityRuntimeProcess> =>
+          new Promise((resolveStart, rejectStart) => {
+            const binPath = resolveRuntimeBinPath()
+            const controlToken = randomBytes(24).toString("hex")
+            const normalizedAgentDir = opts?.agentDir ? path.resolve(opts.agentDir) : null
+            const normalizedSharedDir = opts?.sharedAgentDir ? path.resolve(opts.sharedAgentDir) : null
+            const env: NodeJS.ProcessEnv = {
+              ...process.env,
+              MAVERICK_CONTROL_PORT: "0",
+              MAVERICK_CONTROL_TOKEN: controlToken,
+              MAVERICK_ALLOW_CREDENTIAL_WRITE: "1",
+              ...(normalizedAgentDir ? { MAVERICK_CODING_AGENT_DIR: normalizedAgentDir } : {}),
+              ...(normalizedSharedDir ? { MAVERICK_SHARED_AGENT_DIR: normalizedSharedDir } : {})
+            }
+            const proc = spawn(process.execPath, [binPath], {
+              env,
+              stdio: ["ignore", "pipe", "pipe"]
+            })
+
+            let stdoutBuf = ""
+            let stderrBuf = ""
+            let settled = false
+            const timer = setTimeout(() => {
+              if (settled) return
+              settled = true
+              proc.kill()
+              rejectStart(new Error(`Timed out starting utility maverick-runtime. stderr: ${stderrBuf}`))
+            }, 15_000)
+
+            proc.stderr?.on("data", (chunk) => {
+              stderrBuf += String(chunk)
+              if (stderrBuf.length > 4000) stderrBuf = stderrBuf.slice(-4000)
+            })
+
+            proc.stdout?.on("data", (chunk) => {
+              stdoutBuf += String(chunk)
+              const lines = stdoutBuf.split(/\r?\n/)
+              stdoutBuf = lines.pop() ?? ""
+              for (const line of lines) {
+                const trimmed = line.trim()
+                if (!trimmed) continue
+                try {
+                  const msg = JSON.parse(trimmed) as { readonly type?: string; readonly baseUrl?: string }
+                  if (msg.type === "maverick_control_ready" && typeof msg.baseUrl === "string") {
+                    if (settled) return
+                    settled = true
+                    clearTimeout(timer)
+                    const instance: UtilityRuntimeProcess = {
+                      proc,
+                      baseUrl: msg.baseUrl,
+                      token: controlToken,
+                      agentDir: normalizedAgentDir,
+                      sharedAgentDir: normalizedSharedDir,
+                      exited: false
+                    }
+                    proc.once("exit", () => {
+                      instance.exited = true
+                      if (utilityRuntime === instance) {
+                        utilityRuntime = null
+                      }
+                    })
+                    resolveStart(instance)
+                  }
+                } catch {
+                  // ignore non-json lines
+                }
+              }
+            })
+
+            proc.once("error", (err) => {
+              if (settled) return
+              settled = true
+              clearTimeout(timer)
+              rejectStart(err)
+            })
+
+            proc.once("exit", (code, signal) => {
+              if (settled) return
+              settled = true
+              clearTimeout(timer)
+              rejectStart(
+                new Error(`Utility maverick-runtime exited during startup (code=${code}, signal=${signal}): ${stderrBuf}`)
+              )
+            })
+          })
+
+        const ensureUtilityRuntime = (opts?: {
+          readonly agentDir?: string | undefined
+          readonly sharedAgentDir?: string | undefined
+        }): Effect.Effect<RuntimeEndpointTarget, StorageError> =>
+          Effect.tryPromise({
+            try: async () => {
+              if (utilityStarting) {
+                await utilityStarting.catch(() => undefined)
+              }
+              const wantAgent = opts?.agentDir ? path.resolve(opts.agentDir) : null
+              const wantShared = opts?.sharedAgentDir ? path.resolve(opts.sharedAgentDir) : null
+              if (
+                utilityRuntime &&
+                !utilityRuntime.exited &&
+                (wantAgent === null || utilityRuntime.agentDir === wantAgent) &&
+                (wantShared === null || utilityRuntime.sharedAgentDir === wantShared)
+              ) {
+                return { baseUrl: utilityRuntime.baseUrl, token: utilityRuntime.token }
+              }
+              if (utilityRuntime) {
+                await stopUtilityRuntime()
+              }
+              utilityStarting = startUtilityProcess(opts)
+              try {
+                utilityRuntime = await utilityStarting
+                return { baseUrl: utilityRuntime.baseUrl, token: utilityRuntime.token }
+              } finally {
+                utilityStarting = null
+              }
+            },
+            catch: mapRuntimeError("MaverickSupervisor.ensureUtilityRuntime")
+          })
 
         const startSsePump = (rt: ActiveRuntimeProcess) => {
           const pump = async () => {
@@ -380,15 +518,12 @@ export class MaverickSupervisor extends Context.Service<
                     if (!line.startsWith("data:")) continue
                     const raw = line.slice(5).trim()
                     if (!raw) continue
-                    try {
-                      const parsed = JSON.parse(raw) as unknown
-                      if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
-                        emitEvent({ ...(parsed as Record<string, unknown>), assignmentId: rt.assignmentId })
-                      } else {
-                        emitEvent({ event: parsed, assignmentId: rt.assignmentId })
-                      }
-                    } catch {
-                      // ignore malformed frame
+                    const decoded = parseRuntimeEventJson(raw)
+                    if (decoded) {
+                      emitRuntimeEvent({
+                        ...decoded,
+                        assignmentId: decoded.assignmentId ?? rt.assignmentId
+                      })
                     }
                   }
                 }
@@ -405,18 +540,19 @@ export class MaverickSupervisor extends Context.Service<
         ) {
           const binPath = resolveRuntimeBinPath()
           const controlToken = randomBytes(24).toString("hex")
-          const assignmentId = options.context?.assignmentId ?? (`asg_${randomBytes(8).toString("hex")}` as never)
-          const workerId = options.context?.workerId ?? (`wrk_${randomBytes(8).toString("hex")}` as never)
-          const profileId = options.context?.profileId ?? "maverick-legal"
+          const assignmentId = options.context.assignmentId
+          const workerId = options.context.workerId
+          const profileId = options.context.profileId
           const workerSid = deriveWorkerSid(workerId)
-          const matterIds = options.context?.matterIds ?? (options.matterId ? [options.matterId as never] : [])
+          const matterIds = options.context.matterIds
+          const effectiveMcpUrl = options.mcpServerUrl ?? defaultMcpServerUrl
           const enforceOsIsolation = resolveEnforceOsIsolation({
             requested: options.enforceOsIsolation ?? (options.layout !== undefined),
             allowUnsandboxed: process.env.MVRYKS_ALLOW_UNSANDBOXED_WORKERS === "1"
           })
 
           const effectiveLayout = options.layout ?? {
-            workspaceId: (options.context?.workspaceId ?? `wsp_${randomBytes(6).toString("hex")}`) as never,
+            workspaceId: options.context.workspaceId,
             assignmentId,
             workerId,
             profileId,
@@ -433,21 +569,6 @@ export class MaverickSupervisor extends Context.Service<
             logsDir: options.agentDir ? path.join(path.resolve(options.agentDir), "logs") : path.resolve(options.workspaceCwd),
             compactionDir: options.agentDir ? path.join(path.resolve(options.agentDir), "compaction") : path.resolve(options.workspaceCwd),
             agentDir: options.agentDir ? path.resolve(options.agentDir) : path.resolve(options.workspaceCwd)
-          }
-
-          const effectiveContext = options.context ?? {
-            actorId: "usr_system" as never,
-            actorHandle: options.actorHandle,
-            actorRole: options.actorRole ?? "owner",
-            assignmentId,
-            workerId,
-            profileId,
-            workspaceId: effectiveLayout.workspaceId,
-            matterIds,
-            capabilities: [],
-            policyVersion: "v1",
-            correlationId: `cor_${randomBytes(8).toString("hex")}`,
-            issuedAt: new Date().toISOString()
           }
 
           const issuedWorker = Option.isSome(authOpt)
@@ -473,7 +594,7 @@ export class MaverickSupervisor extends Context.Service<
                   )
                 )
             : null
-          const workerActorId = issuedWorker?.actor.userId ?? options.context?.actorId ?? options.actorHandle
+          const workerActorId = issuedWorker?.actor.userId ?? options.context.actorId
           const workerMcpToken = issuedWorker?.token ?? null
           knownAssignmentOwners.set(assignmentId, workerActorId)
 
@@ -492,7 +613,7 @@ export class MaverickSupervisor extends Context.Service<
             const aclRes = yield* Effect.result(
               isolation
                 .prepareWorkspaceAcls({
-                  context: effectiveContext,
+                  context: options.context,
                   layout: options.layout,
                   workerSid,
                   ...(options.sharedAgentDir !== undefined ? { sharedAgentDir: options.sharedAgentDir } : {}),
@@ -526,11 +647,12 @@ export class MaverickSupervisor extends Context.Service<
           const envOverrides: Record<string, string> = {
             MAVERICK_CONTROL_PORT: "0",
             MAVERICK_CONTROL_TOKEN: controlToken,
+            MAVERICK_ALLOW_CREDENTIAL_WRITE: "0",
             ...(options.agentDir ? { MAVERICK_CODING_AGENT_DIR: options.agentDir } : {}),
             ...(options.sharedAgentDir ? { MAVERICK_SHARED_AGENT_DIR: options.sharedAgentDir } : {}),
-            ...(options.mcpServerUrl ? { MVRYKS_MCP_URL: options.mcpServerUrl } : {}),
-            ...(options.mcpServerUrl
-              ? { MVRYKS_ALLOWED_LOOPBACK_PORTS: new URL(options.mcpServerUrl).port || "80" }
+            ...(effectiveMcpUrl ? { MVRYKS_MCP_URL: effectiveMcpUrl } : {}),
+            ...(effectiveMcpUrl
+              ? { MVRYKS_ALLOWED_LOOPBACK_PORTS: new URL(effectiveMcpUrl).port || "80" }
               : process.env.MVRYKS_MCP_URL
                 ? { MVRYKS_ALLOWED_LOOPBACK_PORTS: new URL(process.env.MVRYKS_MCP_URL).port || "80" }
                 : {}),
@@ -540,7 +662,7 @@ export class MaverickSupervisor extends Context.Service<
           const spawnRes = yield* Effect.result(
             isolation
               .spawnIsolatedWorker({
-                context: effectiveContext,
+                context: options.context,
                 layout: effectiveLayout,
                 workerSid,
                 executablePath: process.execPath,
@@ -713,6 +835,7 @@ export class MaverickSupervisor extends Context.Service<
           for (const rt of all) {
             yield* Effect.ignore(stopSingleWorker(rt))
           }
+          yield* Effect.ignore(Effect.promise(() => stopUtilityRuntime()))
           if (Option.isSome(authOpt)) {
             yield* Effect.ignore(authOpt.value.revokeAllWorkerTokens)
           }
@@ -724,92 +847,62 @@ export class MaverickSupervisor extends Context.Service<
           rt: ActiveRuntimeProcess,
           options: MaverickStartOptions
         ) {
+          const effectiveMcpUrl = options.mcpServerUrl ?? defaultMcpServerUrl
+          const runtimeAssembled = toRuntimeAssembledContext(options.assembledContext)
           const createRes = yield* Effect.result(
-            Effect.tryPromise({
-              try: () =>
-                requestControl<{ readonly state: RpcSessionState }>(rt, "POST", "/sessions", {
-                  actorHandle: options.actorHandle,
-                  actorRole: options.actorRole ?? "owner",
-                  workspaceCwd: options.workspaceCwd,
-                  ...(options.matterId !== undefined ? { matterId: options.matterId } : {}),
-                  ...(options.context?.assignmentId !== undefined ? { assignmentId: options.context.assignmentId } : {}),
-                  ...(options.context?.workerId !== undefined ? { workerId: options.context.workerId } : {}),
-                  ...(options.context?.profileId !== undefined ? { profileId: options.context.profileId } : {}),
-                  ...(options.agentDir !== undefined ? { agentDir: options.agentDir } : {}),
-                  ...(options.sharedAgentDir !== undefined ? { sharedAgentDir: options.sharedAgentDir } : {}),
-                  ...(options.sessionId !== undefined ? { sessionId: options.sessionId } : {}),
-                  ...(options.noExtensions !== undefined ? { noExtensions: options.noExtensions } : {}),
-                  ...(options.noSession !== undefined ? { noSession: options.noSession } : {}),
-                  ...(options.mcpExposure !== undefined ? { mcpExposure: options.mcpExposure } : {}),
-                  ...(options.mcpServerUrl !== undefined ? { mcpServerUrl: options.mcpServerUrl } : {}),
-                  ...(rt.mcpToken
-                    ? {
-                        mcpServerHeaders: {
-                          Authorization: `Bearer ${rt.mcpToken}`,
-                          "x-mvryks-assignment": rt.assignmentId
-                        }
+            requestRuntimeData({
+              target: rt,
+              operation: "MaverickSupervisor.startSession",
+              method: "POST",
+              path: "/sessions",
+              requestSchema: RuntimeCreateSessionRequestSchema,
+              responseSchema: RuntimeCreateSessionResponseSchema,
+              body: {
+                actorHandle: options.actorHandle,
+                actorRole: options.actorRole ?? "owner",
+                workspaceCwd: options.workspaceCwd,
+                ...(options.matterId !== undefined ? { matterId: options.matterId } : {}),
+                assignmentId: options.context.assignmentId,
+                workerId: options.context.workerId,
+                profileId: options.context.profileId,
+                ...(options.agentDir !== undefined ? { agentDir: options.agentDir } : {}),
+                ...(options.sharedAgentDir !== undefined ? { sharedAgentDir: options.sharedAgentDir } : {}),
+                ...(options.sessionId !== undefined ? { sessionId: options.sessionId } : {}),
+                ...(options.noExtensions !== undefined ? { noExtensions: options.noExtensions } : {}),
+                ...(options.noSession !== undefined ? { noSession: options.noSession } : {}),
+                ...(options.mcpExposure !== undefined ? { mcpExposure: options.mcpExposure } : {}),
+                ...(effectiveMcpUrl !== undefined ? { mcpServerUrl: effectiveMcpUrl } : {}),
+                ...(rt.mcpToken
+                  ? {
+                      mcpServerHeaders: {
+                        Authorization: `Bearer ${rt.mcpToken}`
                       }
-                    : {}),
-                  ...(options.assembledContext !== undefined ? { assembledContext: options.assembledContext } : {}),
-                  ...(options.context?.capabilities !== undefined
-                    ? { allowedCapabilities: options.context.capabilities }
-                    : {}),
-                  ...(options.sdkDocsDir !== undefined ? { sdkDocsDir: options.sdkDocsDir } : {}),
-                  replacePrimary: true
-                }),
-              catch: mapRuntimeError("MaverickSupervisor.startSession")
-            }).pipe(
-              Effect.flatMap((res) =>
-                res.json.ok && res.json.data
-                  ? Effect.succeed(res.json.data.state)
-                  : Effect.fail(
-                      new StorageError({
-                        operation: "MaverickSupervisor.startSession",
-                        detail: res.json.error?.reason || `POST /sessions failed (${res.status})`
-                      })
-                    )
-              )
-            )
+                    }
+                  : {}),
+                ...(runtimeAssembled !== undefined ? { assembledContext: runtimeAssembled } : {}),
+                allowedCapabilities: [...(options.assembledContext?.allowedCapabilities ?? options.context.capabilities)],
+                ...(options.assembledContext?.recommendedCapabilities !== undefined
+                  ? { recommendedCapabilities: [...options.assembledContext.recommendedCapabilities] }
+                  : {}),
+                ...(options.sdkDocsDir !== undefined ? { sdkDocsDir: options.sdkDocsDir } : {}),
+                replacePrimary: true
+              }
+            })
           )
           if (Result.isFailure(createRes)) {
             markDegraded(createRes.failure.detail, rt)
             return yield* createRes.failure
           }
-          if (createRes.success.sessionId) {
-            sessionOwners.set(createRes.success.sessionId, {
+          if (createRes.success.state.sessionId) {
+            sessionOwners.set(createRes.success.state.sessionId, {
               assignmentId: rt.assignmentId,
               actorId: rt.actorId
             })
           }
-          return createRes.success
+          return createRes.success.state
         })
 
-        const startSession = Effect.fn("MaverickSupervisor.startSession")(function*(options: MaverickStartOptions) {
-          yield* Effect.ignore(stopRuntime)
-
-          actorHandle = options.actorHandle
-          matterId = options.matterId ?? null
-          workspaceCwd = options.workspaceCwd
-          activeAgentDir = options.agentDir ?? null
-          lastError = null
-
-          const spawnRes = yield* Effect.result(spawnRuntimeProcess(options))
-          if (Result.isFailure(spawnRes)) {
-            status = "degraded"
-            lastError = spawnRes.failure.detail
-            return yield* spawnRes.failure
-          }
-          const rt = spawnRes.success
-          workers.set(rt.assignmentId, rt)
-          activeRuntime = rt
-          primaryAssignmentId = rt.assignmentId
-
-          const sessionState = yield* startSessionForProcess(rt, options)
-          status = "running"
-          return sessionState
-        })
-
-        const buildWorkerSnapshot = (rt: ActiveRuntimeProcess, session: RpcSessionState | null): ManagedWorkerSnapshot => ({
+        const buildWorkerSnapshot = (rt: ActiveRuntimeProcess, session: RuntimeSessionState | null): ManagedWorkerSnapshot => ({
           assignmentId: rt.assignmentId,
           workerId: rt.workerId,
           profileId: rt.profileId,
@@ -826,12 +919,9 @@ export class MaverickSupervisor extends Context.Service<
         })
 
         const startWorker = Effect.fn("MaverickSupervisor.startWorker")(function*(options: MaverickStartOptions) {
-          const targetAssignmentId = options.context?.assignmentId
-          if (targetAssignmentId) {
-            const existing = workers.get(targetAssignmentId)
-            if (existing) {
-              yield* Effect.ignore(stopSingleWorker(existing))
-            }
+          const existing = workers.get(options.context.assignmentId)
+          if (existing) {
+            yield* Effect.ignore(stopSingleWorker(existing))
           }
 
           const rt = yield* spawnRuntimeProcess(options)
@@ -840,7 +930,7 @@ export class MaverickSupervisor extends Context.Service<
             activeRuntime = rt
             primaryAssignmentId = rt.assignmentId
             actorHandle = options.actorHandle
-            matterId = options.matterId ?? options.context?.matterIds[0] ?? null
+            matterId = options.matterId ?? options.context.matterIds[0] ?? null
             workspaceCwd = options.workspaceCwd
             activeAgentDir = options.agentDir ?? null
             status = "running"
@@ -867,16 +957,7 @@ export class MaverickSupervisor extends Context.Service<
         })
 
         const getWorkerState = (rt: ActiveRuntimeProcess) =>
-          Effect.tryPromise({
-            try: async () => {
-              const res = await fetch(`${rt.baseUrl}/health`, {
-                headers: { Authorization: `Bearer ${rt.token}` }
-              })
-              const json = (await res.json()) as { readonly ok: boolean; readonly session: RpcSessionState | null }
-              return res.ok ? json.session : null
-            },
-            catch: mapRuntimeError("MaverickSupervisor.getWorkerState")
-          })
+          fetchRuntimeHealth(rt).pipe(Effect.map((h) => h.session))
 
         const listWorkers = Effect.gen(function*() {
           const snapshots: Array<ManagedWorkerSnapshot> = []
@@ -912,69 +993,6 @@ export class MaverickSupervisor extends Context.Service<
             return rt
           })
 
-        const callRuntime = <T>(
-          operation: string,
-          method: string,
-          pathname: string,
-          body?: unknown,
-          assignmentId?: string
-        ): Effect.Effect<T, StorageError> =>
-          Effect.gen(function*() {
-            const rt = yield* requireRuntime(assignmentId)
-            const res = yield* Effect.result(
-              Effect.tryPromise({
-                try: () => requestControl<T>(rt, method, pathname, body),
-                catch: mapRuntimeError(operation)
-              }).pipe(
-                Effect.flatMap((out) =>
-                  out.json.ok && out.json.data !== undefined
-                    ? Effect.succeed(out.json.data)
-                    : Effect.fail(
-                        new StorageError({
-                          operation,
-                          detail: out.json.error?.reason || `${method} ${pathname} failed (${out.status})`
-                        })
-                      )
-                )
-              )
-            )
-            if (Result.isFailure(res)) {
-              const detail = res.failure.detail
-              if (detail.includes("fetch failed") || detail.includes("ECONNREFUSED")) {
-                markDegraded(detail, rt)
-              }
-              return yield* res.failure
-            }
-            return res.success
-          })
-
-        const callRuntimeOrNotFound = <T>(
-          operation: string,
-          entity: string,
-          id: string,
-          method: string,
-          pathname: string,
-          body?: unknown,
-          assignmentId?: string
-        ): Effect.Effect<T, NotFound | StorageError> =>
-          Effect.gen(function*() {
-            const rt = yield* requireRuntime(assignmentId)
-            const out = yield* Effect.tryPromise({
-              try: () => requestControl<T>(rt, method, pathname, body),
-              catch: mapRuntimeError(operation)
-            })
-            if (out.status === 404) {
-              return yield* new NotFound({ entity, id })
-            }
-            if (!out.json.ok || out.json.data === undefined) {
-              return yield* new StorageError({
-                operation,
-                detail: out.json.error?.reason || `${method} ${pathname} failed (${out.status})`
-              })
-            }
-            return out.json.data
-          })
-
         const submitRun = Effect.fn("MaverickSupervisor.submitRun")(function*(options: {
           readonly assignmentId?: string
           readonly sessionId?: string
@@ -984,17 +1002,19 @@ export class MaverickSupervisor extends Context.Service<
         }) {
           const targetRt = yield* requireRuntime(options.assignmentId)
           const target = options.sessionId?.trim() || "current"
-          const run = yield* callRuntime<AgentRunRecord>(
-            "MaverickSupervisor.submitRun",
-            "POST",
-            `/sessions/${encodeURIComponent(target)}/runs`,
-            {
+          const run = yield* requestRuntimeData({
+            target: targetRt,
+            operation: "MaverickSupervisor.submitRun",
+            method: "POST",
+            path: `/sessions/${encodeURIComponent(target)}/runs`,
+            requestSchema: RuntimeSubmitRunRequestSchema,
+            responseSchema: RuntimeRunRecordSchema,
+            body: {
               prompt: options.prompt,
               ...(options.streamingBehavior !== undefined ? { streamingBehavior: options.streamingBehavior } : {}),
               ...(options.wait !== undefined ? { wait: options.wait } : {})
-            },
-            targetRt.assignmentId
-          )
+            }
+          })
           runsById.set(run.runId, {
             assignmentId: targetRt.assignmentId,
             actorId: targetRt.actorId,
@@ -1020,110 +1040,140 @@ export class MaverickSupervisor extends Context.Service<
         ) {
           const rt = workers.get(assignmentId)
           if (!rt) return yield* new NotFound({ entity: "WorkerAssignment", id: assignmentId })
-          const res = yield* Effect.tryPromise({
-            try: () =>
-              requestControl<{ readonly updated: boolean }>(rt, "POST", "/sessions/current/context", {
-                assembledContext
-              }),
-            catch: mapRuntimeError("MaverickSupervisor.updateWorkerContext")
+          const res = yield* requestRuntimeData({
+            target: rt,
+            operation: "MaverickSupervisor.updateWorkerContext",
+            method: "POST",
+            path: "/sessions/current/context",
+            requestSchema: RuntimeUpdateContextRequestSchema,
+            responseSchema: RuntimeUpdateContextResponseSchema,
+            body: {
+              assembledContext: toRuntimeAssembledContext(assembledContext)
+            }
           })
-          if (!res.json.ok) {
-            return yield* new StorageError({
-              operation: "MaverickSupervisor.updateWorkerContext",
-              detail: res.json.error?.reason || `POST /sessions/current/context failed (${res.status})`
-            })
-          }
-          return { updated: true as const }
+          return { updated: res.updated }
+        })
+
+        const expandWorkerTools = Effect.fn("MaverickSupervisor.expandWorkerTools")(function*(options: {
+          readonly assignmentId: string
+          readonly capabilities: ReadonlyArray<string>
+          readonly reason?: string
+        }) {
+          const rt = workers.get(options.assignmentId)
+          if (!rt) return yield* new NotFound({ entity: "WorkerAssignment", id: options.assignmentId })
+          return yield* requestRuntimeData({
+            target: rt,
+            operation: "MaverickSupervisor.expandWorkerTools",
+            method: "POST",
+            path: "/sessions/current/tools/expand",
+            requestSchema: RuntimeExpandToolsRequestSchema,
+            responseSchema: RuntimeExpandToolsResponseSchema,
+            body: {
+              capabilities: [...options.capabilities],
+              ...(options.reason !== undefined ? { reason: options.reason } : {})
+            }
+          })
         })
 
         const getRunStatus = Effect.fn("MaverickSupervisor.getRunStatus")(function*(runId: string) {
           const known = runsById.get(runId)
-          return yield* callRuntimeOrNotFound<AgentRunRecord>(
-            "MaverickSupervisor.getRunStatus",
-            "AgentRun",
-            runId,
-            "GET",
-            `/runs/${encodeURIComponent(runId)}`,
-            undefined,
-            known?.assignmentId
-          )
+          const rt = yield* requireRuntime(known?.assignmentId)
+          return yield* requestRuntimeDataOrNotFound({
+            target: rt,
+            operation: "MaverickSupervisor.getRunStatus",
+            entity: "AgentRun",
+            id: runId,
+            method: "GET",
+            path: `/runs/${encodeURIComponent(runId)}`,
+            responseSchema: RuntimeRunRecordSchema
+          })
         })
 
         const abortRun = Effect.fn("MaverickSupervisor.abortRun")(function*(runId: string) {
           const known = runsById.get(runId)
-          return yield* callRuntimeOrNotFound<AgentRunRecord>(
-            "MaverickSupervisor.abortRun",
-            "AgentRun",
-            runId,
-            "POST",
-            `/runs/${encodeURIComponent(runId)}/abort`,
-            undefined,
-            known?.assignmentId
-          )
+          const rt = yield* requireRuntime(known?.assignmentId)
+          return yield* requestRuntimeDataOrNotFound({
+            target: rt,
+            operation: "MaverickSupervisor.abortRun",
+            entity: "AgentRun",
+            id: runId,
+            method: "POST",
+            path: `/runs/${encodeURIComponent(runId)}/abort`,
+            responseSchema: RuntimeRunRecordSchema
+          })
         })
 
         const steer = Effect.fn("MaverickSupervisor.steer")(function*(message: string, sessionId?: string) {
           const target = sessionId?.trim() || "current"
           const owner = sessionId?.trim() ? sessionOwners.get(sessionId.trim()) : undefined
-          return yield* callRuntime<{ readonly disposition: string }>(
-            "MaverickSupervisor.steer",
-            "POST",
-            `/sessions/${encodeURIComponent(target)}/steer`,
-            { message },
-            owner?.assignmentId
-          )
+          const rt = yield* requireRuntime(owner?.assignmentId)
+          return yield* requestRuntimeData({
+            target: rt,
+            operation: "MaverickSupervisor.steer",
+            method: "POST",
+            path: `/sessions/${encodeURIComponent(target)}/steer`,
+            requestSchema: RuntimeMessageRequestSchema,
+            responseSchema: RuntimeDispositionResponseSchema,
+            body: { message }
+          })
         })
 
         const followUp = Effect.fn("MaverickSupervisor.followUp")(function*(message: string, sessionId?: string) {
           const target = sessionId?.trim() || "current"
           const owner = sessionId?.trim() ? sessionOwners.get(sessionId.trim()) : undefined
-          return yield* callRuntime<{ readonly disposition: string }>(
-            "MaverickSupervisor.followUp",
-            "POST",
-            `/sessions/${encodeURIComponent(target)}/follow-up`,
-            { message },
-            owner?.assignmentId
-          )
+          const rt = yield* requireRuntime(owner?.assignmentId)
+          return yield* requestRuntimeData({
+            target: rt,
+            operation: "MaverickSupervisor.followUp",
+            method: "POST",
+            path: `/sessions/${encodeURIComponent(target)}/follow-up`,
+            requestSchema: RuntimeMessageRequestSchema,
+            responseSchema: RuntimeDispositionResponseSchema,
+            body: { message }
+          })
         })
 
-        const abort = callRuntime<{ readonly aborted: boolean }>(
-          "MaverickSupervisor.abort",
-          "POST",
-          "/sessions/current/abort"
-        ).pipe(Effect.asVoid)
+        const abort = Effect.gen(function*() {
+          const rt = yield* requireRuntime()
+          yield* requestRuntimeData({
+            target: rt,
+            operation: "MaverickSupervisor.abort",
+            method: "POST",
+            path: "/sessions/current/abort",
+            responseSchema: RuntimeAbortSessionResponseSchema
+          })
+        })
 
-        const newSession = callRuntime<{ readonly cancelled: boolean }>(
-          "MaverickSupervisor.newSession",
-          "POST",
-          "/sessions/current/new-session"
-        ).pipe(Effect.map((res) => !res.cancelled))
+        const newSession = Effect.gen(function*() {
+          const rt = yield* requireRuntime()
+          const res = yield* requestRuntimeData({
+            target: rt,
+            operation: "MaverickSupervisor.newSession",
+            method: "POST",
+            path: "/sessions/current/new-session",
+            responseSchema: RuntimeNewSessionResponseSchema
+          })
+          return !res.cancelled
+        })
 
         const disposeSession = Effect.fn("MaverickSupervisor.disposeSession")(function*(sessionId: string) {
           const owner = sessionOwners.get(sessionId)
-          return yield* callRuntimeOrNotFound<{ readonly disposed: boolean; readonly sessionId: string }>(
-            "MaverickSupervisor.disposeSession",
-            "AgentSession",
-            sessionId,
-            "DELETE",
-            `/sessions/${encodeURIComponent(sessionId)}`,
-            undefined,
-            owner?.assignmentId
-          )
+          const rt = yield* requireRuntime(owner?.assignmentId)
+          return yield* requestRuntimeDataOrNotFound({
+            target: rt,
+            operation: "MaverickSupervisor.disposeSession",
+            entity: "AgentSession",
+            id: sessionId,
+            method: "DELETE",
+            path: `/sessions/${encodeURIComponent(sessionId)}`,
+            responseSchema: RuntimeDisposeSessionResponseSchema
+          })
         })
 
         const getState = Effect.gen(function*() {
           const rt = yield* requireRuntime()
-          const health = yield* Effect.tryPromise({
-            try: async () => {
-              const res = await fetch(`${rt.baseUrl}/health`, {
-                headers: { Authorization: `Bearer ${rt.token}` }
-              })
-              const json = (await res.json()) as { readonly ok: boolean; readonly session: RpcSessionState | null }
-              return { ok: res.ok, session: json.session }
-            },
-            catch: mapRuntimeError("MaverickSupervisor.getState")
-          })
-          if (!health.ok || !health.session) {
+          const health = yield* fetchRuntimeHealth(rt)
+          if (!health.session) {
             return yield* new StorageError({
               operation: "MaverickSupervisor.getState",
               detail: "No active session in Maverick runtime"
@@ -1164,186 +1214,76 @@ export class MaverickSupervisor extends Context.Service<
           } satisfies MaverickSupervisorStatus
         })
 
+        const resolveSessionTarget = (agentDir?: string): Effect.Effect<RuntimeEndpointTarget, StorageError> => {
+          if (activeRuntime && (!agentDir || activeRuntime.agentDir === path.resolve(agentDir))) {
+            return Effect.succeed(activeRuntime)
+          }
+          return ensureUtilityRuntime({ agentDir: agentDir ?? activeAgentDir ?? undefined })
+        }
+
         const listSessions = Effect.fn("MaverickSupervisor.listSessions")(function*(
           options?: AgentSessionListOptions
         ) {
-          if (activeRuntime && !options?.agentDir && !options?.cwd) {
-            const rt = activeRuntime
-            const res = yield* Effect.result(
-              Effect.tryPromise({
-                try: () =>
-                  requestControl<{
-                    readonly active?: ReadonlyArray<{
-                      readonly id: string
-                      readonly workspaceCwd: string
-                      readonly state: RpcSessionState
-                    }>
-                    readonly persisted: ReadonlyArray<AgentSessionSummary>
-                  }>(rt, "GET", "/sessions?all=true"),
-                catch: mapRuntimeError("MaverickSupervisor.listSessions")
-              }).pipe(
-                Effect.flatMap((out) => {
-                  if (!out.json.ok || !out.json.data) {
-                    return Effect.fail(
-                      new StorageError({
-                        operation: "MaverickSupervisor.listSessions",
-                        detail: out.json.error?.reason || "GET /sessions failed"
-                      })
-                    )
-                  }
-                  const persisted = out.json.data.persisted
-                  const seen = new Set(persisted.map((s) => s.id))
-                  const nowIso = new Date().toISOString()
-                  const activeExtra: Array<AgentSessionSummary> = (out.json.data.active ?? [])
-                    .filter((a) => !seen.has(a.id))
-                    .map((a) => ({
-                      id: a.id,
-                      path: a.state.sessionFile ?? "",
-                      cwd: a.workspaceCwd,
-                      name: a.state.sessionName ?? null,
-                      parentSessionPath: null,
-                      createdAt: nowIso,
-                      modifiedAt: nowIso,
-                      messageCount: a.state.messageCount,
-                      firstMessage: ""
-                    }))
-                  return Effect.succeed([...activeExtra, ...persisted])
-                })
-              )
-            )
-            if (Result.isSuccess(res)) {
-              return res.success
-            }
+          const target = yield* resolveSessionTarget(options?.agentDir)
+          const query = new URLSearchParams()
+          if (options?.all || !options?.cwd) {
+            query.set("all", "true")
           }
-
-          const effectiveAgentDir = options?.agentDir ?? activeAgentDir ?? undefined
-          const { cwd, sessionDir, sessionsRoot } = resolveSessionDirs(
-            options?.cwd ?? workspaceCwd ?? undefined,
-            effectiveAgentDir
-          )
-          const infos = yield* Effect.tryPromise({
-            try: () => {
-              if (options?.all) {
-                return sessionsRoot ? SessionManager.listAll(sessionsRoot) : SessionManager.listAll()
-              }
-              if (sessionsRoot && !fs.existsSync(sessionDir ?? "")) {
-                return SessionManager.listAll(sessionsRoot)
-              }
-              return SessionManager.list(cwd, sessionDir)
-            },
-            catch: mapRuntimeError("MaverickSupervisor.listSessions")
+          if (options?.cwd) {
+            query.set("cwd", options.cwd)
+          }
+          const qs = query.toString()
+          const data = yield* requestRuntimeData({
+            target,
+            operation: "MaverickSupervisor.listSessions",
+            method: "GET",
+            path: `/sessions${qs ? `?${qs}` : ""}`,
+            responseSchema: RuntimeSessionListResponseSchema
           })
-          return infos.map(mapSessionInfo)
+          const persisted = data.persisted
+          const seen = new Set(persisted.map((s) => s.id))
+          const nowIso = new Date().toISOString()
+          const activeExtra: Array<AgentSessionSummary> = data.active
+            .filter((a) => !seen.has(a.id))
+            .map((a) => ({
+              id: a.id,
+              path: a.state.sessionFile ?? "",
+              cwd: a.workspaceCwd,
+              name: a.state.sessionName ?? null,
+              parentSessionPath: null,
+              createdAt: nowIso,
+              modifiedAt: nowIso,
+              messageCount: a.state.messageCount,
+              firstMessage: ""
+            }))
+          return [...activeExtra, ...persisted]
         })
-
-        const resolveSessionFile = (options: {
-          readonly sessionIdOrPath: string
-          readonly cwd?: string
-          readonly agentDir?: string
-        }) =>
-          Effect.gen(function*() {
-            const key = options.sessionIdOrPath.trim()
-            const effectiveAgentDir = options.agentDir ?? activeAgentDir ?? undefined
-            const { cwd, sessionDir, sessionsRoot } = resolveSessionDirs(
-              options.cwd ?? workspaceCwd ?? undefined,
-              effectiveAgentDir
-            )
-            const allowedRoots = [
-              ...(sessionsRoot ? [sessionsRoot] : []),
-              ...(sessionDir ? [sessionDir] : []),
-              ...Array.from(workers.values())
-                .map((rt) => (rt.agentDir ? path.join(path.resolve(rt.agentDir), "sessions") : null))
-                .filter((v): v is string => v !== null)
-            ]
-            if (allowedRoots.length === 0) {
-              allowedRoots.push(resolveDefaultAgentSessionsRoot())
-            }
-            if (key && (key.endsWith(".jsonl") || key.includes("/") || key.includes("\\") || key.includes(".."))) {
-              const candidatePath = path.resolve(cwd, key)
-              const contained = allowedRoots.some((root) => isPathInsideRoot(candidatePath, root))
-              if (!contained) {
-                return yield* new StorageError({
-                  operation: "MaverickSupervisor.resolveSessionFile",
-                  detail: `Session path "${options.sessionIdOrPath}" escapes allowed agent sessions directory`
-                })
-              }
-              if (!fs.existsSync(candidatePath) || !candidatePath.endsWith(".jsonl")) {
-                return yield* new NotFound({ entity: "AgentSession", id: options.sessionIdOrPath })
-              }
-              return canonicalizeExistingOrParent(candidatePath)
-            }
-            const direct = SessionManager.findById(cwd, key, sessionDir)
-            if (direct) return direct
-
-            const all = yield* listSessions({
-              cwd,
-              ...(effectiveAgentDir ? { agentDir: effectiveAgentDir } : {}),
-              all: true
-            })
-            const found = all.find((s) => s.id === key || (key.length >= 6 && s.id.startsWith(key)))
-            if (!found) {
-              return yield* new NotFound({ entity: "AgentSession", id: options.sessionIdOrPath })
-            }
-            return found.path
-          })
 
         const getSession = Effect.fn("MaverickSupervisor.getSession")(function*(options: {
           readonly sessionIdOrPath: string
           readonly cwd?: string
           readonly agentDir?: string
         }) {
-          if (activeRuntime) {
-            const rt = activeRuntime
-            const rtRes = yield* Effect.result(
-              Effect.tryPromise({
-                try: () =>
-                  requestControl<{
-                    readonly id: string
-                    readonly active?: boolean
-                    readonly sessionFile?: string | null
-                    readonly cwd?: string
-                    readonly name?: string | null
-                    readonly header?: AgentSessionDetail["header"]
-                    readonly details?: {
-                      readonly cwd?: string
-                      readonly sessionFile?: string | null
-                    }
-                    readonly state?: RpcSessionState
-                    readonly entries: AgentSessionDetail["entries"]
-                  }>(rt, "GET", `/sessions/${encodeURIComponent(options.sessionIdOrPath)}`),
-                catch: mapRuntimeError("MaverickSupervisor.getSession")
-              })
-            )
-            if (Result.isSuccess(rtRes) && rtRes.success.json.ok && rtRes.success.json.data) {
-              const d = rtRes.success.json.data
-              return {
-                id: d.id,
-                sessionFile: d.sessionFile ?? d.details?.sessionFile ?? d.state?.sessionFile ?? null,
-                cwd: d.cwd ?? d.details?.cwd ?? workspaceCwd ?? process.cwd(),
-                name: d.name ?? d.state?.sessionName ?? null,
-                header: d.header ?? null,
-                entries: d.entries
-              } satisfies AgentSessionDetail
-            }
-          }
-
-          const sessionPath = yield* resolveSessionFile(options)
-          const effectiveAgentDir = options.agentDir ?? activeAgentDir ?? undefined
-          const { sessionDir } = resolveSessionDirs(
-            options.cwd ?? workspaceCwd ?? undefined,
-            effectiveAgentDir
-          )
-          const sm = yield* Effect.try({
-            try: () => SessionManager.open(sessionPath, sessionDir),
-            catch: mapRuntimeError("MaverickSupervisor.getSession")
+          const target = yield* resolveSessionTarget(options.agentDir)
+          const query = new URLSearchParams()
+          if (options.cwd) query.set("cwd", options.cwd)
+          const qs = query.toString()
+          const d = yield* requestRuntimeDataOrNotFound({
+            target,
+            operation: "MaverickSupervisor.getSession",
+            entity: "AgentSession",
+            id: options.sessionIdOrPath,
+            method: "GET",
+            path: `/sessions/${encodeURIComponent(options.sessionIdOrPath)}${qs ? `?${qs}` : ""}`,
+            responseSchema: RuntimeSessionDetailSchema
           })
           return {
-            id: sm.getSessionId(),
-            sessionFile: sm.getSessionFile() ?? null,
-            cwd: sm.getCwd(),
-            name: sm.getSessionName() ?? null,
-            header: sm.getHeader(),
-            entries: sm.getEntries()
+            id: d.id,
+            sessionFile: d.sessionFile ?? d.details?.file ?? d.state?.sessionFile ?? null,
+            cwd: d.cwd ?? d.details?.cwd ?? workspaceCwd ?? process.cwd(),
+            name: d.name ?? d.state?.sessionName ?? null,
+            header: d.header ?? null,
+            entries: d.entries
           } satisfies AgentSessionDetail
         })
 
@@ -1353,47 +1293,81 @@ export class MaverickSupervisor extends Context.Service<
           readonly targetCwd?: string
           readonly agentDir?: string
         }) {
-          if (activeRuntime) {
-            const rt = activeRuntime
-            const rtRes = yield* Effect.result(
-              Effect.tryPromise({
-                try: () =>
-                  requestControl<{
-                    readonly sourceSessionId: string
-                    readonly id: string
-                    readonly file?: string | null
-                    readonly cwd: string
-                  }>(rt, "POST", `/sessions/${encodeURIComponent(options.sessionIdOrPath)}/fork`, {}),
-                catch: mapRuntimeError("MaverickSupervisor.forkSession")
-              })
-            )
-            if (Result.isSuccess(rtRes) && rtRes.success.json.ok && rtRes.success.json.data) {
-              const d = rtRes.success.json.data
-              return {
-                sourceSessionId: d.sourceSessionId,
-                id: d.id,
-                sessionFile: d.file ?? null,
-                cwd: d.cwd
-              } satisfies AgentSessionForkResult
+          const target = yield* resolveSessionTarget(options.agentDir)
+          const d = yield* requestRuntimeDataOrNotFound({
+            target,
+            operation: "MaverickSupervisor.forkSession",
+            entity: "AgentSession",
+            id: options.sessionIdOrPath,
+            method: "POST",
+            path: `/sessions/${encodeURIComponent(options.sessionIdOrPath)}/fork`,
+            requestSchema: RuntimeForkSessionRequestSchema,
+            responseSchema: RuntimeForkSessionResponseSchema,
+            body: {
+              ...(options.cwd !== undefined ? { cwd: options.cwd } : {}),
+              ...(options.targetCwd !== undefined ? { targetCwd: options.targetCwd } : {})
             }
-          }
-
-          const sourcePath = yield* resolveSessionFile(options)
-          const effectiveAgentDir = options.agentDir ?? activeAgentDir ?? undefined
-          const { cwd: targetCwd, sessionDir } = resolveSessionDirs(
-            options.targetCwd ?? options.cwd ?? workspaceCwd ?? undefined,
-            effectiveAgentDir
-          )
-          const forked = yield* Effect.try({
-            try: () => SessionManager.forkFrom(sourcePath, targetCwd, sessionDir),
-            catch: mapRuntimeError("MaverickSupervisor.forkSession")
           })
           return {
-            sourceSessionId: options.sessionIdOrPath,
-            id: forked.getSessionId(),
-            sessionFile: forked.getSessionFile() ?? null,
-            cwd: forked.getCwd()
+            sourceSessionId: d.sourceSessionId,
+            id: d.id,
+            sessionFile: d.file ?? null,
+            cwd: d.cwd
           } satisfies AgentSessionForkResult
+        })
+
+        const listProviderCredentials = Effect.fn("MaverickSupervisor.listProviderCredentials")(function*(options?: {
+          readonly sharedAgentDir?: string
+        }) {
+          const target = yield* ensureUtilityRuntime({ sharedAgentDir: options?.sharedAgentDir })
+          const qs = options?.sharedAgentDir
+            ? `?sharedAgentDir=${encodeURIComponent(options.sharedAgentDir)}`
+            : ""
+          const data: RuntimeCredentialsListResponse = yield* requestRuntimeData({
+            target,
+            operation: "MaverickSupervisor.listProviderCredentials",
+            method: "GET",
+            path: `/credentials${qs}`,
+            responseSchema: RuntimeCredentialsListResponseSchema
+          })
+          return data
+        })
+
+        const setProviderCredential = Effect.fn("MaverickSupervisor.setProviderCredential")(function*(options: {
+          readonly providerId: string
+          readonly apiKey: string
+          readonly sharedAgentDir?: string
+        }) {
+          const target = yield* ensureUtilityRuntime({ sharedAgentDir: options.sharedAgentDir })
+          return yield* requestRuntimeData({
+            target,
+            operation: "MaverickSupervisor.setProviderCredential",
+            method: "PUT",
+            path: `/credentials/${encodeURIComponent(options.providerId)}`,
+            requestSchema: RuntimeSetCredentialRequestSchema,
+            responseSchema: RuntimeSetCredentialResponseSchema,
+            body: {
+              apiKey: options.apiKey,
+              ...(options.sharedAgentDir !== undefined ? { sharedAgentDir: options.sharedAgentDir } : {})
+            }
+          })
+        })
+
+        const removeProviderCredential = Effect.fn("MaverickSupervisor.removeProviderCredential")(function*(options: {
+          readonly providerId: string
+          readonly sharedAgentDir?: string
+        }) {
+          const target = yield* ensureUtilityRuntime({ sharedAgentDir: options.sharedAgentDir })
+          const qs = options.sharedAgentDir
+            ? `?sharedAgentDir=${encodeURIComponent(options.sharedAgentDir)}`
+            : ""
+          return yield* requestRuntimeData({
+            target,
+            operation: "MaverickSupervisor.removeProviderCredential",
+            method: "DELETE",
+            path: `/credentials/${encodeURIComponent(options.providerId)}${qs}`,
+            responseSchema: RuntimeRemoveCredentialResponseSchema
+          })
         })
 
         const getWorkerOwner = (assignmentId: string) =>
@@ -1425,7 +1399,7 @@ export class MaverickSupervisor extends Context.Service<
           return knownAssignmentOwners.get(assignmentId) === actorId
         }
 
-        const subscribe = (listener: RpcEventListener) => {
+        const subscribe = (listener: RuntimeEventListener) => {
           listeners.add(listener)
           return () => {
             listeners.delete(listener)
@@ -1433,7 +1407,10 @@ export class MaverickSupervisor extends Context.Service<
         }
 
         return MaverickSupervisor.of({
-          startSession,
+          setDefaultMcpServerUrl: (url: string) => {
+            defaultMcpServerUrl = url
+          },
+          getDefaultMcpServerUrl: () => defaultMcpServerUrl,
           startWorker,
           stopWorker,
           listWorkers,
@@ -1446,6 +1423,7 @@ export class MaverickSupervisor extends Context.Service<
           prompt,
           submitRun,
           updateWorkerContext,
+          expandWorkerTools,
           getRunStatus,
           abortRun,
           steer,
@@ -1458,6 +1436,10 @@ export class MaverickSupervisor extends Context.Service<
           listSessions,
           getSession,
           forkSession,
+          listProviderCredentials,
+          setProviderCredential,
+          removeProviderCredential,
+          emitRuntimeEvent,
           stop: stopRuntime,
           subscribe
         })

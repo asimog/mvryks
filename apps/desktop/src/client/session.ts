@@ -442,6 +442,15 @@ export function createSessionModel(client: DesktopClient): SessionModel {
     if (item.type === "TOOL_CALL_START" && typeof item.toolName === "string") {
       appendToActive({ role: "system", text: `tool: ${item.toolName}` }, assignmentId)
     }
+    if (item.type === "INTERRUPT") {
+      const reason = typeof item.reason === "string" ? item.reason : "Approval required"
+      appendToActive({ role: "system", text: `approval required: ${reason}` }, assignmentId)
+      store.setState((prev) => ({ ...prev, agentStatus: "idle" }))
+    }
+    if (item.type === "RUN_RESUMED") {
+      const decision = typeof item.decision === "string" ? item.decision : "decided"
+      appendToActive({ role: "system", text: `approval ${decision}; ready to resume` }, assignmentId)
+    }
     if (item.type === "RUN_FINISHED") {
       store.setState((prev) => ({ ...prev, agentStatus: "idle" }))
     }

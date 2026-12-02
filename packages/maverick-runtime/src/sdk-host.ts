@@ -42,13 +42,18 @@ import {
   createMvryksContextExtension,
   type MvryksContextProvider,
 } from "./extensions/mvryks-context.js";
-import { createMvryksGuardExtension } from "./extensions/mvryks-guard.js";
+import { createMvryksGuardExtension, isCapabilityAllowed } from "./extensions/mvryks-guard.js";
 import { createMvryksCapabilityExtension } from "./extensions/mvryks-capability.js";
 import {
   createMvryksSkillsExtension,
   discoverMvryksSkills,
   type MvryksSkillDescriptor,
 } from "./extensions/mvryks-skills.js";
+import { MCP_TOOL_CAPABILITIES } from "./generated/mcp-tools.generated.js";
+import {
+  ALWAYS_DENIED_FOR_AGENTS,
+  BLOCKED_BYPASS_TOOLS,
+} from "./generated/policy-rules.generated.js";
 import {
   resolveBundledSkillsDir,
   resolveLegalDocsDir,
@@ -63,6 +68,8 @@ export interface AssembledAgentContext {
   readonly promptSections?: Readonly<Record<string, string>>;
   readonly clarifications?: ReadonlyArray<{ readonly question: string; readonly reason: string }>;
   readonly allowedCapabilities?: ReadonlyArray<string> | undefined;
+  readonly recommendedCapabilities?: ReadonlyArray<string> | undefined;
+  readonly activeCapabilities?: ReadonlyArray<string> | undefined;
 }
 
 export interface MaverickSessionHostOptions {
@@ -102,7 +109,7 @@ export interface MaverickSessionHostOptions {
   mcpStartupWaitMs?: number | undefined;
   /** Scoped Streamable HTTP MCP server URL (preferred in isolated worker mode) */
   mcpServerUrl?: string | undefined;
-  /** Optional headers (e.g. Bearer + assignment token) for HTTP MCP mode */
+  /** Optional headers (e.g. Bearer worker credential) for HTTP MCP mode */
   mcpServerHeaders?: Record<string, string> | undefined;
   /**
    * Capability transport for CodeMode scripts. `typed` (default for assigned workers) calls the
@@ -113,8 +120,10 @@ export interface MaverickSessionHostOptions {
   allowCodemodeWrites?: boolean | undefined;
   /** Host-assembled context (legal fields, instructions, skills, prompt sections). */
   assembledContext?: AssembledAgentContext | undefined;
-  /** Assignment capability allowlist enforced by the Pi tool_call guard. */
+  /** Assignment capability allowlist enforced by the Pi tool_call guard and active tool loadout. */
   allowedCapabilities?: ReadonlyArray<string> | undefined;
+  /** Purpose-recommended capability subset applied as initial active loadout when provided. */
+  recommendedCapabilities?: ReadonlyArray<string> | undefined;
   /** Staged SDK documentation root for creator workers. */
   sdkDocsDir?: string | undefined;
 }
@@ -146,10 +155,22 @@ export interface MaverickSessionHost {
   dispose: () => Promise<void>;
   getLoadedExtensionNames: () => string[];
   getActiveToolNames: () => string[];
+  getActiveCapabilities: () => ReadonlyArray<string> | undefined;
+  getAllowedCapabilities: () => ReadonlyArray<string> | undefined;
+  expandCapabilities: (capabilities: ReadonlyArray<string>) => {
+    readonly expanded: ReadonlyArray<string>;
+    readonly activeCapabilities: ReadonlyArray<string>;
+    readonly allowedCapabilities: ReadonlyArray<string>;
+    readonly activeTools: ReadonlyArray<string>;
+  };
   getRegisteredTools: () => ToolInfo[];
   getContextFiles: () => Array<{ path: string; content: string }>;
   getSkills: () => Skill[];
-  updateAssembledContext: (context?: AssembledAgentContext) => void;
+  updateAssembledContext: (context?: AssembledAgentContext) => {
+    readonly activeTools: ReadonlyArray<string>;
+    readonly activeCapabilities: ReadonlyArray<string>;
+    readonly allowedCapabilities: ReadonlyArray<string>;
+  };
 }
 
 const createHeadlessUiContext = (): ExtensionUIContext => {
@@ -331,8 +352,42 @@ export async function createMaverickSessionHost(
       })
     : undefined;
 
+  const BLOCKED_BYPASS_TOOL_SET = new Set<string>(BLOCKED_BYPASS_TOOLS);
+  const ALWAYS_DENIED_SET = new Set<string>(ALWAYS_DENIED_FOR_AGENTS);
+
   let allowedCapabilities: ReadonlyArray<string> | undefined =
     options.assembledContext?.allowedCapabilities ?? options.allowedCapabilities;
+  let recommendedCapabilities: ReadonlyArray<string> =
+    options.assembledContext?.recommendedCapabilities ?? options.recommendedCapabilities ?? [];
+
+  const computeInitialActiveCapabilities = (
+    allowed: ReadonlyArray<string> | undefined,
+    recommended: ReadonlyArray<string>,
+    explicitActive?: ReadonlyArray<string>,
+  ): ReadonlyArray<string> | undefined => {
+    const filterPermitted = (list: ReadonlyArray<string>) =>
+      list.filter(
+        (cap) =>
+          !ALWAYS_DENIED_SET.has(cap) &&
+          (allowed === undefined || isCapabilityAllowed(allowed, cap)),
+      );
+    if (explicitActive !== undefined) {
+      const base = filterPermitted(explicitActive);
+      return base.includes("capabilities.*") ? base : [...base, "capabilities.*"];
+    }
+    if (recommended.length > 0) {
+      const base = filterPermitted(recommended);
+      return Array.from(new Set([...base, "capabilities.*"]));
+    }
+    return allowed;
+  };
+
+  let activeCapabilities: ReadonlyArray<string> | undefined = computeInitialActiveCapabilities(
+    allowedCapabilities,
+    recommendedCapabilities,
+    options.assembledContext?.activeCapabilities,
+  );
+
   const profileId = options.profileId ?? process.env.MAVERICK_PROFILE_ID ?? "maverick-legal";
   const effectiveAssignmentId = options.assignmentId ?? process.env.MAVERICK_ASSIGNMENT_ID;
   const sdkDocRoots =
@@ -349,6 +404,72 @@ export async function createMaverickSessionHost(
     ...bundledSkills,
     ...assembledSkills.filter((skill) => !bundledSkills.some((existing) => existing.name === skill.name)),
   ];
+
+  const computeSelectedTools = (session: AgentSession): ReadonlyArray<string> => {
+    const allNames = session.getAllTools().map((tool) => tool.name);
+    const effectiveCapList = activeCapabilities ?? allowedCapabilities;
+    return allNames.filter((name) => {
+      if (profileId !== "maverick-creator" && BLOCKED_BYPASS_TOOL_SET.has(name)) {
+        return false;
+      }
+      if (name.startsWith("mcp__mvryks__")) {
+        const suffix = name.slice("mcp__mvryks__".length);
+        if (
+          suffix === "capability_search" ||
+          suffix === "capability_describe" ||
+          suffix === "capability_execute"
+        ) {
+          return true;
+        }
+        const cap = MCP_TOOL_CAPABILITIES[suffix] ?? suffix.replaceAll("_", ".");
+        if (ALWAYS_DENIED_SET.has(cap)) return false;
+        if (allowedCapabilities !== undefined && !isCapabilityAllowed(allowedCapabilities, cap)) {
+          return false;
+        }
+        if (effectiveCapList !== undefined && !isCapabilityAllowed(effectiveCapList, cap)) {
+          return false;
+        }
+      }
+      return true;
+    });
+  };
+
+  let activeRuntimeRef: AgentSessionRuntime | undefined;
+
+  const applyToolLoadout = (session?: AgentSession): ReadonlyArray<string> => {
+    const target = session ?? activeRuntimeRef?.session;
+    if (!target) return [];
+    const selected = computeSelectedTools(target);
+    target.setActiveToolsByName([...selected]);
+    return selected;
+  };
+
+  const expandCapabilities = (capabilities: ReadonlyArray<string>) => {
+    const expanded: Array<string> = [];
+    const current = new Set(activeCapabilities ?? allowedCapabilities ?? []);
+    for (const rawCap of capabilities) {
+      const cap = rawCap.trim();
+      if (!cap || ALWAYS_DENIED_SET.has(cap)) continue;
+      if (allowedCapabilities !== undefined && !isCapabilityAllowed(allowedCapabilities, cap)) {
+        continue;
+      }
+      if (!current.has(cap)) {
+        current.add(cap);
+        expanded.push(cap);
+      }
+    }
+    if (activeCapabilities !== undefined || expanded.length > 0) {
+      activeCapabilities = Array.from(current);
+    }
+    const activeTools = applyToolLoadout();
+    return {
+      expanded,
+      activeCapabilities: [...(activeCapabilities ?? allowedCapabilities ?? [])],
+      allowedCapabilities: [...(allowedCapabilities ?? [])],
+      activeTools: [...activeTools],
+    };
+  };
+
   const contextProvider: MvryksContextProvider = {
     actorHandle: options.actorHandle,
     actorRole: options.actorRole,
@@ -360,6 +481,7 @@ export async function createMaverickSessionHost(
     promptSections: options.assembledContext?.promptSections,
     legalDocsDir: resolveLegalDocsDir(),
     sdkDocsDir,
+    getSelectedToolNames: () => (activeRuntimeRef ? computeSelectedTools(activeRuntimeRef.session) : undefined),
   };
 
   const mcpUrl = options.mcpServerUrl ?? process.env.MVRYKS_MCP_URL;
@@ -374,6 +496,12 @@ export async function createMaverickSessionHost(
   const allowCodemodeWrites =
     options.allowCodemodeWrites ?? process.env.MVRYKS_CODEMODE_WRITE === "1";
 
+  const resolvedMcpHeaders =
+    options.mcpServerHeaders ??
+    (process.env.MVRYKS_MCP_TOKEN
+      ? { Authorization: `Bearer ${process.env.MVRYKS_MCP_TOKEN}` }
+      : undefined);
+
   const extensionFactories: InlineExtension[] = [
     {
       name: "codemode",
@@ -386,19 +514,7 @@ export async function createMaverickSessionHost(
         loadConfig: buildMcpConfig({
           exposure: mcpExposure,
           mcpServerUrl: options.mcpServerUrl ?? process.env.MVRYKS_MCP_URL,
-          mcpServerHeaders:
-            options.mcpServerHeaders ??
-            (process.env.MVRYKS_MCP_TOKEN
-              ? {
-                  Authorization: `Bearer ${process.env.MVRYKS_MCP_TOKEN}`,
-                  ...(options.assignmentId || process.env.MAVERICK_ASSIGNMENT_ID
-                    ? {
-                        "x-mvryks-assignment":
-                          options.assignmentId ?? process.env.MAVERICK_ASSIGNMENT_ID!,
-                      }
-                    : {}),
-                }
-              : undefined),
+          mcpServerHeaders: resolvedMcpHeaders,
         }),
         startupWaitMs: options.mcpStartupWaitMs ?? 10_000,
       }),
@@ -412,6 +528,9 @@ export async function createMaverickSessionHost(
               token: serviceToken,
               assignmentId: effectiveAssignmentId,
               allowWrites: allowCodemodeWrites,
+              onToolsExpanded: (expanded) => {
+                expandCapabilities(expanded);
+              },
             }),
           } satisfies InlineExtension,
         ]
@@ -434,6 +553,7 @@ export async function createMaverickSessionHost(
         profileId,
         assignmentId: effectiveAssignmentId,
         getAllowedCapabilities: () => allowedCapabilities,
+        getActiveCapabilities: () => activeCapabilities,
       }),
     },
   ];
@@ -505,9 +625,14 @@ export async function createMaverickSessionHost(
     agentDir,
     sessionManager: initialSessionManager,
   });
+  activeRuntimeRef = runtime;
 
-  runtime.setRebindSession(bindAndSubscribe);
+  runtime.setRebindSession(async (session) => {
+    await bindAndSubscribe(session);
+    applyToolLoadout(session);
+  });
   await bindAndSubscribe(runtime.session);
+  applyToolLoadout(runtime.session);
 
   const subscribe = (listener: AgentSessionEventListener): (() => void) => {
     listeners.add(listener);
@@ -617,11 +742,25 @@ export async function createMaverickSessionHost(
     return runtime.services.resourceLoader.getSkills().skills;
   };
 
-  const updateAssembledContext = (next?: AssembledAgentContext): void => {
+  const updateAssembledContext = (next?: AssembledAgentContext) => {
     contextProvider.instructions = next?.instructions;
     contextProvider.promptSections = next?.promptSections;
     if (next?.allowedCapabilities !== undefined) {
       allowedCapabilities = next.allowedCapabilities;
+    }
+    if (next?.recommendedCapabilities !== undefined) {
+      recommendedCapabilities = next.recommendedCapabilities;
+    }
+    if (
+      next?.allowedCapabilities !== undefined ||
+      next?.recommendedCapabilities !== undefined ||
+      next?.activeCapabilities !== undefined
+    ) {
+      activeCapabilities = computeInitialActiveCapabilities(
+        allowedCapabilities,
+        recommendedCapabilities,
+        next?.activeCapabilities,
+      );
     }
     const nextSkills = next?.skills ?? [];
     availableSkills = [
@@ -629,6 +768,12 @@ export async function createMaverickSessionHost(
       ...nextSkills.filter((skill) => !bundledSkills.some((existing) => existing.name === skill.name)),
     ];
     contextProvider.skills = availableSkills;
+    const activeTools = applyToolLoadout();
+    return {
+      activeTools: [...activeTools],
+      activeCapabilities: [...(activeCapabilities ?? allowedCapabilities ?? [])],
+      allowedCapabilities: [...(allowedCapabilities ?? [])],
+    };
   };
 
   return {
@@ -652,6 +797,9 @@ export async function createMaverickSessionHost(
     dispose,
     getLoadedExtensionNames,
     getActiveToolNames,
+    getActiveCapabilities: () => activeCapabilities,
+    getAllowedCapabilities: () => allowedCapabilities,
+    expandCapabilities,
     getRegisteredTools,
     getContextFiles,
     getSkills,

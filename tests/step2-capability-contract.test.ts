@@ -74,6 +74,7 @@ const copyGeneratedArtifacts = (target: string): void => {
     "src/contracts/index.generated.ts",
     "src/transport/desktop-channels.generated.ts",
     "packages/maverick-runtime/src/generated/mcp-tools.generated.ts",
+    "packages/maverick-runtime/src/generated/policy-rules.generated.ts",
     "catalog"
   ]
   for (const relative of relatives) {

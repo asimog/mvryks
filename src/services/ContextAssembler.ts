@@ -70,6 +70,7 @@ export interface AssembledContext {
   readonly classifications: ReadonlyArray<string>
   readonly allowedCapabilities: ReadonlyArray<string>
   readonly recommendedCapabilities: ReadonlyArray<string>
+  readonly activeCapabilities: ReadonlyArray<string>
   readonly skills: ReadonlyArray<{ readonly name: string; readonly description: string; readonly location: string }>
   readonly clarifications: ReadonlyArray<ContextClarification>
   readonly promptSections: Readonly<Record<string, string>>
@@ -78,6 +79,7 @@ export interface AssembledContext {
 
 export interface AssembleContextInput {
   readonly actorHandle: string
+  readonly actor?: ActorContext | undefined
   readonly assignment?: TrustedAssignmentContext | undefined
   readonly threadId?: string | null
   readonly purpose?: ContextPurpose
@@ -398,7 +400,11 @@ export class ContextAssembler extends Context.Service<
       })
 
       const assemble = Effect.fn("ContextAssembler.assemble")(function*(input: AssembleContextInput) {
-        const actor = yield* actors.resolveActor(input.actorHandle, "human")
+        const actor =
+          input.actor ??
+          (input.assignment
+            ? yield* actors.resolveAssignmentActor(input.actorHandle)
+            : yield* actors.resolveActor(input.actorHandle))
         const purpose = input.purpose ?? "general"
         const requested = Array.from(new Set((input.matterIds ?? []).map((id) => id.trim()).filter(Boolean)))
         const matters: Array<MatterRow> = []
@@ -504,7 +510,13 @@ export class ContextAssembler extends Context.Service<
           assignmentCapabilities.length === 0 || assignmentCapabilities.includes("*")
             ? ["*"]
             : assignmentCapabilities
-        const recommendedCapabilities = PURPOSE_CAPABILITIES[purpose]
+        const recommendedCapabilities = PURPOSE_CAPABILITIES[purpose].filter(
+          (cap) => allowedCapabilities.includes("*") || allowedCapabilities.includes(cap)
+        )
+        const activeCapabilities =
+          recommendedCapabilities.length > 0
+            ? Array.from(new Set([...recommendedCapabilities, "capabilities.*"]))
+            : allowedCapabilities
 
         const skillNames = Array.from(new Set([...profileSkills, ...extension.skills.map((skill) => skill.name)]))
         const skills = skillNames.map((name) => {
@@ -539,6 +551,13 @@ export class ContextAssembler extends Context.Service<
             `Practice areas: ${practiceArea.value ?? "unset"}`,
             `Forum: ${forum.value ?? "unset"}`,
             ...clarifications.map((item) => `Clarify before substantive work: ${item.question}`)
+          ].join("\n"),
+          tool_loadout: [
+            `Active capabilities: ${activeCapabilities.join(", ")}`,
+            `Allowed capabilities: ${allowedCapabilities.join(", ")}`,
+            ...(recommendedCapabilities.length > 0
+              ? [`Recommended for ${purpose}: ${recommendedCapabilities.join(", ")} (call mvryks_expand_tools to unlock additional allowed capabilities)`]
+              : [])
           ].join("\n")
         }
         if (skills.length > 0) {
@@ -562,6 +581,7 @@ export class ContextAssembler extends Context.Service<
           classifications,
           allowedCapabilities,
           recommendedCapabilities,
+          activeCapabilities,
           skills,
           clarifications,
           promptSections
@@ -628,7 +648,7 @@ export class ContextAssembler extends Context.Service<
             reason: "Lawyers may only edit their own profile"
           })
         }
-        const user = yield* actors.resolveActor(input.userHandle, "human")
+        const user = yield* actors.resolveActor(input.userHandle)
         const now = new Date().toISOString()
         yield* sql`
           INSERT INTO lawyer_profiles (user_id, fields_json, updated_by, updated_at)

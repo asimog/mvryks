@@ -14,8 +14,7 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import * as McpServer from "effect/ai/McpServer"
 import { HttpApiBuilder } from "effect/http-api"
-import { toAguiEvents } from "@mvryks/maverick-runtime/agui"
-import { randomBytes, timingSafeEqual } from "node:crypto"
+import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto"
 import * as fs from "node:fs"
 import * as fsp from "node:fs/promises"
 import * as http from "node:http"
@@ -38,10 +37,14 @@ import type { DomainError } from "../domain/errors.ts"
 import { StorageError, Unauthorized, ValidationFailed } from "../domain/errors.ts"
 import { CurrentAuth, type AuthPrincipal } from "../domain/auth.ts"
 import type { ActorContext } from "../domain/models.ts"
+import { ALWAYS_DENIED_FOR_AGENTS } from "../domain/policyRules.ts"
 import { makeMvryksMcpRegistrations, MVRYKS_MCP_PROTOCOLS } from "../mcp/server.ts"
+import { runtimeEventToAguiEvents } from "../runtime/agui.ts"
+import type { RuntimeEvent } from "../runtime/contract.ts"
 import { ActorService } from "../services/ActorService.ts"
 import { makeRuntimeAppLayer } from "../services/AppLayer.ts"
 import { AssignmentProfileService } from "../services/AssignmentProfileService.ts"
+import { AuditService } from "../services/AuditService.ts"
 import { AuthService } from "../services/AuthService.ts"
 import { CodeModeService } from "../services/CodeModeService.ts"
 import { ConverterService } from "../services/ConverterService.ts"
@@ -189,7 +192,7 @@ const requireHumanOwner = (action: string): Effect.Effect<ActorContext, Unauthor
   })
 
 const requireWorkerAssignmentPrincipal = (
-  headerAssignmentId: string,
+  headerAssignmentId: string | undefined,
   action: string
 ): Effect.Effect<Extract<AuthPrincipal, { readonly kind: "worker_assignment" }>, Unauthorized, CurrentAuth> =>
   Effect.gen(function*() {
@@ -201,15 +204,33 @@ const requireWorkerAssignmentPrincipal = (
         reason: "A scoped per-worker assignment bearer token is required for /worker/* endpoints"
       })
     }
-    if (auth.assignmentId !== headerAssignmentId) {
+    const trimmedHeader = headerAssignmentId?.trim()
+    if (trimmedHeader && auth.assignmentId !== trimmedHeader) {
       return yield* new Unauthorized({
         actorId: auth.actor.userId,
         action,
-        reason: `Worker token is scoped to "${auth.assignmentId}", not "${headerAssignmentId}"`
+        reason: `Worker token is scoped to "${auth.assignmentId}", not "${trimmedHeader}"`
       })
     }
     return auth
   })
+
+const makeSlidingWindowLimiter = (maxRequests: number, windowMs: number) => {
+  const buckets = new Map<string, Array<number>>()
+  return (key: string): boolean => {
+    const now = Date.now()
+    const cutoff = now - windowMs
+    const existing = buckets.get(key)
+    const fresh = existing ? existing.filter((ts) => ts > cutoff) : []
+    if (fresh.length >= maxRequests) {
+      buckets.set(key, fresh)
+      return false
+    }
+    fresh.push(now)
+    buckets.set(key, fresh)
+    return true
+  }
+}
 
 const resolveBearerPrincipal = (token: string, rawCredential: string) =>
   Effect.gen(function*() {
@@ -382,7 +403,24 @@ const makeApiLayer = (params: {
             }
             return result
           }
-          return yield* executeCapability(payload.capability, auth.actor.handle, payload.payload)
+          const result = yield* executeCapability(payload.capability, auth.actor.handle, payload.payload)
+          if (payload.capability === "approval.decide" && typeof result === "object" && result !== null) {
+            const rec = result as {
+              readonly id?: unknown
+              readonly decision?: unknown
+              readonly assignmentId?: unknown
+            }
+            if (typeof rec.id === "string" && typeof rec.decision === "string" && typeof rec.assignmentId === "string") {
+              const maverick = yield* MaverickSupervisor
+              maverick.emitRuntimeEvent({
+                type: "run_resumed",
+                approvalId: rec.id,
+                decision: rec.decision,
+                assignmentId: rec.assignmentId
+              })
+            }
+          }
+          return result
         })
       )
   )
@@ -722,11 +760,9 @@ const makeApiLayer = (params: {
           }
           if (payload.assignmentId !== undefined) {
             const assignmentId = payload.assignmentId
-            yield* Effect.gen(function*() {
-              const profiles = yield* AssignmentProfileService
-              const assembled = yield* profiles.assembleContextForAssignment(assignmentId)
-              yield* maverick.updateWorkerContext(assignmentId, assembled)
-            }).pipe(Effect.ignore)
+            const profiles = yield* AssignmentProfileService
+            const assembled = yield* profiles.assembleContextForAssignment(assignmentId)
+            yield* maverick.updateWorkerContext(assignmentId, assembled)
           }
           return yield* maverick.submitRun({
             prompt: payload.prompt,
@@ -911,6 +947,7 @@ const makeApiLayer = (params: {
             "worker.capability.execute"
           )
           const policy = yield* PolicyService
+          const maverick = yield* MaverickSupervisor
           const assignment = yield* policy.resolveTrustedAssignment(workerAuth.assignmentId)
           if (assignment.actorId !== workerAuth.actor.userId) {
             return yield* new Unauthorized({
@@ -922,7 +959,78 @@ const makeApiLayer = (params: {
           return yield* executeCapability(payload.capability, assignment.actorHandle, payload.payload, {
             assignment,
             channel: "codemode"
+          }).pipe(
+            Effect.tapError((err) =>
+              Effect.sync(() => {
+                if (err._tag === "ApprovalRequired") {
+                  maverick.emitRuntimeEvent({
+                    type: "approval_required",
+                    interruptId: `intr_${randomUUID().replaceAll("-", "").slice(0, 12)}`,
+                    capability: payload.capability,
+                    action: err.action,
+                    subjectKind: err.subjectKind,
+                    subjectId: err.subjectId,
+                    reason: `Approval required for ${payload.capability} (${err.action})`,
+                    assignmentId: assignment.assignmentId
+                  })
+                }
+              })
+            )
+          )
+        })
+      )
+      .handle("expandTools", ({ headers, payload }) =>
+        Effect.gen(function*() {
+          const workerAuth = yield* requireWorkerAssignmentPrincipal(
+            headers["x-mvryks-assignment"],
+            "worker.tools.expand"
+          )
+          const policy = yield* PolicyService
+          const audit = yield* AuditService
+          const maverick = yield* MaverickSupervisor
+          const assignment = yield* policy.resolveTrustedAssignment(workerAuth.assignmentId)
+          if (assignment.actorId !== workerAuth.actor.userId) {
+            return yield* new Unauthorized({
+              actorId: workerAuth.actor.userId,
+              action: "worker.tools.expand",
+              reason: "Worker token actor does not match assignment actor"
+            })
+          }
+          const alwaysDenied = new Set<string>(ALWAYS_DENIED_FOR_AGENTS)
+          const permitted = payload.capabilities
+            .map((cap) => cap.trim())
+            .filter((cap) => {
+              if (!cap || alwaysDenied.has(cap)) return false
+              if (assignment.capabilities.length === 0 || assignment.capabilities.includes("*")) return true
+              return assignment.capabilities.some(
+                (pat) =>
+                  pat === cap ||
+                  (pat.endsWith("*") && cap.startsWith(pat.slice(0, -1))) ||
+                  (pat.endsWith(".") && cap.startsWith(pat))
+              )
+            })
+          const result = yield* maverick.expandWorkerTools({
+            assignmentId: assignment.assignmentId,
+            capabilities: permitted,
+            ...(payload.reason !== undefined ? { reason: payload.reason } : {})
           })
+          yield* audit.append({
+            actorUserId: workerAuth.actor.userId,
+            performerKind: workerAuth.actor.performerKind,
+            action: "tool_loadout.expanded",
+            subjectKind: "assignment",
+            subjectId: assignment.assignmentId,
+            assignmentId: assignment.assignmentId,
+            workerId: assignment.workerId,
+            correlationId: assignment.correlationId,
+            detail: {
+              requested: payload.capabilities,
+              expanded: result.expanded,
+              activeCapabilities: result.activeCapabilities,
+              ...(payload.reason !== undefined ? { reason: payload.reason } : {})
+            }
+          })
+          return result
         })
       )
       .handle("startCodemodeRun", ({ headers, payload }) =>
@@ -942,7 +1050,7 @@ const makeApiLayer = (params: {
               reason: "Worker token actor does not match assignment actor"
             })
           }
-          const actor = yield* actors.resolveActor(assignment.actorHandle, "agent")
+          const actor = yield* actors.resolveAssignmentActor(assignment.actorHandle)
           yield* policy.enforce({
             assignment,
             actor,
@@ -976,7 +1084,7 @@ const makeApiLayer = (params: {
               reason: "Worker token actor does not match assignment actor"
             })
           }
-          const actor = yield* actors.resolveActor(assignment.actorHandle, "agent")
+          const actor = yield* actors.resolveAssignmentActor(assignment.actorHandle)
           yield* policy.enforce({
             assignment,
             actor,
@@ -1008,6 +1116,10 @@ const makeApiLayer = (params: {
 
 const makeExtraRoutes = (params: { readonly token: string }) => {
   const { token } = params
+  const sseSubscribersByUser = new Map<string, number>()
+  const MAX_SSE_PER_USER = 16
+  const MAX_SSE_TOTAL = 64
+  let totalSseSubscribers = 0
 
   const resolveAuth = (req: HttpServerRequest.HttpServerRequest) =>
     Effect.gen(function*() {
@@ -1066,25 +1178,40 @@ const makeExtraRoutes = (params: { readonly token: string }) => {
       "/events",
       withUserAuth("events.subscribe", (_req, actor) =>
         Effect.gen(function*() {
+          const userCount = sseSubscribersByUser.get(actor.userId) ?? 0
+          if (totalSseSubscribers >= MAX_SSE_TOTAL || userCount >= MAX_SSE_PER_USER) {
+            return HttpServerResponse.jsonUnsafe(
+              {
+                ok: false,
+                error: {
+                  tag: "ValidationFailed",
+                  detail: { reason: "Too many active SSE subscriptions" }
+                }
+              },
+              { status: 429 }
+            )
+          }
           const maverick = yield* MaverickSupervisor
           const jobs = yield* JobService
 
           const stream = Stream.callback<Uint8Array>((queue) =>
             Effect.gen(function*() {
+              totalSseSubscribers += 1
+              sseSubscribersByUser.set(actor.userId, (sseSubscribersByUser.get(actor.userId) ?? 0) + 1)
+
+              const allowEventPush = makeSlidingWindowLimiter(250, 1000)
               const push = (chunk: string) => {
                 Queue.offerUnsafe(queue, textEncoder.encode(chunk))
               }
 
               push(": connected\n\n")
 
-              const unsubMaverick = maverick.subscribe((event) => {
+              const unsubMaverick = maverick.subscribe((event: RuntimeEvent) => {
+                if (!allowEventPush(actor.userId)) return
                 const timestamp = new Date().toISOString()
-                for (const aguiEvent of toAguiEvents(event)) {
+                for (const aguiEvent of runtimeEventToAguiEvents(event)) {
                   if (actor.role !== "owner") {
-                    const eventAssignmentId =
-                      typeof (aguiEvent as { readonly assignmentId?: unknown }).assignmentId === "string"
-                        ? (aguiEvent as { readonly assignmentId: string }).assignmentId
-                        : null
+                    const eventAssignmentId = aguiEvent.assignmentId ?? null
                     if (!eventAssignmentId || !maverick.isAssignmentOwnedBySync(eventAssignmentId, actor.userId)) {
                       continue
                     }
@@ -1103,6 +1230,7 @@ const makeExtraRoutes = (params: { readonly token: string }) => {
                 if (actor.role !== "owner" && job.actorUserId !== actor.userId) {
                   return
                 }
+                if (!allowEventPush(actor.userId)) return
                 push(
                   formatSseEvent("job", {
                     channel: "job",
@@ -1122,6 +1250,10 @@ const makeExtraRoutes = (params: { readonly token: string }) => {
                   clearInterval(keepAlive)
                   unsubMaverick()
                   unsubJobs()
+                  totalSseSubscribers = Math.max(0, totalSseSubscribers - 1)
+                  const nextCount = (sseSubscribersByUser.get(actor.userId) ?? 1) - 1
+                  if (nextCount <= 0) sseSubscribersByUser.delete(actor.userId)
+                  else sseSubscribersByUser.set(actor.userId, nextCount)
                 })
               )
             })
@@ -1307,6 +1439,17 @@ export const runServiceDaemon = (options: ServiceDaemonOptions) =>
 
     const extraRoutesLayer = makeExtraRoutes({ token })
 
+    let emitApprovalInterrupt:
+      | ((info: {
+          readonly assignmentId: string
+          readonly capability: string
+          readonly action: string
+          readonly subjectKind: string
+          readonly subjectId: string
+        }) => void)
+      | undefined
+    const allowMcpRequest = makeSlidingWindowLimiter(200, 10_000)
+
     const McpWorkerAuthMiddleware = HttpRouter.middleware(
       Effect.gen(function*() {
         const auth = yield* AuthService
@@ -1329,14 +1472,26 @@ export const runServiceDaemon = (options: ServiceDaemonOptions) =>
               )
             }
             const rawHeader = req.headers["x-mvryks-assignment"]
-            const headerAssignmentId = typeof rawHeader === "string" ? rawHeader.trim() : ""
-            if (!headerAssignmentId || headerAssignmentId !== worker.assignmentId) {
+            const headerAssignmentId = typeof rawHeader === "string" ? rawHeader.trim() : undefined
+            if (headerAssignmentId !== undefined && headerAssignmentId.length > 0 && headerAssignmentId !== worker.assignmentId) {
               return domainErrorResponse(
                 new Unauthorized({
                   actorId: worker.actor.userId,
                   action: "mcp.http",
                   reason: "Unauthorized: x-mvryks-assignment must match the authenticated worker assignment"
                 })
+              )
+            }
+            if (!allowMcpRequest(worker.assignmentId)) {
+              return HttpServerResponse.jsonUnsafe(
+                {
+                  ok: false,
+                  error: {
+                    tag: "ValidationFailed",
+                    detail: { reason: "MCP rate limit exceeded for assignment" }
+                  }
+                },
+                { status: 429 }
               )
             }
             const assignmentRes = yield* Effect.result(policy.resolveTrustedAssignment(worker.assignmentId))
@@ -1358,12 +1513,15 @@ export const runServiceDaemon = (options: ServiceDaemonOptions) =>
       name: "mvryks",
       version: "0.1.0",
       instructions:
-        "mvryks scoped Streamable HTTP MCP server. Pass Bearer auth and x-mvryks-assignment header for scoped assignment tools.",
+        "mvryks scoped Streamable HTTP MCP server. Authenticate with a scoped per-worker Bearer credential.",
       path: "/mcp",
       protocols: MVRYKS_MCP_PROTOCOLS,
       registrations: makeMvryksMcpRegistrations("owner", undefined, {
         requireWorkerToken: true,
-        restrictUnscopedByDefault: true
+        restrictUnscopedByDefault: true,
+        onApprovalRequired: (info) => {
+          emitApprovalInterrupt?.(info)
+        }
       })
     }).pipe(Layer.provide(McpWorkerAuthMiddleware.layer))
 
@@ -1375,7 +1533,21 @@ export const runServiceDaemon = (options: ServiceDaemonOptions) =>
     const discoveryLayer = Layer.effectDiscard(
       Effect.gen(function*() {
         const server = yield* HttpServer.HttpServer
+        const maverick = yield* MaverickSupervisor
         const port = NetAddress.isInetAddress(server.address) ? server.address.port : (options.port ?? 0)
+        maverick.setDefaultMcpServerUrl(`http://127.0.0.1:${port}/mcp`)
+        emitApprovalInterrupt = (info) => {
+          maverick.emitRuntimeEvent({
+            type: "approval_required",
+            interruptId: `intr_${randomUUID().replaceAll("-", "").slice(0, 12)}`,
+            capability: info.capability,
+            action: info.action,
+            subjectKind: info.subjectKind,
+            subjectId: info.subjectId,
+            reason: `Approval required for ${info.capability} (${info.action})`,
+            assignmentId: info.assignmentId
+          })
+        }
         const info: RuntimeDiscoveryInfo = {
           pid: process.pid,
           port,

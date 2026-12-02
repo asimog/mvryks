@@ -146,7 +146,7 @@ export class AuthService extends Context.Service<
             })
           }
           const target = input?.userHandle?.trim()
-            ? yield* actors.resolveActor(input.userHandle.trim(), "human")
+            ? yield* actors.resolveActor(input.userHandle.trim())
             : actor
           if (actor.role !== "owner" && target.userId !== actor.userId) {
             return yield* new Unauthorized({
@@ -207,7 +207,7 @@ export class AuthService extends Context.Service<
           yield* sql`UPDATE user_tokens SET last_used_at = ${now} WHERE id = ${row.id}`.pipe(
             Effect.mapError(toStorageError("AuthService.resolveToken.touch"))
           )
-          const actor = yield* Effect.result(actors.resolveActor(row.user_id, "human"))
+          const actor = yield* Effect.result(actors.resolveActor(row.user_id))
           if (actor._tag === "Failure") return null
           return { actor: actor.success, tokenId: row.id }
         })
@@ -259,7 +259,7 @@ export class AuthService extends Context.Service<
             })
           }
           const target = input?.userHandle?.trim()
-            ? yield* actors.resolveActor(input.userHandle.trim(), "human")
+            ? yield* actors.resolveActor(input.userHandle.trim())
             : actor
           if (actor.role !== "owner" && target.userId !== actor.userId) {
             return yield* new Unauthorized({
@@ -287,7 +287,7 @@ export class AuthService extends Context.Service<
           `.pipe(Effect.mapError(toStorageError("AuthService.bootstrap.owner")))
           const owner = rows[0]
           if (!owner) return null
-          const actor = yield* actors.resolveActor(owner.id, "human")
+          const actor = yield* actors.resolveActor(owner.id)
           const now = new Date().toISOString()
           yield* sql`
             UPDATE user_tokens SET revoked_at = ${now}
@@ -333,7 +333,7 @@ export class AuthService extends Context.Service<
               reason: "Worker token ttlMs must be between 1000 and 86400000 ms"
             })
           }
-          const actor = yield* actors.resolveActor(actorHandle, "agent")
+          const actor = yield* actors.resolveAssignmentActor(actorHandle)
           revokeWorkerTokensForAssignmentSync(assignmentId)
           const raw = `mvrkw_${randomBytes(32).toString("base64url")}`
           const digest = createHash("sha256").update(raw, "utf8").digest()

@@ -22,6 +22,16 @@ import type {
   PolicyDecision,
   Role
 } from "../domain/models.ts"
+import {
+  ADMIN_ALLOWED_PREFIXES,
+  ADMIN_APPROVAL_ACTIONS,
+  ADMIN_CONFIDENTIAL_MATTER_ACTIONS,
+  ALWAYS_DENIED_FOR_AGENTS,
+  CODEMODE_READ_ALLOWED_PREFIXES,
+  CREATOR_ALLOWED_PREFIXES,
+  LEGAL_ALLOWED_PREFIXES,
+  LEGAL_APPROVAL_ACTIONS
+} from "../domain/policyRules.ts"
 import { ApprovalService } from "./ApprovalService.ts"
 import { AuditService } from "./AuditService.ts"
 
@@ -66,226 +76,10 @@ export interface PolicyEnforcementApproval {
   readonly consume?: boolean | undefined
 }
 
-const LEGAL_ALLOWED_PREFIXES = [
-  "matter.list_assigned_files",
-  "matter.read_evidence",
-  "matter.read_document",
-  "matter.extract_text",
-  "matter.create_draft",
-  "matter.edit_own_draft",
-  "matter.propose_document_change",
-  "matter.submit_for_approval",
-  "matter.get",
-  "matter.list",
-  "matter.context",
-  "matter.resolveContext",
-  "matter.summarize",
-  "matter.folder",
-  "note.add",
-  "note.list",
-  "task.list",
-  "task.today",
-  "hearing.list",
-  "calendar.upcoming",
-  "document.list",
-  "document.history",
-  "document.register",
-  "document.commitVersion",
-  "document.saveBytes",
-  "document.exportPdf",
-  "jobs.submit",
-  "jobs.list",
-  "jobs.get",
-  "jobs.result",
-  "approval.request",
-  "approval.list",
-  "capabilities.",
-  "customField.",
-  "party.",
-  "context.",
-  "matterType.",
-  "practiceArea.",
-  "knowledge.",
-  "authority.",
-  "extension.list",
-  "extension.inspect",
-  "extension.contributions",
-  "practice.plan",
-  "codemode.run.",
-  "dashboard.",
-  "schedule.",
-  "memory.",
-  "reviewTable.",
-  "thread.",
-  "workspaceSession.",
-  "task.listAll",
-  "jobs.submitWorker",
-  "matter.setLegalContext",
-  "matter.practiceAreas.set",
-  "today.queue",
-  "workspace.status"
-] as const
-
-const LEGAL_APPROVAL_ACTIONS = new Set([
-  "document.modify_approved",
-  "document.delete",
-  "document.approve",
-  "document.apply_proposed_change",
-  "fact.update_accepted",
-  "position.update_accepted",
-  "comms.send_external",
-  "court.file_document"
-])
-
-const CODEMODE_READ_ALLOWED_PREFIXES = [
-  "matter.list_assigned_files",
-  "matter.read_evidence",
-  "matter.read_document",
-  "matter.extract_text",
-  "matter.get",
-  "matter.list",
-  "matter.context",
-  "matter.resolveContext",
-  "matter.summarize",
-  "matter.folder",
-  "note.list",
-  "task.list",
-  "task.today",
-  "hearing.list",
-  "calendar.upcoming",
-  "document.list",
-  "document.history",
-  "document.resolvePath",
-  "approval.request",
-  "approval.list",
-  "jobs.list",
-  "jobs.get",
-  "jobs.result",
-  "capabilities.",
-  "codemode.run.start",
-  "codemode.run.finish",
-  "customField.list",
-  "customField.getValues",
-  "knowledge.query",
-  "knowledge.status",
-  "knowledge.indexDocument",
-  "knowledge.removeDocument",
-  "authority.",
-  "party.list",
-  "matterType.list",
-  "practiceArea.list",
-  "extension.list",
-  "extension.inspect",
-  "extension.contributions",
-  "dashboard.",
-  "schedule.list",
-  "schedule.agenda",
-  "memory.list",
-  "reviewTable.list",
-  "reviewTable.get",
-  "thread.list",
-  "thread.get",
-  "workspaceSession.list",
-  "workspaceSession.get",
-  "task.listAll",
-  "today.queue",
-  "workspace.status"
-] as const
-
-const ALWAYS_DENIED_FOR_AGENTS = new Set([
-  "actor.createStaff",
-  "actor.setUserActive",
-  "matter.assign",
-  "matter.unassign",
-  "matter.close",
-  "matter.archive",
-  "extension.modify_trusted",
-  "extension.activate",
-  "extension.install",
-  "extension.enable",
-  "extension.disable",
-  "extension.rollback",
-  "extension.approve",
-  "customField.define",
-  "customField.updateDefinition",
-  "customField.deactivate",
-  "customField.acceptSuggestion",
-  "reviewTable.approve",
-  "matterType.create",
-  "matterType.update",
-  "matterType.deactivate",
-  "practiceArea.create",
-  "practiceArea.update",
-  "practiceArea.deactivate",
-  "practice.install",
-  "policy.modify",
-  "approval.decide",
-  "approval.revoke",
-  "evidence.modify",
-  "provider.credentials.set",
-  "provider.credentials.remove",
-  "agent.profile.register"
-])
-
-const CREATOR_ALLOWED_PREFIXES = [
-  "creator.",
-  "extension.validate",
-  "extension.stage",
-  "extension.test",
-  "extension.candidate",
-  "extension.inspect",
-  "extension.propose",
-  "extension.contributions",
-  "codemode.run.",
-  "capabilities.",
-  "workspace.status"
-] as const
-
-const ADMIN_ALLOWED_PREFIXES = [
-  "client.",
-  "matter.open",
-  "matter.list",
-  "matter.get",
-  "matter.assignments",
-  "task.",
-  "hearing.",
-  "calendar.upcoming",
-  "today.queue",
-  "actor.list",
-  "workspace.status",
-  "capabilities.",
-  "approval.request",
-  "approval.list",
-  "codemode.run.",
-  "dashboard.",
-  "schedule.",
-  "thread.",
-  "workspaceSession.",
-  "task.listAll"
-] as const
-
-const ADMIN_APPROVAL_ACTIONS = new Set([
-  "matter.assign",
-  "matter.unassign",
-  "engagement.approve",
-  "conflict.approve"
-])
-
-const ADMIN_CONFIDENTIAL_MATTER_ACTIONS = new Set([
-  "matter.read_evidence",
-  "matter.read_document",
-  "matter.extract_text",
-  "matter.create_draft",
-  "matter.edit_own_draft",
-  "matter.propose_document_change",
-  "document.readBytes",
-  "document.register",
-  "document.commitVersion",
-  "document.sync",
-  "document.saveBytes",
-  "note.add",
-  "note.list"
-])
+const LEGAL_APPROVAL_ACTION_SET = new Set<string>(LEGAL_APPROVAL_ACTIONS)
+const ALWAYS_DENIED_FOR_AGENTS_SET = new Set<string>(ALWAYS_DENIED_FOR_AGENTS)
+const ADMIN_APPROVAL_ACTION_SET = new Set<string>(ADMIN_APPROVAL_ACTIONS)
+const ADMIN_CONFIDENTIAL_MATTER_ACTION_SET = new Set<string>(ADMIN_CONFIDENTIAL_MATTER_ACTIONS)
 
 const matchesPrefix = (value: string, prefixes: ReadonlyArray<string>): boolean =>
   prefixes.some((p) => (p.endsWith(".") ? value.startsWith(p) : value === p))
@@ -370,7 +164,7 @@ export const evaluatePolicyDecision = (input: PolicyEvaluationInput): PolicyDeci
 
   // 4. Direct human call (no assignment context) -> defer to service-level owner/staff ACLs + approval rules above
   if (!assignment) {
-    if (LEGAL_APPROVAL_ACTIONS.has(op) && actor.performerKind === "agent") {
+    if (LEGAL_APPROVAL_ACTION_SET.has(op) && actor.performerKind === "agent") {
       return {
         decision: "REQUIRE_APPROVAL",
         reason: `Operation "${op}" requires human Approval`,
@@ -478,7 +272,7 @@ export const evaluatePolicyDecision = (input: PolicyEvaluationInput): PolicyDeci
   }
 
   if (isAdminPolicy) {
-    if (ADMIN_CONFIDENTIAL_MATTER_ACTIONS.has(capability) || ADMIN_CONFIDENTIAL_MATTER_ACTIONS.has(op)) {
+    if (ADMIN_CONFIDENTIAL_MATTER_ACTION_SET.has(capability) || ADMIN_CONFIDENTIAL_MATTER_ACTION_SET.has(op)) {
       return {
         decision: "DENY",
         reason: `Profile "maverick-admin" cannot access confidential matter documents or legal drafting ("${capability}")`,
@@ -486,7 +280,7 @@ export const evaluatePolicyDecision = (input: PolicyEvaluationInput): PolicyDeci
         ruleId: "admin.no_confidential_docs"
       }
     }
-    if (ADMIN_APPROVAL_ACTIONS.has(capability) || ADMIN_APPROVAL_ACTIONS.has(op)) {
+    if (ADMIN_APPROVAL_ACTION_SET.has(capability) || ADMIN_APPROVAL_ACTION_SET.has(op)) {
       return {
         decision: "REQUIRE_APPROVAL",
         reason: `Administrative action "${capability}" requires human owner approval`,
@@ -511,7 +305,7 @@ export const evaluatePolicyDecision = (input: PolicyEvaluationInput): PolicyDeci
   }
 
   // Default Legal / matter-scoped profile ("maverick-legal" and extensible legal profiles)
-  if (ALWAYS_DENIED_FOR_AGENTS.has(capability) || ALWAYS_DENIED_FOR_AGENTS.has(op)) {
+  if (ALWAYS_DENIED_FOR_AGENTS_SET.has(capability) || ALWAYS_DENIED_FOR_AGENTS_SET.has(op)) {
     return {
       decision: "DENY",
       reason: `Operation "${capability}" is denied for agent assignment "${assignment.assignmentId}"`,
@@ -520,7 +314,7 @@ export const evaluatePolicyDecision = (input: PolicyEvaluationInput): PolicyDeci
     }
   }
 
-  if (LEGAL_APPROVAL_ACTIONS.has(capability) || LEGAL_APPROVAL_ACTIONS.has(op)) {
+  if (LEGAL_APPROVAL_ACTION_SET.has(capability) || LEGAL_APPROVAL_ACTION_SET.has(op)) {
     return {
       decision: "REQUIRE_APPROVAL",
       reason: `Protected legal action "${capability}" requires human Approval`,

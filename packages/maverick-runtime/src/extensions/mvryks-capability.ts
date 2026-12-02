@@ -1,68 +1,28 @@
 /**
- * Typed mvryks capability tool for CodeMode scripts plus per-script execution auditing.
+ * Typed mvryks capability tool + explicit tool-loadout expansion tool for CodeMode
+ * and worker sessions, plus per-script execution auditing.
  *
- * The tool calls the assignment-scoped `/worker/capabilities/execute` endpoint, which resolves the
- * TrustedAssignmentContext from the assignment header and enforces `PolicyService`. Read-only mode
- * is enforced here as defence in depth and authoritatively by the server.
+ * Calls `/worker/capabilities/execute` and `/worker/tools/expand` using the
+ * worker's assignment-bound `mvrkw_` bearer token. Assignment identity is derived
+ * by the daemon from that authenticated credential, never from a plain header.
  */
 
 import { createHash, randomUUID } from "node:crypto";
 import { Type } from "typebox";
 import type { ExtensionFactory } from "maverick";
-
-const READ_CAPABILITY_PREFIXES = [
-  "matter.list_assigned_files",
-  "matter.read_evidence",
-  "matter.read_document",
-  "matter.extract_text",
-  "matter.get",
-  "matter.list",
-  "matter.context",
-  "matter.resolveContext",
-  "matter.summarize",
-  "matter.folder",
-  "matter.legalContext.get",
-  "note.list",
-  "task.list",
-  "task.today",
-  "hearing.list",
-  "calendar.upcoming",
-  "document.list",
-  "document.history",
-  "approval.request",
-  "approval.list",
-  "jobs.list",
-  "jobs.get",
-  "jobs.result",
-  "capabilities.",
-  "codemode.run.",
-  "customField.list",
-  "customField.getValues",
-  "knowledge.query",
-  "knowledge.status",
-  "knowledge.indexDocument",
-  "knowledge.removeDocument",
-  "authority.",
-  "party.list",
-  "matterType.",
-  "practiceArea.",
-  "extension.list",
-  "extension.inspect",
-  "extension.contributions",
-  "practice.plan",
-  "today.queue",
-  "workspace.status",
-];
+import { CODEMODE_READ_ALLOWED_PREFIXES } from "../generated/policy-rules.generated.js";
 
 export interface MvryksCapabilityExtensionOptions {
   /** mvryks service base URL. */
   baseUrl: string;
-  /** Service bearer token. */
+  /** Worker assignment-bound bearer token (`mvrkw_...`). */
   token: string;
-  /** Host-issued assignment ID. */
+  /** Host-issued assignment ID (used for local display/audit correlation only). */
   assignmentId: string;
   /** Whether CodeMode writes are enabled for this assignment. */
   allowWrites: boolean;
+  /** Callback invoked when `/worker/tools/expand` succeeds so the local host updates active tools. */
+  onToolsExpanded?: ((capabilities: ReadonlyArray<string>) => void) | undefined;
   /** Maximum script runtime before the turn is aborted. */
   maxScriptMs?: number;
   /** Per-capability request timeout. */
@@ -77,6 +37,11 @@ interface CapabilityEnvelope {
   approvalId?: string;
 }
 
+interface ExpandEnvelope {
+  capabilities: ReadonlyArray<string>;
+  reason?: string;
+}
+
 interface RunRecord {
   runId: string;
   startedAt: number;
@@ -85,7 +50,7 @@ interface RunRecord {
 }
 
 const isReadCapability = (capability: string): boolean =>
-  READ_CAPABILITY_PREFIXES.some((prefix) =>
+  CODEMODE_READ_ALLOWED_PREFIXES.some((prefix) =>
     prefix.endsWith(".") ? capability.startsWith(prefix) : capability === prefix,
   );
 
@@ -106,7 +71,6 @@ export function createMvryksCapabilityExtension(
         headers: {
           "content-type": "application/json",
           authorization: `Bearer ${options.token}`,
-          "x-mvryks-assignment": options.assignmentId,
         },
         body: JSON.stringify(body),
         signal: combined,
@@ -224,6 +188,48 @@ export function createMvryksCapabilityExtension(
             text = `${text.slice(0, maxResponseBytes)}\n[truncated: response exceeded ${maxResponseBytes} bytes]`;
           }
           return { content: [{ type: "text", text }], details: undefined };
+        } catch (error) {
+          return {
+            content: [{ type: "text", text: error instanceof Error ? error.message : String(error) }],
+            details: undefined,
+          };
+        }
+      },
+    });
+
+    pi.registerTool({
+      name: "mvryks_expand_tools",
+      label: "expand authorized tools",
+      description:
+        "Explicitly request activation of additional capabilities already permitted by this assignment's allowlist (audited by the mvryks server).",
+      promptSnippet: "Expand active capability loadout within assignment allowlist",
+      parameters: Type.Object({
+        capabilities: Type.Array(Type.String(), { minItems: 1 }),
+        reason: Type.Optional(Type.String()),
+      }),
+      exposure: "direct",
+      execute: async (_toolCallId, params, signal) => {
+        const envelope = params as ExpandEnvelope;
+        try {
+          const result = await postJson(
+            "/worker/tools/expand",
+            {
+              capabilities: envelope.capabilities,
+              ...(envelope.reason ? { reason: envelope.reason } : {}),
+            },
+            signal,
+          );
+          const rec =
+            typeof result === "object" && result !== null ? (result as Record<string, unknown>) : {};
+          const data =
+            typeof rec.data === "object" && rec.data !== null
+              ? (rec.data as Record<string, unknown>)
+              : rec;
+          if (Array.isArray(data.expanded)) {
+            const expanded = data.expanded.filter((v): v is string => typeof v === "string");
+            options.onToolsExpanded?.(expanded);
+          }
+          return { content: [{ type: "text", text: JSON.stringify(result) }], details: undefined };
         } catch (error) {
           return {
             content: [{ type: "text", text: error instanceof Error ? error.message : String(error) }],

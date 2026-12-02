@@ -931,6 +931,8 @@ No separate god agent per intelligence type.
 | `memory.propose/list/promote/supersede` | `memory` | sync | human promote; agent approval | writes memory entries |
 | `knowledge.index/query/status/remove` | `knowledge` | sync/job | actor/assignment | writes knowledge index; reads documents public |
 | `contact.create/list/resolve` | `contacts` | sync | actor | writes contact identity |
+| `matter.proposeLegalContext` | `matters` | sync | agent/actor proposal; owner acceptance | writes suggestion/approval, never legal context directly |
+| `matter.setLegalContext` | `matters` | sync | owner-only | writes matter legal context |
 
 Exact input/output schemas are defined in each feature `contract.ts`; owner routing uses the one extension registry.
 

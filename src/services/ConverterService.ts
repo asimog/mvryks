@@ -290,7 +290,7 @@ export class ConverterService extends Context.Service<
         ) {
           const normExt = targetExt.toLowerCase().startsWith(".") ? targetExt.toLowerCase() : `.${targetExt.toLowerCase()}`
           const format = formatForExtension(normExt)
-          if (format === null || format === FORMAT_PDF) {
+          if (format === null) {
             return yield* new ValidationFailed({
               field: "targetExt",
               reason: `Cannot convert Editor.bin to unsupported extension "${targetExt}"`

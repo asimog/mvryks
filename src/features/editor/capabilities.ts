@@ -16,7 +16,9 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
     EditorSessionService.use((s) =>
       s.openSession(requireActor(actor, "editor.open"), {
         documentId: input.documentId,
-        ...(input.readOnly !== undefined ? { readOnly: input.readOnly } : {})
+        ...(input.readOnly !== undefined ? { readOnly: input.readOnly } : {}),
+        ...(input.mode !== undefined ? { mode: input.mode } : {}),
+        ...(input.approvalId !== undefined ? { approvalId: input.approvalId } : {})
       })
     )
   ),
@@ -26,7 +28,8 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
         token: input.token,
         documentId: input.documentId,
         expectedSha256: input.expectedSha256,
-        bytes: Uint8Array.from(Buffer.from(input.bytesBase64, "base64"))
+        bytes: Uint8Array.from(Buffer.from(input.bytesBase64, "base64")),
+        ...(input.approvalId !== undefined ? { approvalId: input.approvalId } : {})
       })
     )
   ),

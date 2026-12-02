@@ -89,11 +89,11 @@ describe("Step 4: AppShell, init gate, SSE events and area routing", () => {
 
     const matterBtn = await screen.findByRole("button", { name: /Acme v Beta.*acme-v-beta/ })
     fireEvent.click(matterBtn)
-    await screen.findByText("Right pane")
-    const rightPaneSelect = screen.getByDisplayValue("context")
-    fireEvent.change(rightPaneSelect, { target: { value: "browser" } })
+    await screen.findByRole("button", { name: "Browser" })
+    fireEvent.click(screen.getByRole("button", { name: "Browser" }))
     const urlInput = await screen.findByPlaceholderText("https://...")
     fireEvent.change(urlInput, { target: { value: "https://example.org" } })
+    fireEvent.click(screen.getByRole("button", { name: "Go" }))
 
     await waitFor(() => {
       expect(calls.some((call) => call.channel === capabilityChannel("workspaceSession.update"))).toBe(true)
@@ -109,5 +109,65 @@ describe("Step 4: AppShell, init gate, SSE events and area routing", () => {
     const dismissBtn = await screen.findByRole("button", { name: "Dismiss" })
     fireEvent.click(dismissBtn)
     expect(screen.queryByRole("button", { name: "Dismiss" })).toBeNull()
+  })
+
+  it("supports Step 6 Remediation 3-pane Always-Chat, collapsible rail, Viewer highlight-to-chat, Fork/Diff, and boot-time pending approval hydration", async () => {
+    const { bridge, calls } = createFakeBridge({
+      pendingApprovals: [
+        {
+          id: "apr_boot_1",
+          capability: "document.applyMerge",
+          targetDocId: "doc_1",
+          matterId: "mat_1",
+          status: "pending",
+          decision: null,
+          rationale: null,
+          assignmentId: "asg_boot_1",
+          interruptId: "intr_boot_1",
+          runId: "run_boot_1"
+        }
+      ]
+    })
+    render(<App bridge={bridge} />)
+
+    // Boot-time hydration sets paused agent state and places matter-scoped approval card into matter chat
+    await screen.findByText("Agent: paused")
+
+    // Collapse & expand GlobalRail
+    fireEvent.click(screen.getByRole("button", { name: "Collapse rail" }))
+    await screen.findByRole("button", { name: "Expand rail" })
+    fireEvent.click(screen.getByRole("button", { name: "Expand rail" }))
+
+    // Select matter and verify hydrated ApprovalCard + Always-Chat persistence while flipping tabs
+    const matterBtn = await screen.findByRole("button", { name: /Acme v Beta.*acme-v-beta/ })
+    fireEvent.click(matterBtn)
+    await screen.findByTestId("approval-card-intr_boot_1")
+    expect(screen.getByPlaceholderText("Ask Maverick...")).toBeTruthy()
+
+    // DocumentsPanel: Diff + Fork + read-only View opens ViewerPane with highlight-to-chat & disabled Save in Editor
+    fireEvent.click(screen.getByRole("button", { name: "Files & Documents" }))
+    await screen.findByText("Motion.docx")
+    fireEvent.click(screen.getByRole("button", { name: "Diff" }))
+    await screen.findByText(/Diff v1 -> v2/)
+    fireEvent.click(screen.getByRole("button", { name: "Fork" }))
+    await waitFor(() => {
+      expect(calls.some((c) => c.channel === capabilityChannel("document.fork"))).toBe(true)
+    })
+
+    // Return to Files & Documents and click View -> opens ViewerPane -> Send highlight to Chat attaches chip to Always-Chat center
+    fireEvent.click(screen.getByRole("button", { name: "Files & Documents" }))
+    fireEvent.click(screen.getByRole("button", { name: "View" }))
+    await screen.findByText("Fake document preview body")
+    fireEvent.change(screen.getByPlaceholderText(/Highlight text below/), {
+      target: { value: "Confidential Information excerpt" }
+    })
+    fireEvent.click(screen.getByRole("button", { name: "Send highlight to Chat" }))
+    expect(screen.getByRole("button", { name: "Remove context" })).toBeTruthy()
+
+    // Switching to Editor on a read-only viewer session hides Save version and offers Fork draft to edit while keeping Always-Chat composer
+    fireEvent.click(screen.getByRole("button", { name: "Editor" }))
+    expect(screen.queryByRole("button", { name: "Save version" })).toBeNull()
+    expect(screen.getByRole("button", { name: "Fork draft to edit" })).toBeTruthy()
+    expect(screen.getByPlaceholderText("Ask Maverick...")).toBeTruthy()
   })
 })

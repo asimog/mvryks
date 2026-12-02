@@ -138,13 +138,53 @@ const BUILTIN_CONTRIBUTIONS: ReadonlyArray<ExtensionContributionRecord> = [
   {
     extensionId: "mvryks.core.editor",
     version: "1.0.0",
+    contract: "viewer.engine.word",
+    contributionId: "mvryks.viewer.mammoth",
+    priority: 100,
+    payload: { id: "mvryks.viewer.mammoth", label: "Mammoth DOCX Reader", formats: ["docx", "doc", "odt", "rtf"] },
+    active: true
+  },
+  {
+    extensionId: "mvryks.core.editor",
+    version: "1.0.0",
+    contract: "viewer.engine.cell",
+    contributionId: "mvryks.viewer.sheet-grid",
+    priority: 100,
+    payload: { id: "mvryks.viewer.sheet-grid", label: "Spreadsheet Grid Viewer", formats: ["xlsx", "xls", "ods", "csv"] },
+    active: true
+  },
+  {
+    extensionId: "mvryks.core.editor",
+    version: "1.0.0",
+    contract: "viewer.engine.pdf",
+    contributionId: "mvryks.viewer.pdfjs",
+    priority: 100,
+    payload: { id: "mvryks.viewer.pdfjs", label: "PDF.js Embedded Reader", formats: ["pdf"] },
+    active: true
+  },
+  {
+    extensionId: "mvryks.core.editor",
+    version: "1.0.0",
+    contract: "viewer.engine.text",
+    contributionId: "mvryks.viewer.plain-text",
+    priority: 100,
+    payload: {
+      id: "mvryks.viewer.plain-text",
+      label: "Plain Text / Markdown Reader",
+      formats: ["txt", "md", "json", "xml", "yaml", "yml", "log", "html", "htm"]
+    },
+    active: true
+  },
+  {
+    extensionId: "mvryks.core.editor",
+    version: "1.0.0",
     contract: "editor.engine",
     contributionId: "mvryks.editor.euro-office",
     priority: 100,
     payload: {
       id: "mvryks.editor.euro-office",
       label: "Euro-Office 9.3.8",
-      formats: ["docx", "xlsx", "doc", "odt", "rtf", "xls", "ods"]
+      formats: ["docx", "xlsx", "pdf", "doc", "odt", "rtf", "xls", "ods", "csv"]
     },
     active: true
   },
@@ -170,9 +210,9 @@ const BUILTIN_CONTRIBUTIONS: ReadonlyArray<ExtensionContributionRecord> = [
     extensionId: "mvryks.core.editor",
     version: "1.0.0",
     contract: "editor.engine.pdf",
-    contributionId: "mvryks.editor.pdfjs",
+    contributionId: "mvryks.editor.euro-office",
     priority: 100,
-    payload: { id: "mvryks.editor.pdfjs", label: "PDF.js Embedded Viewer", formats: ["pdf"] },
+    payload: { id: "mvryks.editor.euro-office", label: "Euro-Office 9.3.8 (PDF Editor)", formats: ["pdf"] },
     active: true
   },
   {

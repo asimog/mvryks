@@ -555,7 +555,9 @@
       "mcpExposedByDefault": false,
       "inputFields": [
         "documentId",
-        "readOnly"
+        "readOnly",
+        "mode",
+        "approvalId"
       ],
       "inputJsonSchema": {
         "draft2020_12": {
@@ -570,6 +572,30 @@
                 "anyOf": [
                   {
                     "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "mode": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "view",
+                      "edit"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "approvalId": {
+                "anyOf": [
+                  {
+                    "type": "string"
                   },
                   {
                     "type": "null"
@@ -596,6 +622,30 @@
                 "anyOf": [
                   {
                     "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "mode": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "view",
+                      "edit"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "approvalId": {
+                "anyOf": [
+                  {
+                    "type": "string"
                   },
                   {
                     "type": "null"
@@ -1248,6 +1298,7 @@
       "errorTags": [
         "Unauthorized",
         "NotFound",
+        "ApprovalRequired",
         "ValidationFailed",
         "FileConflict",
         "StorageError"
@@ -1260,7 +1311,8 @@
         "token",
         "documentId",
         "expectedSha256",
-        "bytesBase64"
+        "bytesBase64",
+        "approvalId"
       ],
       "inputJsonSchema": {
         "draft2020_12": {
@@ -1279,6 +1331,16 @@
               },
               "bytesBase64": {
                 "type": "string"
+              },
+              "approvalId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "required": [
@@ -1307,6 +1369,16 @@
               },
               "bytesBase64": {
                 "type": "string"
+              },
+              "approvalId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "required": [

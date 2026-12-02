@@ -33,6 +33,8 @@ export interface OpenEditorSessionResult {
   readonly fileType: string
   readonly readOnly: boolean
   readonly baseSha256: string
+  readonly adapterId?: string
+  readonly supportedModes?: ReadonlyArray<string>
 }
 
 export interface EditorHostOptions {
@@ -101,14 +103,30 @@ export class EditorHost {
 
   async openDocument(
     client: MvryksTransportClient,
-    input: { readonly actor: string; readonly documentId: string; readonly readOnly?: boolean }
+    input: {
+      readonly actor: string
+      readonly documentId: string
+      readonly readOnly?: boolean
+      readonly mode?: "view" | "edit"
+      readonly approvalId?: string
+    }
   ): Promise<OpenEditorSessionResult> {
     const session = await client.promise.openEditor(input)
-    await this.getFontList(client)
+    if (session.adapterId === "mvryks.editor.euro-office") {
+      await this.getFontList(client)
+      return {
+        ...session,
+        url: `${EO_ORIGIN}/host/host.html?doc=${session.token}`
+      }
+    }
     return {
       ...session,
-      url: `${EO_ORIGIN}/host/host.html?doc=${session.token}`
+      url: ""
     }
+  }
+
+  async getSessionBinary(client: MvryksTransportClient, token: string): Promise<Uint8Array> {
+    return await client.promise.downloadEditorBinary(token)
   }
 
   async saveSessionBytes(
@@ -119,6 +137,7 @@ export class EditorHost {
       readonly documentId: string
       readonly expectedSha256: string
       readonly bytes: Uint8Array
+      readonly approvalId?: string
     }
   ): Promise<DocumentVersion> {
     return await client.promise.saveEditor(input)

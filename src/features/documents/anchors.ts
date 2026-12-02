@@ -64,6 +64,31 @@ const findAllIndices = (haystack: string, needle: string): ReadonlyArray<number>
   return indices
 }
 
+const pickBestCandidateIndex = (
+  text: string,
+  candidates: ReadonlyArray<number>,
+  quoteLength: number,
+  targetOffset: number,
+  wantedPrefix: string,
+  wantedSuffix: string
+): number => {
+  let bestIdx = candidates[0]!
+  let bestScore = Number.NEGATIVE_INFINITY
+  for (const idx of candidates) {
+    const actualPrefix = text.slice(Math.max(0, idx - CONTEXT_WINDOW), idx)
+    const actualSuffix = text.slice(idx + quoteLength, idx + quoteLength + CONTEXT_WINDOW)
+    const score =
+      commonSuffixLen(actualPrefix, wantedPrefix) * 4 +
+      commonPrefixLen(actualSuffix, wantedSuffix) * 4 -
+      Math.abs(idx - targetOffset) / 10000
+    if (score > bestScore) {
+      bestScore = score
+      bestIdx = idx
+    }
+  }
+  return bestIdx
+}
+
 const normalizeWithMap = (text: string): { readonly normalized: string; readonly map: ReadonlyArray<number> } => {
   let normalized = ""
   const map: Array<number> = []
@@ -192,20 +217,7 @@ export function reanchorLocator(
     const targetOffset = startOffset ?? 0
     const wantedPrefix = anchor.locator.prefix ?? ""
     const wantedSuffix = anchor.locator.suffix ?? ""
-    let bestIdx = exactMatches[0]!
-    let bestScore = Number.NEGATIVE_INFINITY
-    for (const idx of exactMatches) {
-      const actualPrefix = newText.slice(Math.max(0, idx - CONTEXT_WINDOW), idx)
-      const actualSuffix = newText.slice(idx + quote.length, idx + quote.length + CONTEXT_WINDOW)
-      const score =
-        commonSuffixLen(actualPrefix, wantedPrefix) * 4 +
-        commonPrefixLen(actualSuffix, wantedSuffix) * 4 -
-        Math.abs(idx - targetOffset) / 10000
-      if (score > bestScore) {
-        bestScore = score
-        bestIdx = idx
-      }
-    }
+    const bestIdx = pickBestCandidateIndex(newText, exactMatches, quote.length, targetOffset, wantedPrefix, wantedSuffix)
     const nextEnd = bestIdx + quote.length
     return {
       status: "reanchored",
@@ -226,24 +238,37 @@ export function reanchorLocator(
   const normalizedQuote = quote.replace(/\s+/g, " ").trim()
   if (normalizedQuote.length > 0) {
     const { normalized, map } = normalizeWithMap(newText)
-    const normIdx = normalized.indexOf(normalizedQuote)
-    if (normIdx >= 0 && normIdx + normalizedQuote.length - 1 < map.length) {
-      const realStart = map[normIdx]!
-      const realEnd = map[normIdx + normalizedQuote.length - 1]! + 1
-      const matchedSlice = newText.slice(realStart, realEnd)
-      return {
-        status: "reanchored",
-        locator: {
-          ...anchor.locator,
+    const normMatches = findAllIndices(normalized, normalizedQuote)
+    if (normMatches.length > 0) {
+      const targetOffset = startOffset ?? 0
+      const wantedPrefix = (anchor.locator.prefix ?? "").replace(/\s+/g, " ")
+      const wantedSuffix = (anchor.locator.suffix ?? "").replace(/\s+/g, " ")
+      const bestNormIdx = pickBestCandidateIndex(
+        normalized,
+        normMatches,
+        normalizedQuote.length,
+        targetOffset,
+        wantedPrefix,
+        wantedSuffix
+      )
+      if (bestNormIdx + normalizedQuote.length - 1 < map.length) {
+        const realStart = map[bestNormIdx]!
+        const realEnd = map[bestNormIdx + normalizedQuote.length - 1]! + 1
+        const matchedSlice = newText.slice(realStart, realEnd)
+        return {
+          status: "reanchored",
+          locator: {
+            ...anchor.locator,
+            quote: matchedSlice,
+            startOffset: realStart,
+            endOffset: realEnd,
+            prefix: newText.slice(Math.max(0, realStart - CONTEXT_WINDOW), realStart),
+            suffix: newText.slice(realEnd, realEnd + CONTEXT_WINDOW)
+          },
           quote: matchedSlice,
-          startOffset: realStart,
-          endOffset: realEnd,
-          prefix: newText.slice(Math.max(0, realStart - CONTEXT_WINDOW), realStart),
-          suffix: newText.slice(realEnd, realEnd + CONTEXT_WINDOW)
-        },
-        quote: matchedSlice,
-        versionNo: nextVersionNo,
-        versionSha256: nextSha256
+          versionNo: nextVersionNo,
+          versionSha256: nextSha256
+        }
       }
     }
   }

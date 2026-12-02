@@ -31,6 +31,21 @@ export interface RequestApprovalInput {
   readonly policyVersion?: string
   readonly expiresAt?: string | null
   readonly correlationId?: string | null
+  readonly interruptId?: string | null
+  readonly runId?: string | null
+  readonly capability?: string | null
+  readonly payloadJson?: string | null
+  readonly channel?: "direct" | "codemode" | null
+}
+
+export interface ApprovalInterruptContext {
+  readonly approvalId: string
+  readonly interruptId: string
+  readonly runId: string | null
+  readonly assignmentId: string
+  readonly capability: string
+  readonly payload: unknown
+  readonly channel: "direct" | "codemode"
 }
 
 export interface DecideApprovalInput {
@@ -78,6 +93,11 @@ interface ApprovalRow {
   readonly decision: ApprovalDecision | null
   readonly rationale: string | null
   readonly expires_at: string | null
+  readonly interrupt_id: string | null
+  readonly run_id: string | null
+  readonly capability: string | null
+  readonly payload_json: string | null
+  readonly channel: "direct" | "codemode" | null
   readonly created_at: string
   readonly updated_at: string
 }
@@ -100,6 +120,10 @@ const mapApproval = (row: ApprovalRow): Approval => ({
   decision: row.decision,
   rationale: row.rationale,
   expiresAt: row.expires_at,
+  interruptId: row.interrupt_id,
+  runId: row.run_id,
+  capability: row.capability,
+  channel: row.channel,
   createdAt: row.created_at,
   updatedAt: row.updated_at
 })
@@ -138,6 +162,9 @@ export class ApprovalService extends Context.Service<
       readonly contentHash: string
       readonly policyVersion: string
     }) => Effect.Effect<Approval, ApprovalRequired | StorageError>
+    readonly getInterruptContext: (
+      approvalId: string
+    ) => Effect.Effect<ApprovalInterruptContext | null, StorageError>
   }
 >()("mvryks/ApprovalService") {
   static readonly layer: Layer.Layer<
@@ -154,7 +181,9 @@ export class ApprovalService extends Context.Service<
         sql<ApprovalRow>`
           SELECT id, actor_id, assignment_id, worker_id, matter_id, resource, operation,
                  target_doc_id, target_version, content_hash, policy_version, status,
-                 decided_by, decided_at, decision, rationale, expires_at, created_at, updated_at
+                 decided_by, decided_at, decision, rationale, expires_at,
+                 interrupt_id, run_id, capability, payload_json, channel,
+                 created_at, updated_at
           FROM approvals
           WHERE id = ${id}
           LIMIT 1
@@ -186,6 +215,11 @@ export class ApprovalService extends Context.Service<
         const targetDocId = input.targetDocId ?? null
         const targetVersion = input.targetVersion ?? null
         const expiresAt = input.expiresAt ?? null
+        const interruptId = input.interruptId ?? null
+        const runId = input.runId ?? null
+        const capability = input.capability ?? null
+        const payloadJson = input.payloadJson ?? null
+        const channel = input.channel ?? null
 
         yield* sql
           .withTransaction(
@@ -194,11 +228,15 @@ export class ApprovalService extends Context.Service<
                 INSERT INTO approvals (
                   id, actor_id, assignment_id, worker_id, matter_id, resource, operation,
                   target_doc_id, target_version, content_hash, policy_version, status,
-                  decided_by, decided_at, decision, rationale, expires_at, created_at, updated_at
+                  decided_by, decided_at, decision, rationale, expires_at,
+                  interrupt_id, run_id, capability, payload_json, channel,
+                  created_at, updated_at
                 ) VALUES (
                   ${id}, ${actor.userId}, ${assignmentId}, ${workerId}, ${matterId}, ${resource}, ${operation},
                   ${targetDocId}, ${targetVersion}, ${contentHash}, ${policyVersion}, 'pending',
-                  ${null}, ${null}, ${null}, ${null}, ${expiresAt}, ${now}, ${now}
+                  ${null}, ${null}, ${null}, ${null}, ${expiresAt},
+                  ${interruptId}, ${runId}, ${capability}, ${payloadJson}, ${channel},
+                  ${now}, ${now}
                 )
               `
               yield* audit.append({
@@ -212,7 +250,7 @@ export class ApprovalService extends Context.Service<
                 assignmentId,
                 workerId,
                 policyVersion,
-                detail: { resource, operation, targetDocId, targetVersion, contentHash }
+                detail: { resource, operation, targetDocId, targetVersion, contentHash, interruptId, capability }
               })
             })
           )
@@ -240,6 +278,11 @@ export class ApprovalService extends Context.Service<
           decision: null,
           rationale: null,
           expires_at: expiresAt,
+          interrupt_id: interruptId,
+          run_id: runId,
+          capability,
+          payload_json: payloadJson,
+          channel,
           created_at: now,
           updated_at: now
         })
@@ -427,7 +470,9 @@ export class ApprovalService extends Context.Service<
         const rows = yield* sql<ApprovalRow>`
           SELECT id, actor_id, assignment_id, worker_id, matter_id, resource, operation,
                  target_doc_id, target_version, content_hash, policy_version, status,
-                 decided_by, decided_at, decision, rationale, expires_at, created_at, updated_at
+                 decided_by, decided_at, decision, rationale, expires_at,
+                 interrupt_id, run_id, capability, payload_json, channel,
+                 created_at, updated_at
           FROM approvals
           WHERE (${statusFilter} IS NULL OR status = ${statusFilter})
             AND (${matterFilter} IS NULL OR matter_id = ${matterFilter})
@@ -598,6 +643,34 @@ export class ApprovalService extends Context.Service<
         return mapApproval({ ...row, status: "consumed", updated_at: now })
       })
 
+      const parseInterruptPayload = (raw: string | null): unknown => {
+        if (!raw) return {}
+        try {
+          return JSON.parse(raw) as unknown
+        } catch {
+          return {}
+        }
+      }
+
+      const getInterruptContext = Effect.fn("ApprovalService.getInterruptContext")(function*(
+        approvalId: string
+      ) {
+        const rows = yield* loadById(approvalId)
+        const row = rows[0]
+        if (!row || !row.interrupt_id || !row.assignment_id || !row.capability) {
+          return null
+        }
+        return {
+          approvalId: row.id,
+          interruptId: row.interrupt_id,
+          runId: row.run_id,
+          assignmentId: row.assignment_id,
+          capability: row.capability,
+          payload: parseInterruptPayload(row.payload_json),
+          channel: row.channel === "codemode" ? "codemode" : "direct"
+        } satisfies ApprovalInterruptContext
+      })
+
       return ApprovalService.of({
         requestApproval,
         decideApproval,
@@ -605,7 +678,8 @@ export class ApprovalService extends Context.Service<
         getApproval,
         listApprovals,
         verifyAndConsume,
-        verifyUnboundApproval
+        verifyUnboundApproval,
+        getInterruptContext
       })
     })
   )

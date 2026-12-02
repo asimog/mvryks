@@ -15,6 +15,9 @@ import {
   DocumentForkInputSchema,
   DocumentIdInputSchema,
   DocumentListOutputSchema,
+  DocumentMergeListInputSchema,
+  DocumentMergeListOutputSchema,
+  DocumentMergeRejectInputSchema,
   DocumentProposeMergeInputSchema,
   DocumentSaveBytesInputSchema,
   DocumentWithVersionsOutputSchema,
@@ -310,5 +313,41 @@ export const documentApplyMergeContract: CapabilityContract<
   supportsCancellation: false,
   cliAlias: "mvryks call document.applyMerge",
   desktopChannel: "mvryks:document:applyMerge",
+  mcpExposedByDefault: true
+}
+
+export const documentListMergesContract: CapabilityContract<
+  typeof DocumentMergeListInputSchema,
+  typeof DocumentMergeListOutputSchema
+> = {
+  name: "document.merge.list",
+  category: "document",
+  description: "List proposed, applied, or rejected merges for a document or matter",
+  inputSchema: DocumentMergeListInputSchema,
+  outputSchema: DocumentMergeListOutputSchema,
+  errorTags: ["Unauthorized", "NotFound", "StorageError"],
+  permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
+  executionType: "sync",
+  supportsCancellation: false,
+  cliAlias: "mvryks call document.merge.list",
+  desktopChannel: "mvryks:document:mergeList",
+  mcpExposedByDefault: true
+}
+
+export const documentRejectMergeContract: CapabilityContract<
+  typeof DocumentMergeRejectInputSchema,
+  typeof DocumentMerge
+> = {
+  name: "document.merge.reject",
+  category: "document",
+  description: "Reject a proposed document merge without modifying the target document",
+  inputSchema: DocumentMergeRejectInputSchema,
+  outputSchema: DocumentMerge,
+  errorTags: ["Unauthorized", "NotFound", "ValidationFailed", "StorageError"],
+  permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
+  executionType: "sync",
+  supportsCancellation: false,
+  cliAlias: "mvryks call document.merge.reject",
+  desktopChannel: "mvryks:document:mergeReject",
   mcpExposedByDefault: true
 }

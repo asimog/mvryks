@@ -47,7 +47,7 @@ export function createDesktopRuntime(bridge: MvryksBridge): DesktopRuntime {
   })
 
   const documents = createDocumentsModel(client, session, {
-    openDocument: (documentId, readOnly) => editor.openDocument(documentId, readOnly)
+    openDocument: (documentId, readOnly, mode) => editor.openDocument(documentId, readOnly, mode)
   })
   documentsRef = documents
 

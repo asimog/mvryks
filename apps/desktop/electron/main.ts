@@ -287,8 +287,20 @@ void app.whenReady().then(async () => {
 
   ipcMain.handle(
     "mvryks:editor:open",
-    async (_event, payload: { actor: string; documentId: string; readOnly?: boolean }) =>
-      editorHost.openDocument(resolveAuthClient(client, dbPath), payload)
+    async (
+      _event,
+      payload: {
+        actor: string
+        documentId: string
+        readOnly?: boolean
+        mode?: "view" | "edit"
+        approvalId?: string
+      }
+    ) => editorHost.openDocument(resolveAuthClient(client, dbPath), payload)
+  )
+
+  ipcMain.handle("mvryks:editor:getBinary", async (_event, payload: { token: string }) =>
+    editorHost.getSessionBinary(resolveAuthClient(client, dbPath), payload.token)
   )
 
   ipcMain.handle(
@@ -301,12 +313,27 @@ void app.whenReady().then(async () => {
         documentId: string
         expectedSha256: string
         bytes: Uint8Array
+        approvalId?: string
       }
     ) => editorHost.saveSessionBytes(resolveAuthClient(client, dbPath), payload)
   )
 
   ipcMain.handle("mvryks:editor:close", async (_event, payload: { token: string }) => {
     await editorHost.closeSession(resolveAuthClient(client, dbPath), payload.token)
+  })
+
+  ipcMain.handle("mvryks:browser:fetchUrlBytes", async (_event, payload: { url: string }) => {
+    const parsed = new URL(payload.url)
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+      throw new Error(`Unsupported URL protocol "${parsed.protocol}"`)
+    }
+    const res = await fetch(parsed.toString())
+    if (!res.ok) {
+      throw new Error(`Failed to fetch URL (${res.status})`)
+    }
+    const contentType = res.headers.get("content-type") ?? "application/octet-stream"
+    const ab = await res.arrayBuffer()
+    return { contentType, bytes: new Uint8Array(ab) }
   })
 
   ipcMain.handle("mvryks:dialog:pickFile", async () => {

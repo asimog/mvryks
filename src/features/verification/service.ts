@@ -175,7 +175,7 @@ export class VerificationService extends Context.Service<
     readonly decide: (
       actor: ActorContext,
       input: DecideVerificationInput
-    ) => Effect.Effect<VerificationDetail, NotFound | Unauthorized | ValidationFailed | StorageError>
+    ) => Effect.Effect<VerificationDetail, NotFound | Unauthorized | ValidationFailed | FileConflict | StorageError>
     readonly list: (
       actor: ActorContext,
       filter?: ListVerificationsFilter
@@ -400,8 +400,44 @@ export class VerificationService extends Context.Service<
           }
           if (resolvedAnchorId !== null) {
             const anchors = yield* docs.listAnchors(actor, resolvedDocId)
-            if (!anchors.some((a) => a.id === resolvedAnchorId)) {
+            const matchedAnchor = anchors.find((a) => a.id === resolvedAnchorId)
+            if (!matchedAnchor) {
               return yield* new NotFound({ entity: "DocumentAnchor", id: resolvedAnchorId })
+            }
+            if (matchedAnchor.status === "detached") {
+              return yield* new ValidationFailed({
+                field: "anchorId",
+                reason: `Anchor "${resolvedAnchorId}" is detached and cannot verify evidence until re-anchored`
+              })
+            }
+          }
+        } else if (input.sourceKind === "external_hash" || input.sourceKind === "citation") {
+          const prov = input.provenance ?? {}
+          const hasRef =
+            (typeof prov.url === "string" && prov.url.trim().length > 0) ||
+            (typeof prov.citation === "string" && prov.citation.trim().length > 0) ||
+            (typeof prov.sourceRef === "string" && prov.sourceRef.trim().length > 0) ||
+            (typeof prov.title === "string" && prov.title.trim().length > 0)
+          if (!hasRef) {
+            return yield* new ValidationFailed({
+              field: "provenance",
+              reason: `Non-empty citation/url/sourceRef/title provenance is required for sourceKind "${input.sourceKind}"`
+            })
+          }
+        }
+
+        let targetDriftCheck: { readonly name: string; readonly outcome: VerificationCheckOutcome; readonly detail: Record<string, unknown> } | null = null
+        if (row.target_sha256 && row.subject_kind.toLowerCase() === "document") {
+          const targetHist = yield* docs.getDocumentHistory(actor, row.subject_id)
+          const currentTargetSha = targetHist.versions[0]?.sha256.toLowerCase() ?? null
+          const matchesTarget = currentTargetSha === row.target_sha256.toLowerCase()
+          targetDriftCheck = {
+            name: "target_hash_match",
+            outcome: matchesTarget ? "passed" : "failed",
+            detail: {
+              expectedTargetSha256: row.target_sha256,
+              actualTargetSha256: currentTargetSha,
+              targetVersionNo: targetHist.versions[0]?.versionNo ?? null
             }
           }
         }
@@ -414,6 +450,7 @@ export class VerificationService extends Context.Service<
               : row.status
         const evidenceId = makeId("vev")
         const checkId = makeId("vck")
+        const targetCheckId = makeId("vck")
         const now = new Date().toISOString()
         const provenance: Record<string, unknown> = {
           ...input.provenance,
@@ -441,10 +478,20 @@ export class VerificationService extends Context.Service<
                   id, verification_id, check_name, outcome, detail_json, checked_by, created_at
                 ) VALUES (
                   ${checkId}, ${row.id}, ${resolvedDocId ? "hash_and_provenance" : "provenance_recorded"},
-                  'passed', ${JSON.stringify({ evidenceId, sha256, documentId: resolvedDocId, versionNo: resolvedVersionNo })},
+                  'passed', ${JSON.stringify({ evidenceId, sha256, documentId: resolvedDocId, versionNo: resolvedVersionNo, anchorId: resolvedAnchorId })},
                   ${actor.userId}, ${now}
                 )
               `
+              if (targetDriftCheck !== null) {
+                yield* sql`
+                  INSERT INTO verification_checks (
+                    id, verification_id, check_name, outcome, detail_json, checked_by, created_at
+                  ) VALUES (
+                    ${targetCheckId}, ${row.id}, ${targetDriftCheck.name}, ${targetDriftCheck.outcome},
+                    ${JSON.stringify(targetDriftCheck.detail)}, ${actor.userId}, ${now}
+                  )
+                `
+              }
               yield* sql`
                 UPDATE verification_records SET status = ${nextStatus}, updated_at = ${now}
                 WHERE id = ${row.id}
@@ -499,11 +546,64 @@ export class VerificationService extends Context.Service<
         }
 
         const childrenBefore = yield* loadChildren(row.id)
-        if (input.decision === "verified" && childrenBefore.evidence.length === 0) {
-          return yield* new ValidationFailed({
-            field: "evidence",
-            reason: "At least one validated evidence item is required before marking verification as verified"
-          })
+        if (input.decision === "verified") {
+          if (childrenBefore.evidence.length === 0) {
+            return yield* new ValidationFailed({
+              field: "evidence",
+              reason: "At least one validated evidence item is required before marking verification as verified"
+            })
+          }
+
+          if (row.target_sha256 && row.subject_kind.toLowerCase() === "document") {
+            const targetHist = yield* docs.getDocumentHistory(actor, row.subject_id)
+            const currentSha = targetHist.versions[0]?.sha256.toLowerCase() ?? ""
+            if (currentSha !== row.target_sha256.toLowerCase()) {
+              return yield* new ValidationFailed({
+                field: "targetSha256",
+                reason: `Target document "${row.subject_id}" drifted from pinned SHA-256 "${row.target_sha256}" to "${currentSha}"`
+              })
+            }
+          }
+
+          for (const ev of childrenBefore.evidence) {
+            if (!ev.documentId) continue
+            const hist = yield* docs.getDocumentHistory(actor, ev.documentId)
+            const latest = hist.versions[0]
+            const ver =
+              ev.versionNo !== null
+                ? hist.versions.find((v) => v.versionNo === ev.versionNo)
+                : latest
+            if (!ver || ver.sha256.toLowerCase() !== ev.sha256.toLowerCase()) {
+              return yield* new FileConflict({
+                documentId: ev.documentId,
+                relativePath: hist.document.relativePath,
+                expectedSha256: ev.sha256,
+                actualSha256: ver?.sha256 ?? "missing"
+              })
+            }
+            if (latest && ver.versionNo === latest.versionNo) {
+              const snap = yield* docs.readDocumentBytes(actor, ev.documentId)
+              const diskSha = sha256Hex(snap.bytes).toLowerCase()
+              if (diskSha !== ev.sha256.toLowerCase()) {
+                return yield* new FileConflict({
+                  documentId: ev.documentId,
+                  relativePath: hist.document.relativePath,
+                  expectedSha256: ev.sha256,
+                  actualSha256: diskSha
+                })
+              }
+            }
+            if (ev.anchorId) {
+              const anchors = yield* docs.listAnchors(actor, ev.documentId)
+              const anchor = anchors.find((a) => a.id === ev.anchorId)
+              if (!anchor || anchor.status === "detached") {
+                return yield* new ValidationFailed({
+                  field: "anchorId",
+                  reason: `Evidence anchor "${ev.anchorId}" is missing or detached on latest document state`
+                })
+              }
+            }
+          }
         }
 
         const now = new Date().toISOString()

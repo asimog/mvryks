@@ -20,6 +20,7 @@ import {
   CodemodeRunOutputSchema,
   CodemodeRunStartInputSchema,
   EditorCloseOutputSchema,
+  EditorOpenInputSchema,
   EditorOpenOutputSchema,
   EditorSaveInputSchema,
   EditorSessionInfoOutputSchema,
@@ -179,8 +180,7 @@ export const CapabilitySummarySchema = CapabilitySummaryOutputSchema
 
 export const EditorOpenHttpInputSchema = Schema.Struct({
   actor: Schema.String,
-  documentId: Schema.String,
-  readOnly: Schema.optional(Schema.Boolean)
+  ...EditorOpenInputSchema.fields
 })
 
 export const EditorSaveHttpInputSchema = Schema.Struct({

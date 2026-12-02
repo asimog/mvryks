@@ -150,6 +150,9 @@ export interface MvryksMcpRegistrationOptions {
     readonly action: string
     readonly subjectKind: string
     readonly subjectId: string
+    readonly contentHash?: string | undefined
+    readonly targetDocId?: string | undefined
+    readonly targetVersion?: number | undefined
   }) => Effect.Effect<void, never, AppServices> | void) | undefined
 }
 
@@ -358,7 +361,10 @@ export const makeMvryksMcpRegistrations = (
                 payload,
                 action: err.action,
                 subjectKind: err.subjectKind,
-                subjectId: err.subjectId
+                subjectId: err.subjectId,
+                ...(err.contentHash !== undefined ? { contentHash: err.contentHash } : {}),
+                ...(err.targetDocId !== undefined ? { targetDocId: err.targetDocId } : {}),
+                ...(err.targetVersion !== undefined ? { targetVersion: err.targetVersion } : {})
               })
               if (Effect.isEffect(out)) {
                 return out.pipe(Effect.provideContext(appContext), Effect.ignore)

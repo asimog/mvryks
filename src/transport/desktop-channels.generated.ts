@@ -113,6 +113,16 @@ export const CAPABILITY_CHANNEL_MAP = {
     actorRequired: true,
     emptyPayload: false
   },
+  "mvryks:document:mergeList": {
+    capability: "document.merge.list",
+    actorRequired: true,
+    emptyPayload: false
+  },
+  "mvryks:document:mergeReject": {
+    capability: "document.merge.reject",
+    actorRequired: true,
+    emptyPayload: false
+  },
   "mvryks:document:proposeMerge": {
     capability: "document.proposeMerge",
     actorRequired: true,
@@ -428,6 +438,8 @@ export const CAPABILITY_DESKTOP_CHANNELS = [
   "mvryks:document:fork",
   "mvryks:document:history",
   "mvryks:document:list",
+  "mvryks:document:mergeList",
+  "mvryks:document:mergeReject",
   "mvryks:document:proposeMerge",
   "mvryks:document:register",
   "mvryks:document:resolvePath",

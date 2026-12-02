@@ -244,13 +244,17 @@ export const makeMvryksTransportClient = (options: MvryksTransportClientOptions)
     readonly actor: string
     readonly documentId: string
     readonly readOnly?: boolean
+    readonly mode?: "view" | "edit"
+    readonly approvalId?: string
   }) =>
     runApi("/editor/open", (api) =>
       api.editor.open({
         payload: {
           actor: input.actor,
           documentId: input.documentId,
-          ...(input.readOnly !== undefined ? { readOnly: input.readOnly } : {})
+          ...(input.readOnly !== undefined ? { readOnly: input.readOnly } : {}),
+          ...(input.mode !== undefined ? { mode: input.mode } : {}),
+          ...(input.approvalId !== undefined ? { approvalId: input.approvalId } : {})
         }
       })
     )
@@ -271,6 +275,7 @@ export const makeMvryksTransportClient = (options: MvryksTransportClientOptions)
     readonly documentId: string
     readonly expectedSha256: string
     readonly bytes: Uint8Array
+    readonly approvalId?: string
   }) =>
     runApi("/editor/save", (api) =>
       api.editor.save({
@@ -279,7 +284,8 @@ export const makeMvryksTransportClient = (options: MvryksTransportClientOptions)
           token: input.token,
           documentId: input.documentId,
           expectedSha256: input.expectedSha256,
-          bytesBase64: Buffer.from(input.bytes).toString("base64")
+          bytesBase64: Buffer.from(input.bytes).toString("base64"),
+          ...(input.approvalId !== undefined ? { approvalId: input.approvalId } : {})
         }
       })
     )
@@ -559,8 +565,13 @@ export const makeMvryksTransportClient = (options: MvryksTransportClientOptions)
         readonly outputBytes: number
         readonly errorTag?: string
       }) => runPromiseWithDomainError(finishCodemodeRun(input)),
-      openEditor: (input: { readonly actor: string; readonly documentId: string; readonly readOnly?: boolean }) =>
-        runPromiseWithDomainError(openEditor(input)),
+      openEditor: (input: {
+        readonly actor: string
+        readonly documentId: string
+        readonly readOnly?: boolean
+        readonly mode?: "view" | "edit"
+        readonly approvalId?: string
+      }) => runPromiseWithDomainError(openEditor(input)),
       getEditorInfo: (sessionToken: string) =>
         runPromiseWithDomainError(getEditorInfo(sessionToken)),
       downloadEditorBinary: (sessionToken: string) =>
@@ -571,6 +582,7 @@ export const makeMvryksTransportClient = (options: MvryksTransportClientOptions)
         readonly documentId: string
         readonly expectedSha256: string
         readonly bytes: Uint8Array
+        readonly approvalId?: string
       }) => runPromiseWithDomainError(saveEditor(input)),
       closeEditor: (sessionToken: string) =>
         runPromiseWithDomainError(closeEditor(sessionToken)),

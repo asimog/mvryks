@@ -13,12 +13,15 @@ import {
   type EditorAdapter,
   type EditorAdapterDescriptor,
   type EditorMode,
-  makeBuiltinEditorAdapters
+  makeBuiltinEditorAdapters,
+  viewerContractForKind
 } from "./adapters.ts"
 
 export interface OpenEditorSessionInput {
   readonly documentId: string
   readonly readOnly?: boolean
+  readonly mode?: "view" | "edit"
+  readonly approvalId?: string
 }
 
 export interface OpenEditorSessionResult {
@@ -53,6 +56,7 @@ export interface SaveEditorSessionBytesInput {
   readonly documentId: string
   readonly expectedSha256: string
   readonly bytes: Uint8Array
+  readonly approvalId?: string
 }
 
 export interface ListedEditorAdapter extends EditorAdapterDescriptor {
@@ -107,9 +111,9 @@ export class EditorSessionService extends Context.Service<
       const adapters = makeBuiltinEditorAdapters(conv, path)
       const sessions = new Map<string, EditorSessionEntry>()
 
-      const selectAdapterForKind = (kind: EditorDocKind) =>
+      const selectAdapterForKind = (kind: EditorDocKind, mode: "view" | "edit") =>
         Effect.gen(function*() {
-          const contract = contractForEditorKind(kind)
+          const contract = mode === "view" ? viewerContractForKind(kind) : contractForEditorKind(kind)
           const providerId = yield* registry.selectProvider(contract)
           const adapter = adapters.get(providerId)
           if (adapter) return adapter
@@ -125,9 +129,11 @@ export class EditorSessionService extends Context.Service<
         actor: ActorContext,
         input: OpenEditorSessionInput
       ) {
+        const requestedReadOnly = input.mode === "view" ? true : input.mode === "edit" ? false : input.readOnly
         const opened = yield* docs.openEditorSession(actor, {
           documentId: input.documentId,
-          ...(input.readOnly !== undefined ? { readOnly: input.readOnly } : {})
+          ...(requestedReadOnly !== undefined ? { readOnly: requestedReadOnly } : {}),
+          ...(input.approvalId !== undefined ? { approvalId: input.approvalId } : {})
         })
         const kind = detectEditorDocKind(opened.document.relativePath)
         if (!kind) {
@@ -137,8 +143,11 @@ export class EditorSessionService extends Context.Service<
           })
         }
 
-        const adapter = yield* selectAdapterForKind(kind)
-        const effectiveReadOnly = opened.readOnly || !adapter.modes.includes("edit")
+        const selectionMode: "view" | "edit" =
+          input.mode ??
+          (opened.readOnly ? "view" : kind === "pdf" && input.readOnly === undefined ? "view" : "edit")
+        const adapter = yield* selectAdapterForKind(kind, selectionMode)
+        const effectiveReadOnly = opened.readOnly || selectionMode === "view" || !adapter.modes.includes("edit")
         const payloadBytes = yield* adapter.open({
           absPath: opened.absPath,
           relativePath: opened.document.relativePath,
@@ -212,14 +221,6 @@ export class EditorSessionService extends Context.Service<
           })
         }
 
-        const history = yield* docs.getDocumentHistory(actor, input.documentId)
-        if (history.document.status === "approved") {
-          return yield* new ValidationFailed({
-            field: "status",
-            reason: "Approved documents are read-only and cannot be overwritten through an editor session"
-          })
-        }
-
         const fileBytes = yield* entry.adapter.save({
           relativePath: entry.info.relativePath,
           bytes: input.bytes
@@ -229,7 +230,8 @@ export class EditorSessionService extends Context.Service<
           documentId: input.documentId,
           expectedSha256: input.expectedSha256,
           bytes: fileBytes,
-          source: entry.adapter.id === "mvryks.editor.euro-office" ? "euro_office_save" : `${entry.adapter.id}_save`
+          source: entry.adapter.id === "mvryks.editor.euro-office" ? "euro_office_save" : `${entry.adapter.id}_save`,
+          ...(input.approvalId !== undefined ? { approvalId: input.approvalId } : {})
         })
 
         entry.baseSha256 = version.sha256
@@ -280,8 +282,10 @@ export class EditorSessionService extends Context.Service<
         }
         const kinds: ReadonlyArray<EditorDocKind> = kind ? [kind] : ["word", "cell", "pdf", "text"]
         for (const k of kinds) {
-          const chosen = yield* registry.selectProvider(contractForEditorKind(k)).pipe(Effect.option)
-          if (chosen._tag === "Some") selectedIds.add(chosen.value)
+          const chosenView = yield* registry.selectProvider(viewerContractForKind(k)).pipe(Effect.option)
+          if (chosenView._tag === "Some") selectedIds.add(chosenView.value)
+          const chosenEdit = yield* registry.selectProvider(contractForEditorKind(k)).pipe(Effect.option)
+          if (chosenEdit._tag === "Some") selectedIds.add(chosenEdit.value)
         }
 
         const cleanFormat = format?.trim().replace(/^\./, "").toLowerCase()

@@ -112,10 +112,56 @@ export interface VerificationDetailItem {
 
 export interface ApprovalItem {
   readonly id: string
+  readonly resource?: string
+  readonly operation?: string
+  readonly targetDocId?: string | null
+  readonly matterId?: string | null
   readonly status: string
   readonly decision: string | null
   readonly rationale: string | null
   readonly assignmentId: string | null
+  readonly interruptId?: string | null
+  readonly runId?: string | null
+  readonly capability?: string | null
+}
+
+export interface DocumentDiffHunkItem {
+  readonly kind: "equal" | "add" | "remove"
+  readonly line: string
+  readonly leftLine?: number
+  readonly rightLine?: number
+}
+
+export interface DocumentDiffItem {
+  readonly leftDocumentId: string
+  readonly leftVersionNo: number
+  readonly leftSha256: string
+  readonly rightDocumentId: string
+  readonly rightVersionNo: number
+  readonly rightSha256: string
+  readonly added: number
+  readonly removed: number
+  readonly unchanged: number
+  readonly hunks: ReadonlyArray<DocumentDiffHunkItem>
+}
+
+export interface DocumentMergeItem {
+  readonly id: string
+  readonly sourceDocumentId: string
+  readonly sourceVersionNo: number
+  readonly sourceSha256: string
+  readonly targetDocumentId: string
+  readonly targetBaseVersionNo: number
+  readonly targetBaseSha256: string
+  readonly mergedVersionNo: number | null
+  readonly mergedSha256: string | null
+  readonly summary: string
+  readonly status: "proposed" | "applied" | "rejected"
+  readonly approvalId: string | null
+  readonly proposedBy: string
+  readonly decidedBy: string | null
+  readonly createdAt: string
+  readonly updatedAt: string
 }
 
 export interface PickedDocumentBytes {
@@ -131,15 +177,23 @@ export interface MvryksBridge {
     readonly actor: string
     readonly documentId: string
     readonly readOnly?: boolean
+    readonly mode?: "view" | "edit"
+    readonly approvalId?: string
   }) => Promise<OpenEditorSession>
+  readonly getEditorBinary: (payload: { readonly token: string }) => Promise<Uint8Array>
   readonly saveEditor: (payload: {
     readonly token: string
     readonly actor: string
     readonly documentId: string
     readonly expectedSha256: string
     readonly bytes: Uint8Array
+    readonly approvalId?: string
   }) => Promise<DocVersionItem>
   readonly closeEditor: (payload: { readonly token: string }) => Promise<void>
+  readonly fetchUrlBytes?: (payload: { readonly url: string }) => Promise<{
+    readonly contentType: string
+    readonly bytes: Uint8Array
+  }>
   readonly onAguiEvent: (listener: (event: unknown) => void) => () => void
 }
 

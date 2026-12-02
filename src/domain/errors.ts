@@ -48,7 +48,10 @@ export class ApprovalRequired extends Schema.TaggedError<ApprovalRequired, { rea
   {
     subjectKind: Schema.String,
     subjectId: Schema.String,
-    action: Schema.String
+    action: Schema.String,
+    contentHash: Schema.optional(Schema.String),
+    targetDocId: Schema.optional(Schema.String),
+    targetVersion: Schema.optional(Schema.Finite)
   }
 ) {}
 

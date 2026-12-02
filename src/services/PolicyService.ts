@@ -190,8 +190,8 @@ export const evaluatePolicyDecision = (input: PolicyEvaluationInput): PolicyDeci
   if (
     assignment.capabilities.length > 0 &&
     !assignment.capabilities.includes("*") &&
-    !assignment.capabilities.includes(capability) &&
-    !assignment.capabilities.includes(op)
+    !matchesPrefix(capability, assignment.capabilities) &&
+    !matchesPrefix(op, assignment.capabilities)
   ) {
     return {
       decision: "DENY",
@@ -546,10 +546,16 @@ export class PolicyService extends Context.Service<
               }
             })
           )
+          const resolvedTargetDocId = approval?.targetDocId ?? (input.resource?.kind === "Document" ? input.resource.id : undefined)
           return yield* new ApprovalRequired({
             subjectKind: input.resource?.kind ?? "Capability",
             subjectId: input.resource?.id ?? input.capability,
-            action: input.action || input.capability
+            action: input.action || input.capability,
+            ...(approval?.contentHash !== undefined ? { contentHash: approval.contentHash } : {}),
+            ...(resolvedTargetDocId !== undefined && resolvedTargetDocId !== null ? { targetDocId: resolvedTargetDocId } : {}),
+            ...(approval?.targetVersion !== undefined && approval.targetVersion !== null
+              ? { targetVersion: approval.targetVersion }
+              : {})
           })
         }
 

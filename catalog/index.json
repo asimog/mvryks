@@ -1,9 +1,9 @@
 {
   "version": 1,
   "generatedBy": "tools/generate-capabilities.mjs",
-  "capabilityCount": 181,
-  "namesSha256": "3a07767c2cecef36b55b8ebd815226552cd6a12701857584e2d2e7bb59500fdc",
-  "schemasSha256": "9557413fc8995b1f6fcde0853aa69d3f0d6c860ec0de6c8b5dcb03e23b1b691e",
+  "capabilityCount": 183,
+  "namesSha256": "d7cedfd79f78d5ac552dfc4debce724f2440ffc862c0fe23ac6c74ed3e4c6ea9",
+  "schemasSha256": "bd02f571c56e18c5434463fed4a5ef661f69d92cdb0b433b045b90110321549b",
   "capabilities": [
     {
       "name": "actor.createStaff",
@@ -634,7 +634,7 @@
         "decision",
         "rationale"
       ],
-      "contractSha256": "c692d7b2b608a3950643bb97d61b6790facf537a3b104e82d4390cf67b6a34e8"
+      "contractSha256": "214e7b8b28cac89a8f57c85f0f062ca2cdea4f6a4aeedd0ea044ed8553f6ec89"
     },
     {
       "name": "approval.list",
@@ -661,7 +661,7 @@
         "matterId",
         "limit"
       ],
-      "contractSha256": "65c570670607794cd9f044478f5f056957fdb50d048b8a091f1ba652874de818"
+      "contractSha256": "d0a23df7a758bc904b15d9013ee43aa652ddf89fed846300a126faef47144ca6"
     },
     {
       "name": "approval.request",
@@ -692,7 +692,7 @@
         "contentHash",
         "expiresAt"
       ],
-      "contractSha256": "24c437caccf429c5c542408de5ebd797215eb73e5a0efe3bb391edb751322c43"
+      "contractSha256": "50f7485e02a4b8105d49887b3598289089dacbb978a2148593e17510f3fdb968"
     },
     {
       "name": "approval.revoke",
@@ -719,7 +719,7 @@
         "approvalId",
         "rationale"
       ],
-      "contractSha256": "ac440bd78b7d2aa9940d20eb576dd962ab147561e8a294d23eda2f714bf25a20"
+      "contractSha256": "d6dc53fce1490a3e2ce23fac4475b135113fcae0f7a78410c95875d6e54a6464"
     },
     {
       "name": "audit.listRecent",
@@ -1815,6 +1815,62 @@
       "contractSha256": "56b64a6f9088af68ef78cb8018173df64c16023c5dfa6afdc714b93ae755f765"
     },
     {
+      "name": "document.merge.list",
+      "category": "document",
+      "description": "List proposed, applied, or rejected merges for a document or matter",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks call document.merge.list",
+      "desktopChannel": "mvryks:document:mergeList",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "documentId",
+        "matterId",
+        "status"
+      ],
+      "contractSha256": "87ddf394973356216f072038e90994516f53e0648cfc6758da000aace1c719f1"
+    },
+    {
+      "name": "document.merge.reject",
+      "category": "document",
+      "description": "Reject a proposed document merge without modifying the target document",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks call document.merge.reject",
+      "desktopChannel": "mvryks:document:mergeReject",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "mergeId",
+        "reason"
+      ],
+      "contractSha256": "7e3ea596dcf2c90d6d92cc668e1a06087477d299a00a78c72a7a48ee0274f15f"
+    },
+    {
       "name": "document.proposeMerge",
       "category": "document",
       "description": "Propose merging a forked or working document back into a target document",
@@ -2060,9 +2116,11 @@
       "mcpExposedByDefault": false,
       "inputFields": [
         "documentId",
-        "readOnly"
+        "readOnly",
+        "mode",
+        "approvalId"
       ],
-      "contractSha256": "c202cb892e1616337a9752471240d61967b9a3bc2b5a8d7eeab5487142b80fc8"
+      "contractSha256": "e46b40f016d1ddf22e524c41fbd0fe12b035287ccf50ea2c62be3d656cd7a346"
     },
     {
       "name": "editor.saveBytes",
@@ -2078,6 +2136,7 @@
       "errorTags": [
         "Unauthorized",
         "NotFound",
+        "ApprovalRequired",
         "ValidationFailed",
         "FileConflict",
         "StorageError"
@@ -2090,9 +2149,10 @@
         "token",
         "documentId",
         "expectedSha256",
-        "bytesBase64"
+        "bytesBase64",
+        "approvalId"
       ],
-      "contractSha256": "9e340050cb753eb3f1fae84bd3dc0b6eee984fa702402104bafb316dd045da0f"
+      "contractSha256": "1c945683938c00abd4174e380b49501707a7764c0470af929e175c2cb4aa8e87"
     },
     {
       "name": "extension.candidate.create",
@@ -3269,7 +3329,7 @@
         "targetDocId",
         "expiresAt"
       ],
-      "contractSha256": "c3e0205f3e637eb4610a1a60893a782b2a948d911fb3eac20deca204f606239d"
+      "contractSha256": "d9e0e48870e1eaf72405af83108419b8c253745c8977749d4dcf34ff75e9e6c6"
     },
     {
       "name": "matter.summarize",
@@ -4600,6 +4660,7 @@
         "NotFound",
         "Unauthorized",
         "ValidationFailed",
+        "FileConflict",
         "StorageError"
       ],
       "executionType": "sync",
@@ -4682,6 +4743,7 @@
         "NotFound",
         "Unauthorized",
         "ValidationFailed",
+        "FileConflict",
         "StorageError"
       ],
       "executionType": "sync",

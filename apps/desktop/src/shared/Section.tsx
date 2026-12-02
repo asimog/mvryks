@@ -1,27 +1,40 @@
-import type { ReactNode } from "react"
+import type { CSSProperties, ReactNode } from "react"
 
-export const panel = {
-  background: "#161b22",
-  border: "1px solid #2b333f",
+export const panel: CSSProperties = {
+  border: "1px solid #1e293b",
   borderRadius: 8,
-  padding: 14
-} as const
+  padding: 12,
+  marginBottom: 10,
+  background: "rgba(15, 23, 42, 0.75)",
+  color: "#e2e8f0"
+}
 
-export const btn = {
-  padding: "6px 10px",
-  background: "#21262d",
-  color: "#e6edf3",
-  border: "1px solid #30363d",
+export const btn: CSSProperties = {
+  background: "#0f172a",
+  border: "1px solid #334155",
   borderRadius: 6,
+  padding: "4px 10px",
+  color: "#e2e8f0",
   cursor: "pointer",
   fontSize: 12
-} as const
+}
 
-export function Section(props: { readonly title: string; readonly children: ReactNode }) {
+export function Section({
+  title,
+  actions,
+  children
+}: {
+  title: string
+  actions?: ReactNode
+  children: ReactNode
+}) {
   return (
-    <div style={panel}>
-      <div style={{ fontSize: 11, textTransform: "uppercase", color: "#8b949e", marginBottom: 6 }}>{props.title}</div>
-      <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>{props.children}</div>
-    </div>
+    <section className="mb-3 rounded-lg border border-slate-800 bg-slate-900/75 p-3 shadow-xs">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <strong className="text-xs font-semibold tracking-wide text-slate-200">{title}</strong>
+        {actions ? <div className="flex flex-wrap items-center gap-1.5">{actions}</div> : null}
+      </div>
+      {children}
+    </section>
   )
 }

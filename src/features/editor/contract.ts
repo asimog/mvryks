@@ -38,7 +38,7 @@ export const editorSaveBytesContract: CapabilityContract<
   description: "Save edited session bytes back as a new document version with SHA-256 concurrency check",
   inputSchema: EditorSaveInputSchema,
   outputSchema: DocumentVersion,
-  errorTags: ["Unauthorized", "NotFound", "ValidationFailed", "FileConflict", "StorageError"],
+  errorTags: ["Unauthorized", "NotFound", "ApprovalRequired", "ValidationFailed", "FileConflict", "StorageError"],
   permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
   executionType: "sync",
   supportsCancellation: false,

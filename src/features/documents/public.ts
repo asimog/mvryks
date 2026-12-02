@@ -10,8 +10,10 @@ export type {
   DocumentDiffResult,
   DocumentWithVersions,
   ForkDocumentInput,
+  ListMergesFilter,
   OpenDocumentEditorSessionResult,
-  ProposeMergeInput
+  ProposeMergeInput,
+  RejectMergeInput
 } from "./service.ts"
 export type { BrokerAssignedFileEntry, BrokerContext, BrokerReadFileResult } from "./FileBrokerService.ts"
 export type { ExtractedTextPage } from "./DocumentExtraction.ts"

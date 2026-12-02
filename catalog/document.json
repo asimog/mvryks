@@ -1,6 +1,6 @@
 {
   "category": "document",
-  "capabilityCount": 16,
+  "capabilityCount": 18,
   "capabilities": [
     {
       "name": "document.anchor.create",
@@ -5571,6 +5571,684 @@
               ],
               "additionalProperties": true
             }
+          },
+          "definitions": {}
+        }
+      }
+    },
+    {
+      "name": "document.merge.list",
+      "category": "document",
+      "description": "List proposed, applied, or rejected merges for a document or matter",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks call document.merge.list",
+      "desktopChannel": "mvryks:document:mergeList",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "documentId",
+        "matterId",
+        "status"
+      ],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "documentId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "matterId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "status": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "proposed",
+                      "applied",
+                      "rejected"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "documentId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "matterId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "status": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "proposed",
+                      "applied",
+                      "rejected"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sourceDocumentId": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sourceVersionNo": {
+                  "type": "number"
+                },
+                "sourceSha256": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "targetDocumentId": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "targetBaseVersionNo": {
+                  "type": "number"
+                },
+                "targetBaseSha256": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "mergedVersionNo": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "mergedSha256": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "summary": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "proposed",
+                    "applied",
+                    "rejected"
+                  ]
+                },
+                "approvalId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "proposedBy": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "decidedBy": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "updatedAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "sourceDocumentId",
+                "sourceVersionNo",
+                "sourceSha256",
+                "targetDocumentId",
+                "targetBaseVersionNo",
+                "targetBaseSha256",
+                "mergedVersionNo",
+                "mergedSha256",
+                "summary",
+                "status",
+                "approvalId",
+                "proposedBy",
+                "decidedBy",
+                "createdAt",
+                "updatedAt"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sourceDocumentId": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sourceVersionNo": {
+                  "type": "number"
+                },
+                "sourceSha256": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "targetDocumentId": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "targetBaseVersionNo": {
+                  "type": "number"
+                },
+                "targetBaseSha256": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "mergedVersionNo": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "mergedSha256": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "summary": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "proposed",
+                    "applied",
+                    "rejected"
+                  ]
+                },
+                "approvalId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "proposedBy": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "decidedBy": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "updatedAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "sourceDocumentId",
+                "sourceVersionNo",
+                "sourceSha256",
+                "targetDocumentId",
+                "targetBaseVersionNo",
+                "targetBaseSha256",
+                "mergedVersionNo",
+                "mergedSha256",
+                "summary",
+                "status",
+                "approvalId",
+                "proposedBy",
+                "decidedBy",
+                "createdAt",
+                "updatedAt"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "definitions": {}
+        }
+      }
+    },
+    {
+      "name": "document.merge.reject",
+      "category": "document",
+      "description": "Reject a proposed document merge without modifying the target document",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks call document.merge.reject",
+      "desktopChannel": "mvryks:document:mergeReject",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "mergeId",
+        "reason"
+      ],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "mergeId": {
+                "type": "string"
+              },
+              "reason": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "mergeId"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "mergeId": {
+                "type": "string"
+              },
+              "reason": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "mergeId"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sourceDocumentId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sourceVersionNo": {
+                "type": "number"
+              },
+              "sourceSha256": {
+                "type": "string",
+                "minLength": 1
+              },
+              "targetDocumentId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "targetBaseVersionNo": {
+                "type": "number"
+              },
+              "targetBaseSha256": {
+                "type": "string",
+                "minLength": 1
+              },
+              "mergedVersionNo": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "mergedSha256": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "summary": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "proposed",
+                  "applied",
+                  "rejected"
+                ]
+              },
+              "approvalId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "proposedBy": {
+                "type": "string",
+                "minLength": 1
+              },
+              "decidedBy": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "sourceDocumentId",
+              "sourceVersionNo",
+              "sourceSha256",
+              "targetDocumentId",
+              "targetBaseVersionNo",
+              "targetBaseSha256",
+              "mergedVersionNo",
+              "mergedSha256",
+              "summary",
+              "status",
+              "approvalId",
+              "proposedBy",
+              "decidedBy",
+              "createdAt",
+              "updatedAt"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sourceDocumentId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sourceVersionNo": {
+                "type": "number"
+              },
+              "sourceSha256": {
+                "type": "string",
+                "minLength": 1
+              },
+              "targetDocumentId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "targetBaseVersionNo": {
+                "type": "number"
+              },
+              "targetBaseSha256": {
+                "type": "string",
+                "minLength": 1
+              },
+              "mergedVersionNo": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "mergedSha256": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "summary": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "proposed",
+                  "applied",
+                  "rejected"
+                ]
+              },
+              "approvalId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "proposedBy": {
+                "type": "string",
+                "minLength": 1
+              },
+              "decidedBy": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "sourceDocumentId",
+              "sourceVersionNo",
+              "sourceSha256",
+              "targetDocumentId",
+              "targetBaseVersionNo",
+              "targetBaseSha256",
+              "mergedVersionNo",
+              "mergedSha256",
+              "summary",
+              "status",
+              "approvalId",
+              "proposedBy",
+              "decidedBy",
+              "createdAt",
+              "updatedAt"
+            ],
+            "additionalProperties": true
           },
           "definitions": {}
         }

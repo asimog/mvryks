@@ -35,6 +35,17 @@ export type SessionLifecycleEvent =
   | { readonly type: "beforeMatterSwitch" }
   | { readonly type: "matterActive"; readonly actor: string; readonly matterId: string }
 
+export interface ContextAttachment {
+  readonly id: string
+  readonly label: string
+  readonly quote: string
+  readonly documentId?: string
+  readonly versionNo?: number
+  readonly sha256?: string
+  readonly pageNumber?: number
+  readonly url?: string
+}
+
 export interface SessionState {
   readonly actor: string
   readonly users: ReadonlyArray<UserInfo>
@@ -42,6 +53,9 @@ export interface SessionState {
   readonly needsInit: boolean
   readonly errorMsg: string | null
   readonly area: Area
+  readonly navCollapsed: boolean
+  readonly rightOpen: boolean
+  readonly globalRightTab: string
   readonly matters: ReadonlyArray<MatterInfo>
   readonly activeMatterId: string | null
   readonly scopeIds: ReadonlyArray<string>
@@ -52,6 +66,7 @@ export interface SessionState {
   readonly sessionIds: Readonly<Record<string, string>>
   readonly chats: Readonly<Record<string, ReadonlyArray<ChatMessage>>>
   readonly chatInput: string
+  readonly contextChips: ReadonlyArray<ContextAttachment>
   readonly agentStatus: string
   readonly assignments: Readonly<Record<string, string>>
   readonly activeChatKey: string
@@ -65,6 +80,9 @@ const INITIAL_SESSION_STATE: SessionState = {
   needsInit: false,
   errorMsg: null,
   area: "home",
+  navCollapsed: false,
+  rightOpen: true,
+  globalRightTab: "overview",
   matters: [],
   activeMatterId: null,
   scopeIds: [],
@@ -75,6 +93,7 @@ const INITIAL_SESSION_STATE: SessionState = {
   sessionIds: {},
   chats: {},
   chatInput: "",
+  contextChips: [],
   agentStatus: "idle",
   assignments: {},
   activeChatKey: "home",
@@ -108,12 +127,16 @@ export interface SessionModel {
   }) => Promise<void>
   readonly switchActor: (nextActor: string) => Promise<void>
   readonly setArea: (nextArea: Area) => void
+  readonly toggleNav: () => void
+  readonly setRightOpen: (open: boolean) => void
   readonly switchMatter: (matterId: string) => Promise<void>
   readonly toggleScope: (matterId: string) => void
   readonly clearScope: () => void
   readonly setMatterView: (view: string) => void
   readonly setRightTab: (rightTab: string) => void
   readonly setBrowserUrl: (url: string) => void
+  readonly attachContextChip: (chip: Omit<ContextAttachment, "id">) => void
+  readonly removeContextChip: (id: string) => void
   readonly persistEditorRefs: (matterId: string, editorRefs: ReadonlyArray<EditorRefItem>) => Promise<void>
   readonly decideApproval: (input: {
     readonly approvalId: string
@@ -258,27 +281,77 @@ export function createSessionModel(client: DesktopClient): SessionModel {
     try {
       clearError()
       const ws = await client.workspace.status()
-      const [users, matters, dashboard, tasks, agenda, threads, sessions] = await Promise.all([
+      const [users, matters, dashboard, tasks, agenda, threads, sessions, pendingApprovals] = await Promise.all([
         client.actor.list({ actor: currentActor }),
         client.matter.list({ actor: currentActor }),
         client.dashboard.summary({ actor: currentActor }),
         client.task.listAll({ actor: currentActor }),
         client.schedule.agenda({ actor: currentActor, days: 120 }),
         client.thread.list({ actor: currentActor }),
-        client.workspaceSession.list({ actor: currentActor })
+        client.workspaceSession.list({ actor: currentActor }),
+        client.approval.list({ actor: currentActor, status: "pending" }).catch(() => [])
       ])
       const currentActive = store.getSnapshot().activeMatterId
       const nextActiveMatterId = currentActive ?? matters[0]?.id ?? null
-      store.setState((prev) => ({
-        ...prev,
-        workspace: ws,
-        needsInit: false,
-        users,
-        matters,
-        sessions,
-        activeMatterId: nextActiveMatterId,
-        activeChatKey: deriveChatKey(prev.area, nextActiveMatterId)
-      }))
+      store.setState((prev) => {
+        const nextChats: Record<string, ReadonlyArray<ChatMessage>> = { ...prev.chats }
+        let hasWorkerPending = false
+        for (const item of pendingApprovals) {
+          if (item.assignmentId) hasWorkerPending = true
+          const chatKey = item.matterId ? `matter:${item.matterId}` : "home"
+          const existingList = nextChats[chatKey] ?? []
+          const alreadyRendered = existingList.some((m) =>
+            m.cards?.some((c) => asRecord(c.payload).approvalId === item.id)
+          )
+          if (alreadyRendered) continue
+          const card: ChatConversationCard = {
+            id: item.interruptId ?? `apr_${item.id}`,
+            feature: "approvals",
+            kind: "approval",
+            payload: {
+              ...(item.interruptId ? { interruptId: item.interruptId } : {}),
+              approvalId: item.id,
+              capability: item.capability ?? item.operation ?? "protected.action",
+              action: item.operation ?? "approve",
+              subjectKind: item.resource ?? "Document",
+              subjectId: item.targetDocId ?? "",
+              reason: `Approval required for ${item.capability ?? item.operation ?? "protected action"}`,
+              status: item.status,
+              ...(item.assignmentId ? { assignmentId: item.assignmentId } : {})
+            },
+            actions: [
+              {
+                id: "approve",
+                label: "Approve",
+                capability: "approval.decide",
+                payload: { approvalId: item.id, decision: "approved" }
+              },
+              {
+                id: "reject",
+                label: "Reject",
+                capability: "approval.decide",
+                payload: { approvalId: item.id, decision: "rejected" }
+              }
+            ]
+          }
+          nextChats[chatKey] = [
+            ...existingList,
+            { role: "system", text: `pending approval: ${item.operation ?? item.id}`, cards: [card] }
+          ]
+        }
+        return {
+          ...prev,
+          workspace: ws,
+          needsInit: false,
+          users,
+          matters,
+          sessions,
+          chats: nextChats,
+          agentStatus: hasWorkerPending && prev.agentStatus === "idle" ? "paused" : prev.agentStatus,
+          activeMatterId: nextActiveMatterId,
+          activeChatKey: deriveChatKey(prev.area, nextActiveMatterId)
+        }
+      })
       lifecycle.emit({
         type: "coreRefreshed",
         payload: { actor: currentActor, dashboard, tasks, agenda, threads, sessions, matters }
@@ -333,11 +406,19 @@ export function createSessionModel(client: DesktopClient): SessionModel {
 
   const setArea = (nextArea: Area) => {
     const clearMatter = nextArea === "home" || nextArea === "firm" || nextArea === "tasks"
+    const targetRightTab =
+      nextArea === "firm" || nextArea === "tasks" || nextArea === "threads" || nextArea === "options" || nextArea === "settings"
+        ? nextArea
+        : nextArea === "home"
+          ? "overview"
+          : undefined
     store.setState((prev) => {
       const nextActiveMatterId = clearMatter ? null : prev.activeMatterId
       return {
         ...prev,
         area: nextArea,
+        rightOpen: true,
+        ...(targetRightTab !== undefined ? { globalRightTab: targetRightTab } : {}),
         activeMatterId: nextActiveMatterId,
         activeChatKey: deriveChatKey(nextArea, nextActiveMatterId)
       }
@@ -348,6 +429,14 @@ export function createSessionModel(client: DesktopClient): SessionModel {
     if (nextArea === "settings") lifecycle.emit({ type: "settingsArea", actor: currentActor })
   }
 
+  const toggleNav = () => {
+    store.setState((prev) => ({ ...prev, navCollapsed: !prev.navCollapsed }))
+  }
+
+  const setRightOpen = (open: boolean) => {
+    store.setState((prev) => ({ ...prev, rightOpen: open }))
+  }
+
   const switchMatter = async (matterId: string) => {
     lifecycle.emit({ type: "beforeMatterSwitch" })
     const currentActor = store.getSnapshot().actor
@@ -355,6 +444,7 @@ export function createSessionModel(client: DesktopClient): SessionModel {
       ...prev,
       activeMatterId: matterId,
       area: "matter",
+      rightOpen: true,
       activeChatKey: deriveChatKey("matter", matterId)
     }))
     lifecycle.emit({ type: "matterActive", actor: currentActor, matterId })
@@ -364,7 +454,7 @@ export function createSessionModel(client: DesktopClient): SessionModel {
       store.setState((prev) => ({
         ...prev,
         matterViews: { ...prev.matterViews, [matterId]: session.selectedView },
-        rightTabs: { ...prev.rightTabs, [matterId]: session.activeTab ?? "context" },
+        rightTabs: { ...prev.rightTabs, [matterId]: session.activeTab ?? "overview" },
         browserUrls: { ...prev.browserUrls, [matterId]: url }
       }))
     }
@@ -394,13 +484,17 @@ export function createSessionModel(client: DesktopClient): SessionModel {
   }
 
   const setRightTab = (rightTab: string) => {
-    const matterId = store.getSnapshot().activeMatterId
-    if (!matterId) return
+    const state = store.getSnapshot()
+    const matterId = state.activeMatterId
     store.setState((prev) => ({
       ...prev,
-      rightTabs: { ...prev.rightTabs, [matterId]: rightTab }
+      rightOpen: true,
+      globalRightTab: rightTab,
+      ...(matterId ? { rightTabs: { ...prev.rightTabs, [matterId]: rightTab } } : {})
     }))
-    void persistSession(matterId, { rightTab })
+    if (matterId) {
+      void persistSession(matterId, { rightTab })
+    }
   }
 
   const setBrowserUrl = (url: string) => {
@@ -411,6 +505,21 @@ export function createSessionModel(client: DesktopClient): SessionModel {
       browserUrls: { ...prev.browserUrls, [matterId]: url }
     }))
     void persistSession(matterId, { browserUrl: url })
+  }
+
+  const attachContextChip = (chip: Omit<ContextAttachment, "id">) => {
+    const id = `ctx_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`
+    store.setState((prev) => ({
+      ...prev,
+      contextChips: [...prev.contextChips, { id, ...chip }]
+    }))
+  }
+
+  const removeContextChip = (id: string) => {
+    store.setState((prev) => ({
+      ...prev,
+      contextChips: prev.contextChips.filter((c) => c.id !== id)
+    }))
   }
 
   const setChatInput = (value: string) => {
@@ -449,12 +558,27 @@ export function createSessionModel(client: DesktopClient): SessionModel {
   }) => {
     const state = store.getSnapshot()
     const message = state.chatInput.trim()
-    if (!message) return
-    const text = `${options.prefix ?? ""}${message}`
+    if (!message && state.contextChips.length === 0) return
+    const chipContext = state.contextChips
+      .map((chip) => {
+        const refParts = [
+          chip.documentId ? `doc=${chip.documentId}` : "",
+          chip.versionNo !== undefined ? `v=${chip.versionNo}` : "",
+          chip.sha256 ? `sha256=${chip.sha256.slice(0, 12)}` : "",
+          chip.pageNumber !== undefined ? `page=${chip.pageNumber}` : "",
+          chip.url ? `url=${chip.url}` : ""
+        ]
+          .filter(Boolean)
+          .join(" ")
+        return `[Context (${chip.label}${refParts ? ` · ${refParts}` : ""})]: "${chip.quote}"`
+      })
+      .join("\n")
+    const text = [chipContext, `${options.prefix ?? ""}${message}`].filter(Boolean).join("\n")
     store.setState((prev) => ({
       ...prev,
       activeChatKey: options.key,
       chatInput: "",
+      contextChips: [],
       chats: {
         ...prev.chats,
         [options.key]: [...(prev.chats[options.key] ?? []), { role: "user", text }]
@@ -581,12 +705,16 @@ export function createSessionModel(client: DesktopClient): SessionModel {
     initWorkspace,
     switchActor,
     setArea,
+    toggleNav,
+    setRightOpen,
     switchMatter,
     toggleScope,
     clearScope,
     setMatterView,
     setRightTab,
     setBrowserUrl,
+    attachContextChip,
+    removeContextChip,
     persistEditorRefs,
     decideApproval,
     setChatInput,

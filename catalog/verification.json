@@ -17,6 +17,7 @@
         "NotFound",
         "Unauthorized",
         "ValidationFailed",
+        "FileConflict",
         "StorageError"
       ],
       "executionType": "sync",
@@ -1740,6 +1741,7 @@
         "NotFound",
         "Unauthorized",
         "ValidationFailed",
+        "FileConflict",
         "StorageError"
       ],
       "executionType": "sync",

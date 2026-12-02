@@ -218,8 +218,26 @@ export function selectFirmPolicyFields(
 const PURPOSE_CAPABILITIES: Readonly<Record<ContextPurpose, ReadonlyArray<string>>> = {
   general: [],
   research: ["knowledge.query", "knowledge.status", "authority.resolveCitation", "authority.compare"],
-  drafting: ["document.list", "document.history", "matter.read_document", "matter.create_draft"],
-  review: ["reviewTable.list", "reviewTable.get", "reviewTable.addRow", "reviewTable.updateRow"],
+  drafting: [
+    "document.list",
+    "document.history",
+    "document.diff",
+    "document.fork",
+    "document.anchor.list",
+    "document.anchor.create",
+    "matter.read_document",
+    "matter.create_draft"
+  ],
+  review: [
+    "reviewTable.list",
+    "reviewTable.get",
+    "reviewTable.addRow",
+    "reviewTable.updateRow",
+    "verification.request",
+    "verification.submitEvidence",
+    "verification.list",
+    "verification.get"
+  ],
   planning: ["memory.list", "memory.propose", "schedule.agenda", "task.listAll"],
   other: []
 }
@@ -546,7 +564,11 @@ export class ContextAssembler extends Context.Service<
             ? ["*"]
             : assignmentCapabilities
         const recommendedCapabilities = PURPOSE_CAPABILITIES[purpose].filter(
-          (cap) => allowedCapabilities.includes("*") || allowedCapabilities.includes(cap)
+          (cap) =>
+            allowedCapabilities.includes("*") ||
+            allowedCapabilities.some((pattern) =>
+              pattern === cap || (pattern.endsWith(".") && cap.startsWith(pattern))
+            )
         )
         const activeCapabilities =
           recommendedCapabilities.length > 0

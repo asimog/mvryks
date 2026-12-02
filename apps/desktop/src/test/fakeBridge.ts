@@ -6,7 +6,10 @@ export interface RecordedCall {
   readonly payload: unknown
 }
 
-export function createFakeBridge(options?: { readonly needsInit?: boolean }) {
+export function createFakeBridge(options?: {
+  readonly needsInit?: boolean
+  readonly pendingApprovals?: ReadonlyArray<Record<string, unknown>>
+}) {
   const calls: Array<RecordedCall> = []
   let aguiListener: ((event: unknown) => void) | null = null
   let initialized = !(options?.needsInit ?? false)
@@ -180,6 +183,7 @@ export function createFakeBridge(options?: { readonly needsInit?: boolean }) {
           }
         case "document.anchor.reply":
           return { id: "anr_1", anchorId: "anc_1", documentId: "doc_1", body: "Reviewed", createdBy: "usr_1", createdAt: "2026-12-01" }
+        case "document.resolveAnchor":
         case "document.anchor.resolve":
           return {
             id: "anc_1",
@@ -199,13 +203,78 @@ export function createFakeBridge(options?: { readonly needsInit?: boolean }) {
             updatedAt: "2026-12-01",
             replies: []
           }
+        case "document.diff":
+          return {
+            leftDocumentId: "doc_1",
+            leftVersionNo: 1,
+            leftSha256: "sha_v1",
+            rightDocumentId: "doc_1",
+            rightVersionNo: 2,
+            rightSha256: "sha_v2",
+            added: 1,
+            removed: 1,
+            unchanged: 2,
+            hunks: [
+              { kind: "equal", line: "Heading", leftLine: 1, rightLine: 1 },
+              { kind: "remove", line: "Old term 5 years", leftLine: 2 },
+              { kind: "add", line: "New term 7 years", rightLine: 2 }
+            ]
+          }
+        case "document.fork":
+          return {
+            document: {
+              id: "doc_fork_1",
+              relativePath: "Drafts/motion.fork.docx",
+              title: "Motion.docx (Fork)",
+              docType: "pleading",
+              status: "draft"
+            }
+          }
+        case "document.proposeMerge":
+          return {
+            id: "dmg_1",
+            sourceDocumentId: "doc_fork_1",
+            sourceVersionNo: 1,
+            sourceSha256: "sha_fork",
+            targetDocumentId: "doc_1",
+            targetBaseVersionNo: 1,
+            targetBaseSha256: "abcdef1234567890",
+            mergedVersionNo: null,
+            mergedSha256: null,
+            summary: "Proposed working draft merge",
+            status: "proposed",
+            approvalId: null,
+            proposedBy: "usr_1",
+            decidedBy: null,
+            createdAt: "2026-12-02",
+            updatedAt: "2026-12-02"
+          }
+        case "document.applyMerge":
+          return {
+            merge: { id: "dmg_1", status: "applied" },
+            version: { id: "ver_2", versionNo: 2, sha256: "sha_v2", byteSize: 42, source: "merge", createdAt: "2026-12-02" }
+          }
+        case "document.merge.list":
+          return []
+        case "document.merge.reject":
+          return { id: "dmg_1", status: "rejected" }
         case "editor.adapters":
           return [
             {
+              id: "mvryks.viewer.pdfjs",
+              label: "PDF.js Embedded Reader",
+              formats: ["pdf"],
+              modes: ["view", "annotate"],
+              host: "embedded",
+              requiresConsent: false,
+              permissions: ["document.readBytes"],
+              selected: true
+            },
+            {
               id: "mvryks.editor.euro-office",
               label: "Euro-Office 9.3.8",
-              formats: ["docx", "xlsx"],
-              modes: ["view", "edit", "annotate", "compare"],
+              formats: ["docx", "xlsx", "pdf"],
+              modes: ["edit"],
               host: "embedded",
               requiresConsent: false,
               permissions: ["document.readBytes", "document.saveBytes"],
@@ -213,7 +282,7 @@ export function createFakeBridge(options?: { readonly needsInit?: boolean }) {
             }
           ]
         case "approval.list":
-          return []
+          return options?.pendingApprovals ?? []
         case "approval.decide":
           return {
             id: (payload as { readonly approvalId?: string } | undefined)?.approvalId ?? "apr_1",
@@ -341,16 +410,27 @@ export function createFakeBridge(options?: { readonly needsInit?: boolean }) {
     pickDocumentFile: async () => ({ fileName: "Order.pdf", bytesBase64: "JVBERi0=" }),
     openEditor: async (input) => {
       calls.push({ channel: "editor:open", payload: input })
+      const isView = Boolean(input.readOnly) || input.mode === "view"
       return {
         token: "tok_1",
-        url: "mvryks-eo://app/host/host.html?doc=tok_1",
+        url: isView ? "" : "mvryks-eo://app/host/host.html?doc=tok_1",
         document: docs[0]!,
         latestVersion: { id: "ver_1", versionNo: 1, sha256: "sha_v1", byteSize: 10, source: "init", createdAt: "2026-12-01" },
         kind: "word",
         fileType: "docx",
-        readOnly: Boolean(input.readOnly),
-        baseSha256: "sha_v1"
+        readOnly: isView,
+        baseSha256: "sha_v1",
+        adapterId: isView ? "mvryks.viewer.mammoth" : "mvryks.editor.euro-office",
+        supportedModes: isView ? ["view", "annotate", "compare"] : ["edit"]
       }
+    },
+    getEditorBinary: async (input) => {
+      calls.push({ channel: "editor:getBinary", payload: input })
+      return new TextEncoder().encode("Fake document preview body")
+    },
+    fetchUrlBytes: async (input) => {
+      calls.push({ channel: "browser:fetchUrlBytes", payload: input })
+      return { contentType: "application/pdf", bytes: new TextEncoder().encode("%PDF-1.4\n%%EOF") }
     },
     saveEditor: async (input) => {
       calls.push({ channel: "editor:save", payload: input })

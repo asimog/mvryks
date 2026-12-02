@@ -276,6 +276,10 @@ export const Approval = Schema.Struct({
   decision: Schema.NullOr(ApprovalDecision),
   rationale: Schema.NullOr(Schema.String),
   expiresAt: Schema.NullOr(Schema.String),
+  interruptId: Schema.optional(Schema.NullOr(Schema.String)),
+  runId: Schema.optional(Schema.NullOr(Schema.String)),
+  capability: Schema.optional(Schema.NullOr(Schema.String)),
+  channel: Schema.optional(Schema.NullOr(Schema.String)),
   createdAt: Schema.String,
   updatedAt: Schema.String
 })

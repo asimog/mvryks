@@ -180,6 +180,17 @@ export interface ApplyMergeResult {
   readonly version: DocumentVersion
 }
 
+export interface ListMergesFilter {
+  readonly documentId?: string
+  readonly matterId?: string
+  readonly status?: DocumentMergeStatus
+}
+
+export interface RejectMergeInput {
+  readonly mergeId: string
+  readonly reason?: string
+}
+
 interface AnchorRow {
   readonly id: string
   readonly document_id: string
@@ -391,7 +402,7 @@ export class DocumentService extends Context.Service<
     ) => Effect.Effect<DocumentWithVersions, NotFound | Unauthorized | ApprovalRequired | ValidationFailed | FileConflict | StorageError>
     readonly openEditorSession: (
       actor: ActorContext,
-      input: { readonly documentId: string; readonly readOnly?: boolean }
+      input: { readonly documentId: string; readonly readOnly?: boolean; readonly approvalId?: string }
     ) => Effect.Effect<OpenDocumentEditorSessionResult, NotFound | Unauthorized | StorageError>
     readonly saveEditorVersion: (
       actor: ActorContext,
@@ -400,6 +411,8 @@ export class DocumentService extends Context.Service<
         readonly expectedSha256: string
         readonly bytes: Uint8Array
         readonly source?: string
+        readonly approvalId?: string
+        readonly assignment?: TrustedAssignmentContext
       }
     ) => Effect.Effect<DocumentVersion, NotFound | Unauthorized | ApprovalRequired | FileConflict | StorageError>
     readonly createAnchor: (
@@ -434,6 +447,14 @@ export class DocumentService extends Context.Service<
       actor: ActorContext,
       input: ApplyMergeInput
     ) => Effect.Effect<ApplyMergeResult, NotFound | Unauthorized | ApprovalRequired | ValidationFailed | FileConflict | StorageError>
+    readonly listMerges: (
+      actor: ActorContext,
+      filter?: ListMergesFilter
+    ) => Effect.Effect<ReadonlyArray<DocumentMerge>, NotFound | Unauthorized | StorageError>
+    readonly rejectMerge: (
+      actor: ActorContext,
+      input: RejectMergeInput
+    ) => Effect.Effect<DocumentMerge, NotFound | Unauthorized | ValidationFailed | StorageError>
   }
 >()("mvryks/DocumentService") {
   static readonly layer: Layer.Layer<
@@ -594,193 +615,264 @@ export class DocumentService extends Context.Service<
           }
         })
 
+      const registerDocumentInternal = (
+        actor: ActorContext,
+        input: RegisterDocumentInput,
+        forkCopy?: {
+          readonly sourceDocumentId: string
+          readonly sourceVersionNo: number
+          readonly anchors: ReadonlyArray<DocumentAnchor>
+        }
+      ) =>
+        Effect.gen(function*() {
+          const matter = yield* requireMatterAccess(sql, actor, input.matterId, "document.register")
+          const title = input.title.trim()
+          const docType = input.docType.trim()
+          const plannedLifecycleState: DocumentLifecycleState =
+            input.lifecycleState ??
+            (docType.toLowerCase() === "evidence" ? "original_evidence" : "agent_working")
+          yield* policy.enforce({
+            assignment: input.assignment,
+            actor,
+            capability: "document.register",
+            action: "document.register",
+            resource: {
+              kind: "Document",
+              matterId: matter.id,
+              relativePath: input.relativePath,
+              docState: plannedLifecycleState
+            }
+          })
+          if (!title) {
+            return yield* new ValidationFailed({ field: "title", reason: "Document title is required" })
+          }
+          if (!docType) {
+            return yield* new ValidationFailed({ field: "docType", reason: "Document type is required" })
+          }
+
+          const ws = yield* workspace.getWorkspace
+          const matterFolder = path.join(ws.rootPath, "Matters", matter.slug)
+          const { absPath, relativePath } = yield* resolveSafePath(matterFolder, input.relativePath)
+
+          yield* fs
+            .makeDirectory(path.dirname(absPath), { recursive: true })
+            .pipe(Effect.mapError(toStorageError("DocumentService.registerDocument.mkdir")))
+
+          const readInternalTemplateBytes = (template: DocumentTemplateKind) =>
+            Effect.gen(function*() {
+              const eoRoot = yield* conv.getEuroOfficeRoot
+              const templateRoot = path.resolve(eoRoot, "converter", "empty", "en-US")
+              const templateFile = path.resolve(templateRoot, `new.${template}`)
+              if (!templateFile.startsWith(`${templateRoot}${path.sep}`)) {
+                return yield* new ValidationFailed({
+                  field: "template",
+                  reason: `Invalid document template "${template}"`
+                })
+              }
+              const exists = yield* fs
+                .exists(templateFile)
+                .pipe(Effect.mapError(toStorageError("DocumentService.registerDocument.templateExists")))
+              if (!exists) {
+                return yield* new NotFound({ entity: "DocumentTemplate", id: template })
+              }
+              return yield* fs
+                .readFile(templateFile)
+                .pipe(Effect.mapError(toStorageError("DocumentService.registerDocument.readTemplate")))
+            })
+
+          const existedBefore = yield* fs.exists(absPath).pipe(Effect.orElseSucceed(() => true))
+          let usedTemplate = false
+          let wroteDiskFile = false
+          if (input.bytes !== undefined) {
+            yield* fs
+              .writeFile(absPath, input.bytes)
+              .pipe(Effect.mapError(toStorageError("DocumentService.registerDocument.writeBytes")))
+            wroteDiskFile = !existedBefore
+          } else if (input.content !== undefined) {
+            yield* fs
+              .writeFileString(absPath, input.content)
+              .pipe(Effect.mapError(toStorageError("DocumentService.registerDocument.writeContent")))
+            wroteDiskFile = !existedBefore
+          } else if (input.template !== undefined) {
+            const templateBytes = yield* readInternalTemplateBytes(input.template)
+            yield* fs
+              .writeFile(absPath, templateBytes)
+              .pipe(Effect.mapError(toStorageError("DocumentService.registerDocument.writeTemplate")))
+            usedTemplate = true
+            wroteDiskFile = !existedBefore
+          }
+
+          const meta = yield* statAndHash(absPath)
+          const initialText = yield* tryExtractTextFromFile(relativePath, absPath)
+          const docId = makeId("doc")
+          const verId = makeId("dvr")
+          const now = new Date().toISOString()
+          const source = forkCopy
+            ? "fork"
+            : usedTemplate
+              ? "template"
+              : input.bytes !== undefined
+                ? "import"
+                : input.content !== undefined
+                  ? "created"
+                  : "registered"
+          const lifecycleState: DocumentLifecycleState =
+            input.lifecycleState ??
+            (docType.toLowerCase() === "evidence" ? "original_evidence" : "agent_working")
+          const initialStatus: DocumentStatus =
+            lifecycleState === "lawyer_approved" || lifecycleState === "approved_version"
+              ? "approved"
+              : lifecycleState === "proposed_change"
+                ? "in_review"
+                : "draft"
+          const originKind = input.originKind?.trim() || (input.assignment ? "agent" : actor.performerKind)
+          const ownerAssignmentId = input.assignment?.assignmentId ?? null
+          const ownerWorkerId = input.assignment?.workerId ?? null
+          const parentDocumentId = input.parentDocumentId ?? null
+          const parentVersionNo = input.parentVersionNo ?? null
+
+          yield* sql
+            .withTransaction(
+              Effect.gen(function*() {
+                yield* sql`
+                  INSERT INTO documents (
+                    id, matter_id, relative_path, title, doc_type, status,
+                    lifecycle_state, origin_kind, owner_assignment_id, owner_worker_id,
+                    parent_document_id, parent_version_no, created_by, created_at, updated_at
+                  ) VALUES (
+                    ${docId}, ${matter.id}, ${relativePath}, ${title}, ${docType}, ${initialStatus},
+                    ${lifecycleState}, ${originKind}, ${ownerAssignmentId}, ${ownerWorkerId},
+                    ${parentDocumentId}, ${parentVersionNo}, ${actor.userId}, ${now}, ${now}
+                  )
+                `
+                yield* sql`
+                  INSERT INTO document_versions (
+                    id, document_id, version_no, sha256, byte_size, mtime_ms, source,
+                    lifecycle_state, assignment_id, worker_id, approval_id, provenance_json, created_by, created_at
+                  ) VALUES (
+                    ${verId}, ${docId}, 1, ${meta.sha256}, ${meta.byteSize}, ${meta.mtimeMs}, ${source},
+                    ${lifecycleState}, ${ownerAssignmentId}, ${ownerWorkerId}, ${null}, ${JSON.stringify({ originKind })}, ${actor.userId}, ${now}
+                  )
+                `
+                yield* persistVersionText(docId, 1, meta.sha256, initialText, now)
+                yield* audit.append({
+                  actorUserId: actor.userId,
+                  performerKind: actor.performerKind,
+                  matterId: matter.id,
+                  action: "document.registered",
+                  subjectKind: "Document",
+                  subjectId: docId,
+                  correlationId: input.assignment?.correlationId ?? null,
+                  assignmentId: ownerAssignmentId,
+                  workerId: ownerWorkerId,
+                  detail: { relativePath, sha256: meta.sha256, versionNo: 1, lifecycleState }
+                })
+
+                if (forkCopy) {
+                  let copiedAnchors = 0
+                  let copiedReplies = 0
+                  for (const anchor of forkCopy.anchors) {
+                    if (anchor.status === "detached") continue
+                    const nextAnchorId = makeId("anc")
+                    copiedAnchors += 1
+                    yield* sql`
+                      INSERT INTO document_anchors (
+                        id, document_id, version_no, version_sha256, origin_version_no, origin_sha256,
+                        kind, locator_json, quote, status, title, body, created_by, created_at, updated_at
+                      ) VALUES (
+                        ${nextAnchorId}, ${docId}, 1, ${meta.sha256},
+                        ${anchor.originVersionNo}, ${anchor.originSha256},
+                        ${anchor.kind}, ${JSON.stringify(anchor.locator)}, ${anchor.quote}, ${anchor.status},
+                        ${anchor.title}, ${anchor.body}, ${anchor.createdBy}, ${now}, ${now}
+                      )
+                    `
+                    for (const reply of anchor.replies ?? []) {
+                      copiedReplies += 1
+                      yield* sql`
+                        INSERT INTO document_anchor_replies (
+                          id, anchor_id, document_id, body, created_by, created_at
+                        ) VALUES (
+                          ${makeId("anr")}, ${nextAnchorId}, ${docId}, ${reply.body}, ${reply.createdBy}, ${reply.createdAt}
+                        )
+                      `
+                    }
+                  }
+                  yield* audit.append({
+                    actorUserId: actor.userId,
+                    performerKind: actor.performerKind,
+                    matterId: matter.id,
+                    action: "document.forked",
+                    subjectKind: "Document",
+                    subjectId: docId,
+                    correlationId: input.assignment?.correlationId ?? null,
+                    assignmentId: ownerAssignmentId,
+                    workerId: ownerWorkerId,
+                    detail: {
+                      parentDocumentId: forkCopy.sourceDocumentId,
+                      parentVersionNo: forkCopy.sourceVersionNo,
+                      copiedAnchors,
+                      copiedReplies
+                    }
+                  })
+                }
+              })
+            )
+            .pipe(
+              Effect.tapError(() =>
+                wroteDiskFile ? Effect.ignore(fs.remove(absPath)) : Effect.void
+              ),
+              Effect.mapError((err) => {
+                if (err instanceof StorageError) return err
+                if (isUniqueConstraintError(err)) {
+                  return new ValidationFailed({
+                    field: "relativePath",
+                    reason: `Document "${relativePath}" is already registered on this Matter`
+                  })
+                }
+                return toStorageError("DocumentService.registerDocument.tx")(err)
+              })
+            )
+
+          const doc: Document = {
+            id: asDocumentId(docId),
+            matterId: matter.id,
+            relativePath,
+            title,
+            docType,
+            status: initialStatus,
+            lifecycleState,
+            originKind,
+            ownerAssignmentId,
+            ownerWorkerId,
+            parentDocumentId: parentDocumentId === null ? null : asDocumentId(parentDocumentId),
+            parentVersionNo,
+            createdBy: actor.userId,
+            createdAt: now,
+            updatedAt: now
+          }
+          const version: DocumentVersion = {
+            id: asDocumentVersionId(verId),
+            documentId: doc.id,
+            versionNo: 1,
+            sha256: meta.sha256,
+            byteSize: meta.byteSize,
+            mtimeMs: meta.mtimeMs,
+            source,
+            lifecycleState,
+            assignmentId: ownerAssignmentId,
+            workerId: ownerWorkerId,
+            approvalId: null,
+            createdBy: actor.userId,
+            createdAt: now
+          }
+          return { document: doc, versions: [version] }
+        })
+
       const registerDocument = Effect.fn("DocumentService.registerDocument")(function*(
         actor: ActorContext,
         input: RegisterDocumentInput
       ) {
-        const matter = yield* requireMatterAccess(sql, actor, input.matterId, "document.register")
-        const title = input.title.trim()
-        const docType = input.docType.trim()
-        const plannedLifecycleState: DocumentLifecycleState =
-          input.lifecycleState ??
-          (docType.toLowerCase() === "evidence" ? "original_evidence" : "agent_working")
-        yield* policy.enforce({
-          assignment: input.assignment,
-          actor,
-          capability: "document.register",
-          action: "document.register",
-          resource: {
-            kind: "Document",
-            matterId: matter.id,
-            relativePath: input.relativePath,
-            docState: plannedLifecycleState
-          }
-        })
-        if (!title) {
-          return yield* new ValidationFailed({ field: "title", reason: "Document title is required" })
-        }
-        if (!docType) {
-          return yield* new ValidationFailed({ field: "docType", reason: "Document type is required" })
-        }
-
-        const ws = yield* workspace.getWorkspace
-        const matterFolder = path.join(ws.rootPath, "Matters", matter.slug)
-        const { absPath, relativePath } = yield* resolveSafePath(matterFolder, input.relativePath)
-
-        yield* fs
-          .makeDirectory(path.dirname(absPath), { recursive: true })
-          .pipe(Effect.mapError(toStorageError("DocumentService.registerDocument.mkdir")))
-
-        const readInternalTemplateBytes = (template: DocumentTemplateKind) =>
-          Effect.gen(function*() {
-            const eoRoot = yield* conv.getEuroOfficeRoot
-            const templateRoot = path.resolve(eoRoot, "converter", "empty", "en-US")
-            const templateFile = path.resolve(templateRoot, `new.${template}`)
-            if (!templateFile.startsWith(`${templateRoot}${path.sep}`)) {
-              return yield* new ValidationFailed({
-                field: "template",
-                reason: `Invalid document template "${template}"`
-              })
-            }
-            const exists = yield* fs
-              .exists(templateFile)
-              .pipe(Effect.mapError(toStorageError("DocumentService.registerDocument.templateExists")))
-            if (!exists) {
-              return yield* new NotFound({ entity: "DocumentTemplate", id: template })
-            }
-            return yield* fs
-              .readFile(templateFile)
-              .pipe(Effect.mapError(toStorageError("DocumentService.registerDocument.readTemplate")))
-          })
-
-        let usedTemplate = false
-        if (input.bytes !== undefined) {
-          yield* fs
-            .writeFile(absPath, input.bytes)
-            .pipe(Effect.mapError(toStorageError("DocumentService.registerDocument.writeBytes")))
-        } else if (input.content !== undefined) {
-          yield* fs
-            .writeFileString(absPath, input.content)
-            .pipe(Effect.mapError(toStorageError("DocumentService.registerDocument.writeContent")))
-        } else if (input.template !== undefined) {
-          const templateBytes = yield* readInternalTemplateBytes(input.template)
-          yield* fs
-            .writeFile(absPath, templateBytes)
-            .pipe(Effect.mapError(toStorageError("DocumentService.registerDocument.writeTemplate")))
-          usedTemplate = true
-        }
-
-        const meta = yield* statAndHash(absPath)
-        const initialText = yield* tryExtractTextFromFile(relativePath, absPath)
-        const docId = makeId("doc")
-        const verId = makeId("dvr")
-        const now = new Date().toISOString()
-        const source = usedTemplate
-          ? "template"
-          : input.bytes !== undefined
-            ? "import"
-            : input.content !== undefined
-              ? "created"
-              : "registered"
-        const lifecycleState: DocumentLifecycleState =
-          input.lifecycleState ??
-          (docType.toLowerCase() === "evidence" ? "original_evidence" : "agent_working")
-        const initialStatus: DocumentStatus =
-          lifecycleState === "lawyer_approved" || lifecycleState === "approved_version"
-            ? "approved"
-            : lifecycleState === "proposed_change"
-              ? "in_review"
-              : "draft"
-        const originKind = input.originKind?.trim() || (input.assignment ? "agent" : actor.performerKind)
-        const ownerAssignmentId = input.assignment?.assignmentId ?? null
-        const ownerWorkerId = input.assignment?.workerId ?? null
-        const parentDocumentId = input.parentDocumentId ?? null
-        const parentVersionNo = input.parentVersionNo ?? null
-
-        yield* sql
-          .withTransaction(
-            Effect.gen(function*() {
-              yield* sql`
-                INSERT INTO documents (
-                  id, matter_id, relative_path, title, doc_type, status,
-                  lifecycle_state, origin_kind, owner_assignment_id, owner_worker_id,
-                  parent_document_id, parent_version_no, created_by, created_at, updated_at
-                ) VALUES (
-                  ${docId}, ${matter.id}, ${relativePath}, ${title}, ${docType}, ${initialStatus},
-                  ${lifecycleState}, ${originKind}, ${ownerAssignmentId}, ${ownerWorkerId},
-                  ${parentDocumentId}, ${parentVersionNo}, ${actor.userId}, ${now}, ${now}
-                )
-              `
-              yield* sql`
-                INSERT INTO document_versions (
-                  id, document_id, version_no, sha256, byte_size, mtime_ms, source,
-                  lifecycle_state, assignment_id, worker_id, approval_id, provenance_json, created_by, created_at
-                ) VALUES (
-                  ${verId}, ${docId}, 1, ${meta.sha256}, ${meta.byteSize}, ${meta.mtimeMs}, ${source},
-                  ${lifecycleState}, ${ownerAssignmentId}, ${ownerWorkerId}, ${null}, ${JSON.stringify({ originKind })}, ${actor.userId}, ${now}
-                )
-              `
-              yield* persistVersionText(docId, 1, meta.sha256, initialText, now)
-              yield* audit.append({
-                actorUserId: actor.userId,
-                performerKind: actor.performerKind,
-                matterId: matter.id,
-                action: "document.registered",
-                subjectKind: "Document",
-                subjectId: docId,
-                correlationId: input.assignment?.correlationId ?? null,
-                assignmentId: ownerAssignmentId,
-                workerId: ownerWorkerId,
-                detail: { relativePath, sha256: meta.sha256, versionNo: 1, lifecycleState }
-              })
-            })
-          )
-          .pipe(
-            Effect.mapError((err) => {
-              if (err instanceof StorageError) return err
-              if (isUniqueConstraintError(err)) {
-                return new ValidationFailed({
-                  field: "relativePath",
-                  reason: `Document "${relativePath}" is already registered on this Matter`
-                })
-              }
-              return toStorageError("DocumentService.registerDocument.tx")(err)
-            })
-          )
-
-        const doc: Document = {
-          id: asDocumentId(docId),
-          matterId: matter.id,
-          relativePath,
-          title,
-          docType,
-          status: initialStatus,
-          lifecycleState,
-          originKind,
-          ownerAssignmentId,
-          ownerWorkerId,
-          parentDocumentId: parentDocumentId === null ? null : asDocumentId(parentDocumentId),
-          parentVersionNo,
-          createdBy: actor.userId,
-          createdAt: now,
-          updatedAt: now
-        }
-        const version: DocumentVersion = {
-          id: asDocumentVersionId(verId),
-          documentId: doc.id,
-          versionNo: 1,
-          sha256: meta.sha256,
-          byteSize: meta.byteSize,
-          mtimeMs: meta.mtimeMs,
-          source,
-          lifecycleState,
-          assignmentId: ownerAssignmentId,
-          workerId: ownerWorkerId,
-          approvalId: null,
-          createdBy: actor.userId,
-          createdAt: now
-        }
-        return { document: doc, versions: [version] }
+        return yield* registerDocumentInternal(actor, input)
       })
 
       const commitNewVersion = Effect.fn("DocumentService.commitNewVersion")(function*(
@@ -837,14 +929,12 @@ export class DocumentService extends Context.Service<
               ownerAssignmentId: docRow.owner_assignment_id
             }
           },
-          input.approvalId !== undefined
-            ? {
-                approvalId: input.approvalId,
-                targetDocId: docRow.id,
-                targetVersion: latest.version_no,
-                contentHash: targetContentHash
-              }
-            : undefined
+          {
+            targetDocId: docRow.id,
+            targetVersion: latest.version_no,
+            contentHash: targetContentHash,
+            ...(input.approvalId !== undefined ? { approvalId: input.approvalId } : {})
+          }
         )
 
         const hasWrite = input.newBytes !== undefined || input.newContent !== undefined
@@ -1289,11 +1379,17 @@ export class DocumentService extends Context.Service<
 
       const openEditorSession = Effect.fn("DocumentService.openEditorSession")(function*(
         actor: ActorContext,
-        input: { readonly documentId: string; readonly readOnly?: boolean }
+        input: { readonly documentId: string; readonly readOnly?: boolean; readonly approvalId?: string }
       ) {
         const snap = yield* readDocumentBytes(actor, input.documentId)
-        const effectiveReadOnly =
-          snap.document.status === "approved" || snap.document.lifecycleState === "original_evidence"
+        const isEvidence = snap.document.lifecycleState === "original_evidence"
+        const isApproved =
+          snap.document.status === "approved" ||
+          snap.document.lifecycleState === "lawyer_approved" ||
+          snap.document.lifecycleState === "approved_version"
+        const effectiveReadOnly = isEvidence
+          ? true
+          : isApproved && input.readOnly !== false && input.approvalId === undefined
             ? true
             : (input.readOnly ?? false)
         return {
@@ -1314,13 +1410,17 @@ export class DocumentService extends Context.Service<
           readonly expectedSha256: string
           readonly bytes: Uint8Array
           readonly source?: string
+          readonly approvalId?: string
+          readonly assignment?: TrustedAssignmentContext
         }
       ) {
         return yield* commitNewVersion(actor, {
           documentId: input.documentId,
           expectedSha256: input.expectedSha256,
           newBytes: input.bytes,
-          source: input.source ?? "editor_save"
+          source: input.source ?? "editor_save",
+          ...(input.approvalId !== undefined ? { approvalId: input.approvalId } : {}),
+          ...(input.assignment !== undefined ? { assignment: input.assignment } : {})
         })
       })
 
@@ -1697,62 +1797,27 @@ export class DocumentService extends Context.Service<
           })
         }
 
-        const created = yield* registerDocument(actor, {
-          matterId: snap.document.matterId,
-          relativePath: input.relativePath,
-          title: input.title?.trim() || `${snap.document.title} (Fork)`,
-          docType: input.docType?.trim() || snap.document.docType,
-          bytes: snap.bytes,
-          lifecycleState: "agent_working",
-          originKind: input.assignment ? "agent" : actor.performerKind,
-          ...(input.assignment !== undefined ? { assignment: input.assignment } : {}),
-          parentDocumentId: snap.document.id,
-          parentVersionNo: sourceVersionNo
-        })
-
         const sourceAnchors = yield* listAnchors(actor, snap.document.id)
-        const childVersion = created.versions[0]!
-        const now = new Date().toISOString()
-
-        yield* sql
-          .withTransaction(
-            Effect.gen(function*() {
-              for (const anchor of sourceAnchors) {
-                if (anchor.status === "detached") continue
-                yield* sql`
-                  INSERT INTO document_anchors (
-                    id, document_id, version_no, version_sha256, origin_version_no, origin_sha256,
-                    kind, locator_json, quote, status, title, body, created_by, created_at, updated_at
-                  ) VALUES (
-                    ${makeId("anc")}, ${created.document.id}, ${childVersion.versionNo}, ${childVersion.sha256},
-                    ${anchor.originVersionNo}, ${anchor.originSha256},
-                    ${anchor.kind}, ${JSON.stringify(anchor.locator)}, ${anchor.quote}, ${anchor.status},
-                    ${anchor.title}, ${anchor.body}, ${anchor.createdBy}, ${now}, ${now}
-                  )
-                `
-              }
-              yield* audit.append({
-                actorUserId: actor.userId,
-                performerKind: actor.performerKind,
-                matterId: snap.document.matterId,
-                action: "document.forked",
-                subjectKind: "Document",
-                subjectId: created.document.id,
-                detail: {
-                  parentDocumentId: snap.document.id,
-                  parentVersionNo: sourceVersionNo,
-                  copiedAnchors: sourceAnchors.filter((a) => a.status !== "detached").length
-                }
-              })
-            })
-          )
-          .pipe(
-            Effect.mapError((err) =>
-              err instanceof StorageError ? err : toStorageError("DocumentService.forkDocument.tx")(err)
-            )
-          )
-
-        return created
+        return yield* registerDocumentInternal(
+          actor,
+          {
+            matterId: snap.document.matterId,
+            relativePath: input.relativePath,
+            title: input.title?.trim() || `${snap.document.title} (Fork)`,
+            docType: input.docType?.trim() || snap.document.docType,
+            bytes: snap.bytes,
+            lifecycleState: "agent_working",
+            originKind: input.assignment ? "agent" : actor.performerKind,
+            ...(input.assignment !== undefined ? { assignment: input.assignment } : {}),
+            parentDocumentId: snap.document.id,
+            parentVersionNo: sourceVersionNo
+          },
+          {
+            sourceDocumentId: snap.document.id,
+            sourceVersionNo,
+            anchors: sourceAnchors
+          }
+        )
       })
 
       const proposeMerge = Effect.fn("DocumentService.proposeMerge")(function*(
@@ -1942,6 +2007,103 @@ export class DocumentService extends Context.Service<
         } satisfies ApplyMergeResult
       })
 
+      const listMerges = Effect.fn("DocumentService.listMerges")(function*(
+        actor: ActorContext,
+        filter?: ListMergesFilter
+      ) {
+        let matterFilter: string | null = null
+        if (filter?.matterId?.trim()) {
+          const matter = yield* requireMatterAccess(sql, actor, filter.matterId.trim(), "document.merge.list")
+          matterFilter = matter.id
+        }
+        let docFilter: string | null = null
+        if (filter?.documentId?.trim()) {
+          const doc = yield* findDocAndLatest(actor, filter.documentId.trim(), "document.merge.list")
+          docFilter = doc.docRow.id
+        }
+        const statusFilter = filter?.status ?? null
+        const actorFilter = actor.role === "owner" ? null : actor.userId
+        const rows = yield* sql<MergeRow>`
+          SELECT m.id, m.source_document_id, m.source_version_no, m.source_sha256,
+                 m.target_document_id, m.target_base_version_no, m.target_base_sha256,
+                 m.merged_version_no, m.merged_sha256, m.summary, m.status, m.approval_id,
+                 m.proposed_by, m.decided_by, m.created_at, m.updated_at
+          FROM document_merges m
+          INNER JOIN documents d ON d.id = m.target_document_id
+          WHERE (${matterFilter} IS NULL OR d.matter_id = ${matterFilter})
+            AND (${docFilter} IS NULL OR m.target_document_id = ${docFilter} OR m.source_document_id = ${docFilter})
+            AND (${statusFilter} IS NULL OR m.status = ${statusFilter})
+            AND (${actorFilter} IS NULL OR d.matter_id IN (
+              SELECT matter_id FROM matter_assignments WHERE user_id = ${actorFilter}
+            ))
+          ORDER BY m.created_at DESC
+        `.pipe(Effect.mapError(toStorageError("DocumentService.listMerges")))
+        return rows.map(mapMerge)
+      })
+
+      const rejectMerge = Effect.fn("DocumentService.rejectMerge")(function*(
+        actor: ActorContext,
+        input: RejectMergeInput
+      ) {
+        const rows = yield* sql<MergeRow>`
+          SELECT id, source_document_id, source_version_no, source_sha256,
+                 target_document_id, target_base_version_no, target_base_sha256,
+                 merged_version_no, merged_sha256, summary, status, approval_id,
+                 proposed_by, decided_by, created_at, updated_at
+          FROM document_merges WHERE id = ${input.mergeId} LIMIT 1
+        `.pipe(Effect.mapError(toStorageError("DocumentService.rejectMerge.load")))
+        const row = rows[0]
+        if (!row) {
+          return yield* new NotFound({ entity: "DocumentMerge", id: input.mergeId })
+        }
+        const target = yield* findDocAndLatest(actor, row.target_document_id, "document.merge.reject")
+        if (row.status !== "proposed") {
+          return yield* new ValidationFailed({
+            field: "status",
+            reason: `Merge "${row.id}" is already "${row.status}"`
+          })
+        }
+        const now = new Date().toISOString()
+        const reason = input.reason?.trim() ?? ""
+        yield* sql
+          .withTransaction(
+            Effect.gen(function*() {
+              yield* sql`
+                UPDATE document_merges
+                SET status = 'rejected',
+                    decided_by = ${actor.userId},
+                    updated_at = ${now}
+                WHERE id = ${row.id}
+              `
+              yield* audit.append({
+                actorUserId: actor.userId,
+                performerKind: actor.performerKind,
+                matterId: target.docRow.matter_id,
+                action: "document.merge_rejected",
+                subjectKind: "DocumentMerge",
+                subjectId: row.id,
+                detail: {
+                  sourceDocumentId: row.source_document_id,
+                  targetDocumentId: row.target_document_id,
+                  reason
+                }
+              })
+            })
+          )
+          .pipe(
+            Effect.mapError((err) =>
+              err instanceof StorageError ? err : toStorageError("DocumentService.rejectMerge.tx")(err)
+            )
+          )
+
+        return mapMerge({
+          ...row,
+          status: "rejected",
+          decided_by: actor.userId,
+          updated_at: now
+        })
+      })
+
       return DocumentService.of({
         registerDocument,
         commitNewVersion,
@@ -1962,7 +2124,9 @@ export class DocumentService extends Context.Service<
         diffDocuments,
         forkDocument,
         proposeMerge,
-        applyMerge
+        applyMerge,
+        listMerges,
+        rejectMerge
       })
     })
   )

@@ -7,4 +7,5 @@ export type {
   OpenEditorSessionResult,
   SaveEditorSessionBytesInput
 } from "./service.ts"
+export { viewerContractForKind, contractForEditorKind } from "./adapters.ts"
 export type { EditorAdapter, EditorAdapterDescriptor, EditorHostKind, EditorMode } from "./adapters.ts"

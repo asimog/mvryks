@@ -104,6 +104,8 @@ export const MCP_SAFE_TOOLS: ReadonlyArray<McpToolProjection> = [
   { tool: "document_fork", capability: "document.fork" },
   { tool: "document_history", capability: "document.history" },
   { tool: "document_list", capability: "document.list" },
+  { tool: "document_merge_list", capability: "document.merge.list" },
+  { tool: "document_merge_reject", capability: "document.merge.reject" },
   { tool: "document_propose_merge", capability: "document.proposeMerge" },
   { tool: "document_register", capability: "document.register" },
   { tool: "document_save_bytes", capability: "document.saveBytes" },

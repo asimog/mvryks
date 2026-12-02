@@ -1,90 +1,92 @@
 import { useStore } from "@mvryks/client-framework"
-import { useRef } from "react"
 import { useDesktopRuntime } from "../../client/context"
-import { deriveScopeLabel, EMPTY_CHAT } from "../../client/session"
-import { ChatPanel } from "../../shared/ChatPanel"
-import { Section, btn, panel } from "../../shared/Section"
+import { Section } from "../../shared/Section"
+import { Badge } from "../../shared/ui/Badge"
+import { Button } from "../../shared/ui/Button"
 
 export function HomeView() {
-  const { session, home, threads } = useDesktopRuntime()
-  const state = useStore(session.store)
-  const { dashboard } = useStore(home.store)
-  const { threads: threadList } = useStore(threads.store)
-  const endRef = useRef<HTMLDivElement | null>(null)
-
-  const scopeLabel = deriveScopeLabel(state.scopeIds, state.matters)
-  const chat = state.chats.home ?? EMPTY_CHAT
+  const { home, session, threads } = useDesktopRuntime()
+  const h = useStore(home.store)
+  const s = useStore(session.store)
+  const t = useStore(threads.store)
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-      <div>
-        <h2 style={{ marginTop: 0 }}>What would you like to work on?</h2>
-        <div style={{ ...panel, display: "flex", flexDirection: "column", gap: 8 }}>
-          <div style={{ fontSize: 12, color: "#8b949e" }}>Scope: {scopeLabel}</div>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 6, maxHeight: 90, overflowY: "auto" }}>
-            {state.matters.map((matter) => {
-              const checked = state.scopeIds.includes(matter.id)
+    <div className="space-y-3">
+      <Section title="Workspace overview">
+        <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-3">
+          <div className="rounded border border-slate-800 bg-slate-950/60 p-2">
+            <div className="text-[11px] text-slate-400">Open matters</div>
+            <div className="text-base font-semibold text-slate-100">{h.dashboard?.activeMatters ?? 0}</div>
+          </div>
+          <div className="rounded border border-slate-800 bg-slate-950/60 p-2">
+            <div className="text-[11px] text-slate-400">Pending approvals</div>
+            <div className="text-base font-semibold text-amber-300">{h.dashboard?.pendingApprovals ?? 0}</div>
+          </div>
+          <div className="rounded border border-slate-800 bg-slate-950/60 p-2">
+            <div className="text-[11px] text-slate-400">Active threads</div>
+            <div className="text-base font-semibold text-slate-100">{t.threads.length}</div>
+          </div>
+        </div>
+      </Section>
+
+      <Section title="Chat scope">
+        <p className="mb-2 text-xs text-slate-400">
+          Select matters to include as context in your workspace chat.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {s.matters.map((matter) => {
+            const active = s.scopeIds.includes(matter.id)
+            return (
+              <label
+                key={matter.id}
+                className={`inline-flex cursor-pointer items-center gap-1.5 rounded border px-2 py-1 text-xs ${
+                  active
+                    ? "border-blue-600 bg-blue-950/60 text-blue-100"
+                    : "border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800"
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  checked={active}
+                  onChange={() => session.toggleScope(matter.id)}
+                />
+                {matter.title}
+              </label>
+            )
+          })}
+        </div>
+      </Section>
+
+      <Section title="Recent threads">
+        {t.threads.length === 0 ? (
+          <p className="text-xs text-slate-400">No recent conversation threads.</p>
+        ) : (
+          <ul className="space-y-1.5 text-xs">
+            {t.threads.slice(0, 8).map((thread) => {
+              const primaryMatterId = thread.matterIds[0]
               return (
-                <label key={matter.id} style={{ fontSize: 11, display: "flex", gap: 4, alignItems: "center" }}>
-                  <input type="checkbox" checked={checked} onChange={() => session.toggleScope(matter.id)} />
-                  {matter.title}
-                </label>
+                <li
+                  key={thread.id}
+                  className="flex items-center justify-between gap-2 rounded border border-slate-800 bg-slate-950/50 px-2 py-1.5"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate font-medium text-slate-200">{thread.title}</div>
+                    <div className="text-[11px] text-slate-500">
+                      {thread.scope} · {thread.active ? "active" : "archived"}
+                    </div>
+                  </div>
+                  {primaryMatterId ? (
+                    <Button size="xs" onClick={() => session.openMatterFromThread(primaryMatterId)}>
+                      Open
+                    </Button>
+                  ) : (
+                    <Badge tone="neutral">Global</Badge>
+                  )}
+                </li>
               )
             })}
-          </div>
-          <ChatPanel
-            chat={chat}
-            value={state.chatInput}
-            onChange={session.setChatInput}
-            onSend={() =>
-              void session.sendChat({
-                key: "home",
-                matterIds: state.scopeIds,
-                purpose: state.scopeIds.length > 1 ? "review" : "general"
-              })
-            }
-            endRef={endRef}
-          />
-        </div>
-      </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 10 }}>
-        {[
-          ["Matters", dashboard?.matters ?? 0],
-          ["Tasks", dashboard?.tasks ?? 0],
-          ["Upcoming events", dashboard?.upcomingEvents ?? 0],
-          ["Pending approvals", dashboard?.pendingApprovals ?? 0]
-        ].map(([label, value]) => (
-          <div key={String(label)} style={{ ...panel, minHeight: 76 }}>
-            <div style={{ fontSize: 11, color: "#8b949e" }}>{label}</div>
-            <div style={{ fontSize: 26, fontWeight: 700 }}>{value}</div>
-          </div>
-        ))}
-      </div>
-      <Section title="Continue working">
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-          {state.matters.slice(0, 4).map((matter) => (
-            <button
-              key={matter.id}
-              style={{ ...panel, ...btn, textAlign: "left", minWidth: 180 }}
-              onClick={() => void session.switchMatter(matter.id)}
-            >
-              <div style={{ fontWeight: 600 }}>{matter.title}</div>
-              <div style={{ fontSize: 11, color: "#8b949e" }}>{matter.status}</div>
-            </button>
-          ))}
-        </div>
-      </Section>
-      <Section title="Recent threads">
-        {threadList.slice(0, 6).map((thread) => (
-          <div key={thread.id} style={{ fontSize: 12, padding: "3px 0" }}>
-            • [{thread.purpose}] {thread.title} <span style={{ color: "#8b949e" }}>({thread.scope})</span>
-          </div>
-        ))}
-      </Section>
-      <Section title="Suggested">
-        <div style={{ fontSize: 12 }}>• Prepare for upcoming hearing</div>
-        <div style={{ fontSize: 12 }}>• Review outstanding contract clauses</div>
-        <div style={{ fontSize: 12 }}>• Triage pending approvals</div>
+          </ul>
+        )}
       </Section>
     </div>
   )

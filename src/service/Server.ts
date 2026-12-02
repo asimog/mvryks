@@ -307,6 +307,9 @@ const handleWorkerApprovalRequired = (
     readonly action: string
     readonly subjectKind: string
     readonly subjectId: string
+    readonly contentHash?: string | undefined
+    readonly targetDocId?: string | undefined
+    readonly targetVersion?: number | undefined
   }
 ) =>
   Effect.gen(function*() {
@@ -317,16 +320,28 @@ const handleWorkerApprovalRequired = (
 
     const actorOpt = yield* Effect.option(actors.resolveAssignmentActor(params.assignment.actorHandle))
     let matterId: string | null = params.assignment.matterIds[0] ?? null
-    let targetVersion: number | null = null
-    if (Option.isSome(actorOpt) && params.subjectKind === "Document" && params.subjectId.trim().length > 0) {
-      const histOpt = yield* Effect.option(docs.getDocumentHistory(actorOpt.value, params.subjectId))
+    let targetVersion: number | null = params.targetVersion ?? null
+    const resolvedDocId =
+      params.targetDocId ?? (params.subjectKind === "Document" && params.subjectId.trim().length > 0 ? params.subjectId : null)
+    if (Option.isSome(actorOpt) && resolvedDocId !== null) {
+      const histOpt = yield* Effect.option(docs.getDocumentHistory(actorOpt.value, resolvedDocId))
       if (Option.isSome(histOpt)) {
         matterId = histOpt.value.document.matterId
-        targetVersion = histOpt.value.versions[0]?.versionNo ?? null
+        targetVersion ??= histOpt.value.versions[0]?.versionNo ?? null
       }
     }
 
-    const contentHash = deriveApprovalContentHash(params.capability, params.payload)
+    const interruptId = `intr_${randomUUID().replaceAll("-", "").slice(0, 12)}`
+    const pausedRunId = yield* maverick.pauseActiveRunForAssignment(params.assignment.assignmentId)
+    const contentHash = params.contentHash ?? deriveApprovalContentHash(params.capability, params.payload)
+    const payloadJson = (() => {
+      try {
+        return JSON.stringify(params.payload ?? {})
+      } catch {
+        return "{}"
+      }
+    })()
+
     const approvalOpt = Option.isSome(actorOpt)
       ? yield* Effect.option(
           approvals.requestApproval(actorOpt.value, {
@@ -335,17 +350,20 @@ const handleWorkerApprovalRequired = (
             matterId,
             resource: params.subjectKind,
             operation: params.action,
-            targetDocId: params.subjectKind === "Document" ? params.subjectId : null,
+            targetDocId: resolvedDocId,
             targetVersion,
             contentHash,
             policyVersion: params.assignment.policyVersion,
-            correlationId: params.assignment.correlationId
+            correlationId: params.assignment.correlationId,
+            interruptId,
+            runId: pausedRunId,
+            capability: params.capability,
+            payloadJson,
+            channel: params.channel
           })
         )
       : Option.none()
 
-    const interruptId = `intr_${randomUUID().replaceAll("-", "").slice(0, 12)}`
-    const pausedRunId = yield* maverick.pauseActiveRunForAssignment(params.assignment.assignmentId)
     const approvalId = Option.isSome(approvalOpt) ? approvalOpt.value.id : undefined
 
     if (approvalId !== undefined) {
@@ -391,8 +409,30 @@ const executeUserCapabilityWithHooks = (
         readonly rationale?: unknown
       }
       if (typeof rec.id === "string" && typeof rec.decision === "string") {
-        const pending = pendingInterrupts.get(rec.id)
-        if (pending) pendingInterrupts.delete(rec.id)
+        let pending = pendingInterrupts.get(rec.id)
+        if (pending) {
+          pendingInterrupts.delete(rec.id)
+        } else {
+          const approvals = yield* ApprovalService
+          const policy = yield* PolicyService
+          const persistedOpt = yield* Effect.option(approvals.getInterruptContext(rec.id))
+          if (Option.isSome(persistedOpt) && persistedOpt.value !== null) {
+            const persisted = persistedOpt.value
+            const resolvedAsg = yield* Effect.option(policy.resolveTrustedAssignment(persisted.assignmentId))
+            if (Option.isSome(resolvedAsg)) {
+              pending = {
+                interruptId: persisted.interruptId,
+                approvalId: persisted.approvalId,
+                assignmentId: persisted.assignmentId,
+                actorHandle: resolvedAsg.value.actorHandle,
+                capability: persisted.capability,
+                payload: persisted.payload,
+                channel: persisted.channel,
+                runId: persisted.runId
+              }
+            }
+          }
+        }
         const assignmentId = typeof rec.assignmentId === "string" ? rec.assignmentId : pending?.assignmentId
         const maverick = yield* MaverickSupervisor
 
@@ -424,6 +464,15 @@ const executeUserCapabilityWithHooks = (
         }
 
         if (assignmentId) {
+          if (pending?.runId) {
+            const resumeOutcome = yield* Effect.orElseSucceed(
+              maverick.resumeAssignmentRun(assignmentId, continuationSummary),
+              () => ({ resumed: false, runId: null })
+            )
+            if (!resumeOutcome.resumed) {
+              continuationSummary = `${continuationSummary} Prior worker run is offline after restart; no live run to resume.`
+            }
+          }
           maverick.emitRuntimeEvent({
             type: "run_resumed",
             ...(pending ? { interruptId: pending.interruptId } : {}),
@@ -432,9 +481,6 @@ const executeUserCapabilityWithHooks = (
             decision: rec.decision,
             assignmentId
           })
-          if (pending?.runId) {
-            yield* Effect.ignore(maverick.resumeAssignmentRun(assignmentId, continuationSummary))
-          }
         }
       }
     }
@@ -602,7 +648,9 @@ const makeApiLayer = (params: {
           const actor = yield* requireUserActor
           return yield* editorSessions.openSession(actor, {
             documentId: payload.documentId,
-            ...(payload.readOnly !== undefined ? { readOnly: payload.readOnly } : {})
+            ...(payload.readOnly !== undefined ? { readOnly: payload.readOnly } : {}),
+            ...(payload.mode !== undefined ? { mode: payload.mode } : {}),
+            ...(payload.approvalId !== undefined ? { approvalId: payload.approvalId } : {})
           })
         })
       )
@@ -629,7 +677,8 @@ const makeApiLayer = (params: {
             token: payload.token,
             documentId: payload.documentId,
             expectedSha256: payload.expectedSha256,
-            bytes
+            bytes,
+            ...(payload.approvalId !== undefined ? { approvalId: payload.approvalId } : {})
           })
         })
       )
@@ -1137,7 +1186,10 @@ const makeApiLayer = (params: {
                     channel: "codemode",
                     action: err.action,
                     subjectKind: err.subjectKind,
-                    subjectId: err.subjectId
+                    subjectId: err.subjectId,
+                    ...(err.contentHash !== undefined ? { contentHash: err.contentHash } : {}),
+                    ...(err.targetDocId !== undefined ? { targetDocId: err.targetDocId } : {}),
+                    ...(err.targetVersion !== undefined ? { targetVersion: err.targetVersion } : {})
                   }).pipe(Effect.ignore)
                 : Effect.void
             )
@@ -1709,7 +1761,10 @@ export const runServiceDaemon = (options: ServiceDaemonOptions) =>
                 channel: "direct",
                 action: info.action,
                 subjectKind: info.subjectKind,
-                subjectId: info.subjectId
+                subjectId: info.subjectId,
+                ...(info.contentHash !== undefined ? { contentHash: info.contentHash } : {}),
+                ...(info.targetDocId !== undefined ? { targetDocId: info.targetDocId } : {}),
+                ...(info.targetVersion !== undefined ? { targetVersion: info.targetVersion } : {})
               }).pipe(Effect.provideService(MaverickSupervisor, maverick), Effect.ignore)
           })
         }).pipe(Layer.provide(McpWorkerAuthMiddleware.layer))

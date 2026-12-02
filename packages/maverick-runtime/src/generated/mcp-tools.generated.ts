@@ -21,6 +21,8 @@ export const MCP_TOOL_CAPABILITIES: Readonly<Record<string, string>> = {
   "document_fork": "document.fork",
   "document_history": "document.history",
   "document_list": "document.list",
+  "document_merge_list": "document.merge.list",
+  "document_merge_reject": "document.merge.reject",
   "document_propose_merge": "document.proposeMerge",
   "document_register": "document.register",
   "document_save_bytes": "document.saveBytes",

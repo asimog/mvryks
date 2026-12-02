@@ -31,9 +31,9 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."
 const generatorPath = path.join(repoRoot, "tools/generate-capabilities.mjs")
 const checkerPath = path.join(repoRoot, "tools/check-contracts.mjs")
 
-const EXPECTED_CAPABILITY_COUNT = 181
-const EXPECTED_NAMES_SHA256 = "3a07767c2cecef36b55b8ebd815226552cd6a12701857584e2d2e7bb59500fdc"
-const EXPECTED_SCHEMAS_SHA256 = "9557413fc8995b1f6fcde0853aa69d3f0d6c860ec0de6c8b5dcb03e23b1b691e"
+const EXPECTED_CAPABILITY_COUNT = 183
+const EXPECTED_NAMES_SHA256 = "d7cedfd79f78d5ac552dfc4debce724f2440ffc862c0fe23ac6c74ed3e4c6ea9"
+const EXPECTED_SCHEMAS_SHA256 = "bd02f571c56e18c5434463fed4a5ef661f69d92cdb0b433b045b90110321549b"
 
 const CORE_MCP_TOOLS = ["capability_search", "capability_describe", "capability_execute"]
 
@@ -182,7 +182,7 @@ describe("Step 2: generated composition", () => {
       copyGeneratedArtifacts(fixture)
       const catalogIndex = path.join(fixture, "catalog/index.json")
       const content = fs.readFileSync(catalogIndex, "utf8")
-      fs.writeFileSync(catalogIndex, content.replace('"capabilityCount": 181', '"capabilityCount": 1'), "utf8")
+      fs.writeFileSync(catalogIndex, content.replace('"capabilityCount": 183', '"capabilityCount": 1'), "utf8")
 
       const result = runGenerator(["--check", "--out", fixture])
       expect(result.status).toBe(1)
@@ -211,7 +211,7 @@ describe("Step 2: generated composition", () => {
 
 describe("Step 2: MCP projection", () => {
   it("registers core plus generated safe tools and routes through the canonical executor", () => {
-    expect(MCP_REGISTERED_TOOLS).toHaveLength(49)
+    expect(MCP_REGISTERED_TOOLS).toHaveLength(51)
     expect(MCP_REGISTERED_TOOLS).toEqual(
       expect.arrayContaining([...CORE_MCP_TOOLS, "matter_list", "document_save_bytes", "approval_list"])
     )

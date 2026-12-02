@@ -24,6 +24,7 @@ import {
 import { runServiceDaemon } from "../src/service/Server.ts"
 import { ActorService } from "../src/services/ActorService.ts"
 import { makeCoreAppLayer } from "../src/services/AppLayer.ts"
+import { AssignmentProfileService } from "../src/services/AssignmentProfileService.ts"
 import { ContextAssembler } from "../src/services/ContextAssembler.ts"
 import { ExtensionRegistryService } from "../src/services/ExtensionRegistryService.ts"
 import { evaluatePolicyDecision } from "../src/services/PolicyService.ts"
@@ -274,11 +275,11 @@ describe("Step 6: Workload #1 (Anchored Documents + Editor) & Workload #2 (Verif
       // 3. Editor adapters + ExtensionRegistryService.selectProvider + editorRefs persistence
       const adapters = yield* editor.listAdapters()
       expect(adapters.some((a) => a.id === "mvryks.editor.euro-office" && a.selected)).toBe(true)
-      expect(adapters.some((a) => a.id === "mvryks.editor.pdfjs" && a.selected)).toBe(true)
+      expect(adapters.some((a) => a.id === "mvryks.viewer.pdfjs" && a.selected)).toBe(true)
       expect(adapters.some((a) => a.id === "mvryks.editor.plain-text" && a.selected)).toBe(true)
 
       expect(yield* registry.selectProvider("editor.engine.text")).toBe("mvryks.editor.plain-text")
-      expect(yield* registry.selectProvider("editor.engine.pdf")).toBe("mvryks.editor.pdfjs")
+      expect(yield* registry.selectProvider("viewer.engine.pdf")).toBe("mvryks.viewer.pdfjs")
 
       const openedText = yield* editor.openSession(owner, { documentId: reg.document.id })
       expect(openedText.adapterId).toBe("mvryks.editor.plain-text")
@@ -303,7 +304,7 @@ describe("Step 6: Workload #1 (Anchored Documents + Editor) & Workload #2 (Verif
         bytes: Buffer.from("%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF", "utf8")
       })
       const openedPdf = yield* editor.openSession(owner, { documentId: pdfDoc.document.id })
-      expect(openedPdf.adapterId).toBe("mvryks.editor.pdfjs")
+      expect(openedPdf.adapterId).toBe("mvryks.viewer.pdfjs")
       expect(openedPdf.readOnly).toBe(true)
       yield* editor.closeSession(openedPdf.token, owner)
 
@@ -779,6 +780,539 @@ server.listen(0, "127.0.0.1", () => {
         if (prevAllow === undefined) delete process.env.MVRYKS_ALLOW_UNSANDBOXED_WORKERS
         else process.env.MVRYKS_ALLOW_UNSANDBOXED_WORKERS = prevAllow
         await Effect.runPromise(Fiber.interrupt(daemonFiber))
+      }
+    }
+  )
+})
+
+describe("Step 6 Remediation: Splits, Duplicate Anchors, Atomic Fork/Merge, Verification Guards & SQLite D11 Restart Recovery", () => {
+  it.effect("enforces viewer vs editor 3-way split, duplicate-clause normalized re-anchoring, atomic fork replies, merge list/reject, verification guards, and maverick-legal allowlist", () => {
+    const baseDir = makeTempDir("mvryks-step6-remediation-")
+    const dbPath = path.join(baseDir, "mvryks.db")
+    const rootPath = path.join(baseDir, "firm-root")
+    const layer = makeCoreAppLayer(dbPath)
+
+    return Effect.gen(function*() {
+      const workspace = yield* WorkspaceService
+      const actors = yield* ActorService
+      const matters = yield* MatterService
+      const docs = yield* DocumentService
+      const editor = yield* EditorSessionService
+      const verification = yield* VerificationService
+      const profiles = yield* AssignmentProfileService
+
+      yield* workspace.initWorkspace({
+        firmName: "Remediation Chambers",
+        rootPath,
+        ownerHandle: "owner",
+        ownerDisplayName: "Counsel"
+      })
+      const owner = yield* actors.resolveActor("owner")
+      const agentOwner = yield* actors.resolveAssignmentActor("owner")
+      const matter = yield* matters.openMatter(owner, { title: "Remediation Matter" })
+
+      // 1. Duplicate-clause normalized re-anchoring chooses closest occurrence
+      const duplicateText = [
+        "Section 1: Confidential Information shall be protected.",
+        "Middle commentary paragraph with extra text.",
+        "Section 9: Confidential Information shall be protected."
+      ].join("\n")
+      const firstIdx = duplicateText.indexOf("Confidential Information")
+      const secondIdx = duplicateText.lastIndexOf("Confidential Information")
+      const nearSecondAnchor = {
+        status: "anchored" as const,
+        kind: "text_range" as const,
+        locator: {
+          quote: "Confidential Information shall be protected.",
+          startOffset: secondIdx,
+          endOffset: secondIdx + "Confidential Information shall be protected.".length
+        },
+        quote: "Confidential Information shall be protected.",
+        versionNo: 1,
+        versionSha256: "a".repeat(64)
+      }
+      const shiftedDuplicateText = [
+        "Section 1: Confidential   Information shall be protected.",
+        "Middle commentary paragraph with extra text.",
+        "Section 9: Confidential   Information shall be protected."
+      ].join("\n")
+      const reanchoredSecond = reanchorLocator(nearSecondAnchor, duplicateText, shiftedDuplicateText, 2, "b".repeat(64))
+      expect(reanchoredSecond.status).toBe("reanchored")
+      expect(reanchoredSecond.locator.startOffset!).toBeGreaterThan(firstIdx + 30)
+
+      // 2. Atomic forkDocument copies anchors and replies
+      const orig = yield* docs.registerDocument(owner, {
+        matterId: matter.id,
+        relativePath: "Drafts/master.md",
+        title: "Master Agreement",
+        docType: "contract",
+        content: duplicateText
+      })
+      const origSha = orig.versions[0]!.sha256
+      const anchor = yield* docs.createAnchor(owner, {
+        documentId: orig.document.id,
+        kind: "text_range",
+        locator: { quote: "Section 1: Confidential Information shall be protected." },
+        title: "Section 1",
+        expectedSha256: origSha
+      })
+      yield* docs.replyToAnchor(owner, { anchorId: anchor.id, body: "Keep 5-year survival" })
+      const forked = yield* docs.forkDocument(owner, {
+        documentId: orig.document.id,
+        relativePath: "Drafts/master.fork.md",
+        title: "Master Fork"
+      })
+      const forkAnchors = yield* docs.listAnchors(owner, forked.document.id)
+      expect(forkAnchors).toHaveLength(1)
+      expect((forkAnchors[0]!.replies ?? []).some((r) => r.body === "Keep 5-year survival")).toBe(true)
+
+      // 3. listMerges & rejectMerge
+      const forkSave = yield* docs.commitNewVersion(owner, {
+        documentId: forked.document.id,
+        expectedSha256: forked.versions[0]!.sha256,
+        newBytes: Buffer.from(`${duplicateText}\nAdded Clause 10.`, "utf8"),
+        source: "editor"
+      })
+      expect(forkSave.versionNo).toBe(2)
+      const proposed = yield* docs.proposeMerge(owner, {
+        sourceDocumentId: forked.document.id,
+        targetDocumentId: orig.document.id,
+        summary: "Propose adding Clause 10"
+      })
+      const listedMerges = yield* docs.listMerges(owner, { matterId: matter.id })
+      expect(listedMerges.some((m) => m.id === proposed.id && m.status === "proposed")).toBe(true)
+      const rejectedMerge = yield* docs.rejectMerge(owner, { mergeId: proposed.id, reason: "Superseding revision" })
+      expect(rejectedMerge.status).toBe("rejected")
+
+      // 4. Viewer vs Editor adapter split + ApprovalRequired instead of ValidationFailed on approved saveSessionBytes
+      const realDocx = yield* docs.registerDocument(owner, {
+        matterId: matter.id,
+        relativePath: "Drafts/pleading.docx",
+        title: "Pleading",
+        docType: "pleading",
+        template: "docx"
+      })
+      const exportedPdf = yield* docs.exportDocumentPdf(owner, {
+        documentId: realDocx.document.id,
+        targetRelativePath: "Evidence/exhibit.pdf"
+      })
+      const pdfView = yield* editor.openSession(owner, {
+        documentId: exportedPdf.document.id,
+        readOnly: true,
+        mode: "view"
+      })
+      expect(pdfView.adapterId).toBe("mvryks.viewer.pdfjs")
+      yield* editor.closeSession(pdfView.token, owner)
+
+      const pdfEdit = yield* editor.openSession(owner, {
+        documentId: exportedPdf.document.id,
+        readOnly: false,
+        mode: "edit"
+      })
+      expect(pdfEdit.adapterId).toBe("mvryks.editor.euro-office")
+      yield* editor.closeSession(pdfEdit.token, owner)
+
+      const docxView = yield* editor.openSession(owner, {
+        documentId: realDocx.document.id,
+        readOnly: true,
+        mode: "view"
+      })
+      expect(docxView.adapterId).toBe("mvryks.viewer.mammoth")
+      yield* editor.closeSession(docxView.token, owner)
+
+      yield* docs.approveDocument(owner, {
+        documentId: orig.document.id,
+        expectedSha256: origSha,
+        targetLifecycleState: "lawyer_approved"
+      })
+      const agentEditApproved = yield* editor.openSession(agentOwner, {
+        documentId: orig.document.id,
+        readOnly: false,
+        mode: "edit"
+      })
+      const editedApprovedBytes = Buffer.from("Edited approved content", "utf8")
+      const saveErr = yield* Effect.flip(
+        editor.saveSessionBytes(agentOwner, {
+          token: agentEditApproved.token,
+          documentId: orig.document.id,
+          expectedSha256: origSha,
+          bytes: editedApprovedBytes
+        })
+      )
+      expect(saveErr._tag).toBe("ApprovalRequired")
+      expect((saveErr as { readonly contentHash?: string }).contentHash).toBe(
+        createHash("sha256").update(editedApprovedBytes).digest("hex")
+      )
+      yield* editor.closeSession(agentEditApproved.token, agentOwner)
+
+      // 5. VerificationService rejects detached anchor & target_sha256 drift at decide("verified") time
+      const drifted = yield* docs.registerDocument(owner, {
+        matterId: matter.id,
+        relativePath: "Drafts/drift.md",
+        title: "Drift Brief",
+        docType: "memo",
+        content: "Initial claim paragraph.\nUniqueAnchorClause\n"
+      })
+      const driftV1 = drifted.versions[0]!
+      const driftAnchor = yield* docs.createAnchor(owner, {
+        documentId: drifted.document.id,
+        kind: "text_range",
+        locator: { quote: "UniqueAnchorClause" },
+        title: "Anchor",
+        expectedSha256: driftV1.sha256
+      })
+      // Commit v2 deleting the anchored clause so driftAnchor becomes detached and target sha drifts
+      const driftV2 = yield* docs.commitNewVersion(owner, {
+        documentId: drifted.document.id,
+        expectedSha256: driftV1.sha256,
+        newBytes: Buffer.from("Completely replaced brief text.", "utf8"),
+        source: "editor"
+      })
+      const verReq = yield* verification.request(owner, {
+        matterId: matter.id,
+        subjectKind: "Document",
+        subjectId: drifted.document.id,
+        title: "Verify drifted doc",
+        claim: "Supported by clause",
+        targetVersionNo: 1,
+        targetSha256: driftV1.sha256
+      })
+      const detachedErr = yield* Effect.flip(
+        verification.submitEvidence(owner, {
+          verificationId: verReq.id,
+          sourceKind: "anchor",
+          documentId: drifted.document.id,
+          anchorId: driftAnchor.id,
+          versionNo: 2,
+          sha256: driftV2.sha256,
+          provenance: { source: "test" }
+        })
+      )
+      expect(detachedErr._tag).toBe("ValidationFailed")
+
+      // Submit valid document-hash evidence pointing to v1 sha, then try deciding verified when current version is v2 -> ValidationFailed
+      yield* verification.submitEvidence(owner, {
+        verificationId: verReq.id,
+        sourceKind: "document",
+        documentId: drifted.document.id,
+        versionNo: 1,
+        sha256: driftV1.sha256,
+        provenance: { source: "test" }
+      })
+      const decideDriftErr = yield* Effect.flip(
+        verification.decide(owner, {
+          verificationId: verReq.id,
+          decision: "verified",
+          rationale: "Should fail due to stale target sha vs latest document"
+        })
+      )
+      expect(decideDriftErr._tag).toBe("ValidationFailed")
+
+      // 6. maverick-legal profile dynamically includes LEGAL_ALLOWED_PREFIXES capabilities
+      const legalProfile = yield* profiles.getProfile("maverick-legal")
+      for (const prefix of ["document.diff", "document.fork", "document.applyMerge", "document.anchor.reply", "viewer.open", "editor.open", "verification.submitEvidence"]) {
+        expect(
+          legalProfile.capabilityAllowlist.some((allowed) =>
+            allowed === "*"
+              ? true
+              : allowed.endsWith(".")
+                ? prefix.startsWith(allowed)
+                : allowed.endsWith(".*")
+                  ? prefix.startsWith(allowed.slice(0, -1))
+                  : allowed === prefix
+          )
+        ).toBe(true)
+      }
+      expect((ALWAYS_DENIED_FOR_AGENTS as ReadonlyArray<string>).includes("approval.decide")).toBe(true)
+    }).pipe(Effect.provide(layer))
+  })
+
+  it(
+    "recovers pending D11 interrupt from SQLite 0019 across daemon restart and auto-reinvokes document.applyMerge with contentHash",
+    { timeout: 45_000 },
+    async () => {
+      const baseDir = makeTempDir("mvryks-d11-restart-")
+      const firmRoot = path.join(baseDir, "firm")
+      const dbPath = path.join(baseDir, "mvryks.sqlite")
+      const runtimeFile1 = path.join(baseDir, "runtime-1.json")
+      const runtimeFile2 = path.join(baseDir, "runtime-2.json")
+      const masterToken = "d11-restart-token"
+      const capturedTokenPath = path.join(baseDir, "worker-token.txt")
+      const mockRuntimePath = path.join(baseDir, "mock-d11-restart.mjs")
+
+      fs.writeFileSync(
+        mockRuntimePath,
+        `import fs from "node:fs";
+import http from "node:http";
+if (process.env.MVRYKS_MCP_TOKEN) {
+  fs.writeFileSync(${JSON.stringify(capturedTokenPath)}, process.env.MVRYKS_MCP_TOKEN, "utf8");
+}
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url || "/", "http://127.0.0.1");
+  if (req.method === "GET" && url.pathname === "/health") {
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ ok: true, pid: process.pid, session: { thinkingLevel: "off", isStreaming: false, isCompacting: false, steeringMode: "all", followUpMode: "one-at-a-time", sessionId: "sess_r", autoCompactionEnabled: false, messageCount: 0, pendingMessageCount: 0 } }));
+    return;
+  }
+  if (req.method === "GET" && url.pathname === "/events") {
+    res.writeHead(200, { "Content-Type": "text/event-stream" });
+    res.write(": connected\\n\\n");
+    return;
+  }
+  if (req.method === "POST" && url.pathname === "/sessions") {
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ ok: true, data: { sessionId: "sess_r", state: { thinkingLevel: "off", isStreaming: false, isCompacting: false, steeringMode: "all", followUpMode: "one-at-a-time", sessionId: "sess_r", autoCompactionEnabled: false, messageCount: 0, pendingMessageCount: 0 } } }));
+    return;
+  }
+  if (req.method === "POST" && url.pathname === "/sessions/current/runs") {
+    res.writeHead(202, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ ok: true, data: { runId: "run_r1", sessionId: "sess_r", status: "running", prompt: "", error: null, startedAt: new Date().toISOString(), finishedAt: null } }));
+    return;
+  }
+  res.writeHead(200, { "Content-Type": "application/json" });
+  res.end(JSON.stringify({ ok: true, data: {} }));
+});
+server.listen(0, "127.0.0.1", () => {
+  const addr = server.address();
+  const port = typeof addr === "object" && addr ? addr.port : 0;
+  process.stdout.write(JSON.stringify({ type: "maverick_control_ready", pid: process.pid, port, baseUrl: "http://127.0.0.1:" + port }) + "\\n");
+});
+`,
+        "utf8"
+      )
+
+      const prevAllow = process.env.MVRYKS_ALLOW_UNSANDBOXED_WORKERS
+      process.env.MVRYKS_ALLOW_UNSANDBOXED_WORKERS = "1"
+      const daemonFiber1 = Effect.runFork(
+        runServiceDaemon({
+          dbPath,
+          port: 0,
+          runtimeFile: runtimeFile1,
+          token: masterToken,
+          maverickCliPath: mockRuntimePath
+        })
+      )
+
+      let approvalId = ""
+      let targetDocId = ""
+      let forkedBytesSha = ""
+      let ownerToken = ""
+
+      try {
+        const discovery1 = await waitFor(() => readRuntimeDiscovery(runtimeFile1))
+        const baseUrl1 = `http://127.0.0.1:${discovery1.port}`
+        const boot1 = makeMvryksTransportClient({ baseUrl: baseUrl1, token: masterToken })
+        await boot1.promise.executeCapability({
+          capability: "workspace.init",
+          payload: {
+            firmName: "Restart Chambers",
+            rootPath: firmRoot,
+            ownerHandle: "owner",
+            ownerDisplayName: "Owner"
+          }
+        })
+        ownerToken = fs.readFileSync(path.join(baseDir, "user.token"), "utf8").trim()
+        const ownerClient1 = makeMvryksTransportClient({ baseUrl: baseUrl1, token: ownerToken })
+        const matter = (await ownerClient1.promise.executeCapability({
+          capability: "matter.open",
+          payload: { title: "Merge Restart Case" }
+        })) as { id: string }
+
+        const targetDoc = (await ownerClient1.promise.executeCapability({
+          capability: "document.register",
+          payload: {
+            matterId: matter.id,
+            relativePath: "Drafts/target.txt",
+            title: "Target",
+            docType: "contract",
+            bytesBase64: Buffer.from("Base target text", "utf8").toString("base64")
+          }
+        })) as { document: { id: string }; versions: ReadonlyArray<{ sha256: string }> }
+        targetDocId = targetDoc.document.id
+        const targetV1Sha = targetDoc.versions[0]!.sha256
+
+        await ownerClient1.promise.executeCapability({
+          capability: "document.approve",
+          payload: {
+            documentId: targetDocId,
+            expectedSha256: targetV1Sha,
+            targetLifecycleState: "lawyer_approved"
+          }
+        })
+
+        const forked = (await ownerClient1.promise.executeCapability({
+          capability: "document.fork",
+          payload: { documentId: targetDocId, relativePath: "Drafts/target.fork.txt", title: "Target Fork" }
+        })) as { document: { id: string }; versions: ReadonlyArray<{ sha256: string }> }
+        const mergedText = Buffer.from("Merged approved text v2", "utf8")
+        forkedBytesSha = createHash("sha256").update(mergedText).digest("hex")
+        const forkedSave = (await ownerClient1.promise.executeCapability({
+          capability: "document.saveBytes",
+          payload: {
+            documentId: forked.document.id,
+            expectedSha256: forked.versions[0]!.sha256,
+            bytesBase64: mergedText.toString("base64")
+          }
+        })) as { versionNo: number }
+        const merge = (await ownerClient1.promise.executeCapability({
+          capability: "document.proposeMerge",
+          payload: {
+            sourceDocumentId: forked.document.id,
+            targetDocumentId: targetDocId,
+            summary: `Merge approved doc v${forkedSave.versionNo}`
+          }
+        })) as { id: string }
+
+        await ownerClient1.promise.executeCapability({
+          capability: "agent.assign",
+          payload: {
+            profileId: "maverick-legal",
+            matterIds: [matter.id],
+            startWorker: true,
+            enforceOsIsolation: false
+          }
+        })
+        const workerToken = fs.readFileSync(capturedTokenPath, "utf8").trim()
+        const mcpInit = await fetch(`${baseUrl1}/mcp`, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${workerToken}`,
+            "Content-Type": "application/json",
+            Accept: "application/json, text/event-stream"
+          },
+          body: JSON.stringify({
+            jsonrpc: "2.0",
+            id: 1,
+            method: "initialize",
+            params: { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "restart-test", version: "1.0.0" } }
+          })
+        })
+        const mcpSessionId = mcpInit.headers.get("mcp-session-id")
+        const mcpHeaders: Record<string, string> = {
+          Authorization: `Bearer ${workerToken}`,
+          "Content-Type": "application/json",
+          Accept: "application/json, text/event-stream",
+          ...(mcpSessionId ? { "mcp-session-id": mcpSessionId } : {})
+        }
+        await fetch(`${baseUrl1}/mcp`, {
+          method: "POST",
+          headers: mcpHeaders,
+          body: JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized", params: {} })
+        })
+
+        // Trigger ApprovalRequired on document.applyMerge -> persisted in SQLite approvals via 0019
+        const mergeAttempt = await fetch(`${baseUrl1}/mcp`, {
+          method: "POST",
+          headers: mcpHeaders,
+          body: JSON.stringify({
+            jsonrpc: "2.0",
+            id: 2,
+            method: "tools/call",
+            params: {
+              name: "document_apply_merge",
+              arguments: { mergeId: merge.id, expectedTargetSha256: targetV1Sha }
+            }
+          })
+        })
+        expect(mergeAttempt.status).toBe(200)
+        expect(await mergeAttempt.text()).toContain("ApprovalRequired")
+
+        let pendingId: string | null = null
+        for (let attempt = 0; attempt < 40 && !pendingId; attempt += 1) {
+          const list = (await ownerClient1.promise.executeCapability({
+            capability: "approval.list",
+            payload: { status: "pending" }
+          })) as ReadonlyArray<{ id: string; interruptId?: string | null }>
+          pendingId = list.find((a) => Boolean(a.interruptId))?.id ?? null
+          if (!pendingId) await new Promise((resolve) => setTimeout(resolve, 40))
+        }
+        expect(pendingId).toBeTruthy()
+        approvalId = pendingId!
+      } finally {
+        await Effect.runPromise(Fiber.interrupt(daemonFiber1))
+      }
+
+      // Start fresh daemon #2 pointing at the SAME SQLite dbPath -> no in-memory pendingInterrupts map!
+      const daemonFiber2 = Effect.runFork(
+        runServiceDaemon({
+          dbPath,
+          port: 0,
+          runtimeFile: runtimeFile2,
+          token: masterToken,
+          maverickCliPath: mockRuntimePath
+        })
+      )
+      try {
+        const discovery2 = await waitFor(() => readRuntimeDiscovery(runtimeFile2))
+        const baseUrl2 = `http://127.0.0.1:${discovery2.port}`
+        const ownerToken2 = fs.readFileSync(path.join(baseDir, "user.token"), "utf8").trim()
+        const ownerClient2 = makeMvryksTransportClient({ baseUrl: baseUrl2, token: ownerToken2 })
+        const sseCtrl2 = new AbortController()
+        const res2 = await fetch(`${baseUrl2}/events`, {
+          headers: { Authorization: `Bearer ${ownerToken2}` },
+          signal: sseCtrl2.signal
+        })
+        const reader2 = res2.body!.getReader()
+        const decoder2 = new TextDecoder()
+        const events2: Array<Record<string, unknown>> = []
+        let connected2 = false
+        const pump2 = (async () => {
+          let buf = ""
+          while (!sseCtrl2.signal.aborted) {
+            const { value, done } = await reader2.read()
+            if (done) break
+            buf += decoder2.decode(value, { stream: true })
+            if (buf.includes(": connected")) connected2 = true
+            const frames = buf.split(/\r?\n\r?\n/)
+            buf = frames.pop() ?? ""
+            for (const f of frames) {
+              for (const line of f.split(/\r?\n/)) {
+                if (!line.startsWith("data:")) continue
+                try {
+                  const parsed = JSON.parse(line.slice(5).trim()) as {
+                    channel?: string
+                    event?: Record<string, unknown>
+                  }
+                  if (parsed.channel === "agui" && parsed.event) events2.push(parsed.event)
+                } catch {
+                  // ignore
+                }
+              }
+            }
+          }
+        })().catch(() => undefined)
+        await waitFor(() => (connected2 ? true : null))
+
+        // Decide on daemon #2 -> recovers interrupt from SQLite 0019, auto-reinvokes document.applyMerge with contentHash!
+        await ownerClient2.promise.executeCapability({
+          capability: "approval.decide",
+          payload: {
+            approvalId,
+            decision: "approved",
+            rationale: "Approved across daemon restart"
+          }
+        })
+
+        const resumed2 = await waitFor(() =>
+          events2.find((e) => e.type === "RUN_RESUMED" && e.approvalId === approvalId)
+        )
+        expect(resumed2.decision).toBe("approved")
+
+        const hist = (await ownerClient2.promise.executeCapability({
+          capability: "document.history",
+          payload: { documentId: targetDocId }
+        })) as { versions: ReadonlyArray<{ versionNo: number; sha256: string; approvalId: string | null }> }
+        expect(hist.versions).toHaveLength(2)
+        expect(hist.versions[0]!.versionNo).toBe(2)
+        expect(hist.versions[0]!.sha256).toBe(forkedBytesSha)
+        expect(hist.versions[0]!.approvalId).toBe(approvalId)
+
+        sseCtrl2.abort()
+        await pump2
+      } finally {
+        if (prevAllow === undefined) delete process.env.MVRYKS_ALLOW_UNSANDBOXED_WORKERS
+        else process.env.MVRYKS_ALLOW_UNSANDBOXED_WORKERS = prevAllow
+        await Effect.runPromise(Fiber.interrupt(daemonFiber2))
       }
     }
   )

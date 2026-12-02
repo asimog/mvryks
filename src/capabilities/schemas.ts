@@ -372,6 +372,19 @@ export const DocumentApplyMergeOutputSchema = Schema.Struct({
   version: DocumentVersion
 })
 
+export const DocumentMergeListInputSchema = Schema.Struct({
+  documentId: Schema.optional(Schema.String),
+  matterId: Schema.optional(Schema.String),
+  status: Schema.optional(Schema.Literals(["proposed", "applied", "rejected"]))
+})
+
+export const DocumentMergeListOutputSchema = Schema.Array(DocumentMerge)
+
+export const DocumentMergeRejectInputSchema = Schema.Struct({
+  mergeId: Schema.String,
+  reason: Schema.optional(Schema.String)
+})
+
 // ---------------------------------------------------------------------------
 // Audit
 // ---------------------------------------------------------------------------
@@ -529,7 +542,9 @@ export const EditorModeSchema = Schema.Literals(["view", "edit", "annotate", "co
 
 export const EditorOpenInputSchema = Schema.Struct({
   documentId: Schema.String,
-  readOnly: Schema.optional(Schema.Boolean)
+  readOnly: Schema.optional(Schema.Boolean),
+  mode: Schema.optional(Schema.Literals(["view", "edit"])),
+  approvalId: Schema.optional(Schema.String)
 })
 
 export const EditorOpenOutputSchema = Schema.Struct({
@@ -548,7 +563,8 @@ export const EditorSaveInputSchema = Schema.Struct({
   token: Schema.String,
   documentId: Schema.String,
   expectedSha256: Schema.String,
-  bytesBase64: Schema.String
+  bytesBase64: Schema.String,
+  approvalId: Schema.optional(Schema.String)
 })
 
 export const EditorTokenInputSchema = Schema.Struct({

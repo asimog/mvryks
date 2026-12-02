@@ -15,8 +15,10 @@ import {
   documentForkContract,
   documentHistoryContract,
   documentListContract,
+  documentListMergesContract,
   documentProposeMergeContract,
   documentRegisterContract,
+  documentRejectMergeContract,
   documentResolvePathContract,
   documentSaveBytesContract,
   documentSyncContract
@@ -176,6 +178,23 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
         expectedTargetSha256: input.expectedTargetSha256,
         ...(input.approvalId !== undefined ? { approvalId: input.approvalId } : {}),
         ...(assignment !== undefined ? { assignment } : {})
+      })
+    )
+  ),
+  defineExecutable(documentListMergesContract, ({ input, actor }) =>
+    DocumentService.use((s) =>
+      s.listMerges(requireActor(actor, "document.merge.list"), {
+        ...(input.documentId !== undefined ? { documentId: input.documentId } : {}),
+        ...(input.matterId !== undefined ? { matterId: input.matterId } : {}),
+        ...(input.status !== undefined ? { status: input.status } : {})
+      })
+    )
+  ),
+  defineExecutable(documentRejectMergeContract, ({ input, actor }) =>
+    DocumentService.use((s) =>
+      s.rejectMerge(requireActor(actor, "document.merge.reject"), {
+        mergeId: input.mergeId,
+        ...(input.reason !== undefined ? { reason: input.reason } : {})
       })
     )
   )

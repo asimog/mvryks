@@ -9,6 +9,8 @@ import type {
   DocVersionItem,
   DocumentAnchorItem,
   DocumentAnchorReplyItem,
+  DocumentDiffItem,
+  DocumentMergeItem,
   EditorAdapterItem,
   EditorRefItem,
   LegalContext,
@@ -177,6 +179,41 @@ export interface DesktopClient {
       readonly anchorId: string
       readonly resolved?: boolean
     }) => Promise<DocumentAnchorItem>
+    readonly diff: (input: {
+      readonly actor: string
+      readonly documentId: string
+      readonly baseVersionNo?: number
+      readonly targetVersionNo?: number
+      readonly targetDocumentId?: string
+    }) => Promise<DocumentDiffItem>
+    readonly fork: (input: {
+      readonly actor: string
+      readonly documentId: string
+      readonly relativePath: string
+      readonly title?: string
+    }) => Promise<{ readonly document: DocItem }>
+    readonly proposeMerge: (input: {
+      readonly actor: string
+      readonly sourceDocumentId: string
+      readonly targetDocumentId: string
+      readonly summary?: string
+    }) => Promise<DocumentMergeItem>
+    readonly applyMerge: (input: {
+      readonly actor: string
+      readonly mergeId: string
+      readonly expectedTargetSha256: string
+      readonly approvalId?: string
+    }) => Promise<{ readonly merge: DocumentMergeItem; readonly version: DocVersionItem }>
+    readonly mergeList: (input: {
+      readonly actor: string
+      readonly documentId?: string
+      readonly matterId?: string
+    }) => Promise<ReadonlyArray<DocumentMergeItem>>
+    readonly mergeReject: (input: {
+      readonly actor: string
+      readonly mergeId: string
+      readonly reason?: string
+    }) => Promise<DocumentMergeItem>
     readonly openOs: (input: { readonly actor: string; readonly documentId: string }) => Promise<unknown>
     readonly pickFile: () => Promise<PickedDocumentBytes | null>
   }
@@ -255,16 +292,26 @@ export interface DesktopClient {
       readonly actor: string
       readonly documentId: string
       readonly readOnly?: boolean
+      readonly mode?: "view" | "edit"
+      readonly approvalId?: string
     }) => Promise<OpenEditorSession>
+    readonly getBinary: (input: { readonly token: string }) => Promise<Uint8Array>
     readonly save: (input: {
       readonly token: string
       readonly actor: string
       readonly documentId: string
       readonly expectedSha256: string
       readonly bytes: Uint8Array
+      readonly approvalId?: string
     }) => Promise<DocVersionItem>
     readonly close: (input: { readonly token: string }) => Promise<void>
     readonly adapters: (input: { readonly actor: string; readonly format?: string }) => Promise<ReadonlyArray<EditorAdapterItem>>
+  }
+  readonly browser: {
+    readonly fetchUrlBytes: (input: { readonly url: string }) => Promise<{
+      readonly contentType: string
+      readonly bytes: Uint8Array
+    }>
   }
   readonly events: {
     readonly onAguiEvent: (listener: (event: unknown) => void) => () => void
@@ -338,6 +385,12 @@ export function createDesktopClient(bridge: MvryksBridge): DesktopClient {
       anchorList: defineCommand(bridge, capabilityChannel("document.anchor.list")),
       anchorReply: defineCommand(bridge, capabilityChannel("document.anchor.reply")),
       anchorResolve: defineCommand(bridge, capabilityChannel("document.anchor.resolve")),
+      diff: defineCommand(bridge, capabilityChannel("document.diff")),
+      fork: defineCommand(bridge, capabilityChannel("document.fork")),
+      proposeMerge: defineCommand(bridge, capabilityChannel("document.proposeMerge")),
+      applyMerge: defineCommand(bridge, capabilityChannel("document.applyMerge")),
+      mergeList: defineCommand(bridge, capabilityChannel("document.merge.list")),
+      mergeReject: defineCommand(bridge, capabilityChannel("document.merge.reject")),
       openOs: (input) => bridge.openDocumentInOs(input),
       pickFile: () => bridge.pickDocumentFile()
     },
@@ -366,9 +419,22 @@ export function createDesktopClient(bridge: MvryksBridge): DesktopClient {
     },
     editor: {
       open: (input) => bridge.openEditor(input),
+      getBinary: (input) => bridge.getEditorBinary(input),
       save: (input) => bridge.saveEditor(input),
       close: (input) => bridge.closeEditor(input),
       adapters: defineCommand(bridge, capabilityChannel("editor.adapters"))
+    },
+    browser: {
+      fetchUrlBytes: async (input) => {
+        if (bridge.fetchUrlBytes) {
+          return await bridge.fetchUrlBytes(input)
+        }
+        const res = await fetch(input.url)
+        if (!res.ok) throw new Error(`Failed to fetch URL (${res.status})`)
+        const contentType = res.headers.get("content-type") ?? "application/octet-stream"
+        const ab = await res.arrayBuffer()
+        return { contentType, bytes: new Uint8Array(ab) }
+      }
     },
     events: {
       onAguiEvent: (listener) => bridge.onAguiEvent(listener)

@@ -26,6 +26,7 @@ import {
   makeId
 } from "../domain/ids.ts"
 import type { Role } from "../domain/models.ts"
+import { LEGAL_ALLOWED_PREFIXES } from "../domain/policyRules.ts"
 import { ActorService } from "./ActorService.ts"
 import { AuditService } from "./AuditService.ts"
 import { requireMatterAccess, requireOwner } from "./Authorization.ts"
@@ -106,45 +107,7 @@ const BUILTIN_PROFILE_DEFINITIONS: ReadonlyArray<AssignmentProfileDefinition> = 
     description:
       "Legal matter worker with brokered matter document access, research, drafting in agent_working, and Review Table capabilities.",
     workspaceMode: "matter",
-    capabilityAllowlist: [
-      "matter.list_assigned_files",
-      "matter.read_evidence",
-      "matter.read_document",
-      "matter.extract_text",
-      "matter.create_draft",
-      "matter.edit_own_draft",
-      "matter.propose_document_change",
-      "matter.submit_for_approval",
-      "matter.get",
-      "matter.list",
-      "matter.context",
-      "matter.resolveContext",
-      "matter.summarize",
-      "matter.folder",
-      "note.add",
-      "note.list",
-      "task.list",
-      "task.today",
-      "hearing.list",
-      "calendar.upcoming",
-      "document.list",
-      "document.history",
-      "document.register",
-      "document.commitVersion",
-      "document.saveBytes",
-      "document.exportPdf",
-      "jobs.submit",
-      "jobs.list",
-      "jobs.get",
-      "jobs.result",
-      "approval.request",
-      "approval.list",
-      "codemode.run.start",
-      "codemode.run.finish",
-      "capabilities.list",
-      "today.queue",
-      "workspace.status"
-    ],
+    capabilityAllowlist: [...LEGAL_ALLOWED_PREFIXES],
     policyRuleset: "legal-default-v1",
     defaultSkills: ["matter-intake", "matter-briefing"],
     instructionSummary:
@@ -481,8 +444,10 @@ export class AssignmentProfileService extends Context.Service<
         }
 
         const requestedCaps = input.capabilities?.length
-          ? input.capabilities.filter((cap) =>
-              profile.capabilityAllowlist.includes("*") || profile.capabilityAllowlist.includes(cap)
+          ? input.capabilities.filter(
+              (cap) =>
+                profile.capabilityAllowlist.includes("*") ||
+                profile.capabilityAllowlist.some((p) => (p.endsWith(".") ? cap.startsWith(p) : p === cap))
             )
           : [...profile.capabilityAllowlist]
 

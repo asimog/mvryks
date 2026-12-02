@@ -31,6 +31,7 @@ describe("Step 4: MatterWorkspace, Documents, Editor and ReviewTables features",
       expect(calls.some((call) => call.channel === "editor:open")).toBe(true)
     })
 
+    fireEvent.click(screen.getByRole("button", { name: "Files & Documents" }))
     fireEvent.click(screen.getByRole("button", { name: "Import file…" }))
     await waitFor(() => {
       expect(calls.filter((call) => call.channel === capabilityChannel("document.register"))).toHaveLength(2)
@@ -47,6 +48,7 @@ describe("Step 4: MatterWorkspace, Documents, Editor and ReviewTables features",
       expect(calls.some((call) => call.channel === capabilityChannel("knowledge.status"))).toBe(true)
     })
 
+    fireEvent.click(screen.getByRole("button", { name: "Overview" }))
     fireEvent.click(screen.getByRole("button", { name: "CaseManager" }))
     await screen.findByText(/Signed on Jan 1/)
     fireEvent.click(screen.getByRole("button", { name: "Propose summary" }))

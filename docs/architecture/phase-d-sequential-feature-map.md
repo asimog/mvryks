@@ -1,7 +1,7 @@
 # Maverick — Canonical Sequential Feature Map
 
 **Date:** 2026-12-02  
-**Status:** Phase D execution roadmap — adoption pending owner approval  
+**Status:** Phase D adopted execution roadmap (2026-12-03).  
 **Architecture:** `docs/architecture/phase-d-canonical-architecture.md`  
 **Decision register:** `docs/architecture/phase-d-decision-register.md`  
 **Exception policy:** `docs/architecture/architecture-exceptions.md`  

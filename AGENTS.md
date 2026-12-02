@@ -13,9 +13,18 @@
 
 ## Canonical documentation & reference sources
 
-**`docs/architecture/dune-phase-1-evaluation.md` is the sole authoritative specification.**
-It is the only document that may drive architecture, implementation, roadmap or review decisions.
-Read it before starting any phase or slice.
+**`docs/architecture/README.md` is the documentation entrypoint.**
+Read the Canonical Planned Architecture and Decision Register before starting any phase or slice. The Feature Map defines execution order. The Exception Register is the only valid mechanism for a controlled deviation.
+
+Current canonical documents:
+
+- `docs/architecture/phase-d-canonical-architecture.md` — target architecture
+- `docs/architecture/phase-d-decision-register.md` — full decision rationale (`D-01`–`D-57`)
+- `docs/architecture/phase-d-sequential-feature-map.md` — ordered roadmap (`FM-00.1`–`FM-28.0`)
+- `docs/architecture/architecture-exceptions.md` — controlled deviations
+- `docs/architecture/phase-d-exploration-report.md` — evidence and scenario report
+
+`docs/archive/architecture/dune-phase-1-evaluation.md` is historical only, not current authority.
 
 - **Vendored reference source trees (read, never guess):**
   - `repos/effect/` — Effect v4 (`effect@4.1.7`) full source (`packages/effect/src`, `packages/platform/node`, `packages/sql/sqlite-node`, etc.). Inspect real implementations and patterns here rather than guessing APIs.

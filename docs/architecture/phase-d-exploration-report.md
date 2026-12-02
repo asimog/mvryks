@@ -3,10 +3,10 @@
 **Date:** 2026-12-02  
 **Repository:** `mvryks` (`master`)  
 **Scope:** Post-Slices 1–6 baseline, Slice 7, Phase 1 product scope, Harvey benchmark  
-**Status:** Phase D planning artifact — adoption pending owner approval  
+**Status:** Phase D adopted exploration and evidence report (2026-12-03).  
 **Decision register:** `docs/architecture/phase-d-decision-register.md`  
 **Exception policy:** `docs/architecture/architecture-exceptions.md`  
-**Relationship to Phase 1:** `docs/architecture/dune-phase-1-evaluation.md` remains the current authoritative baseline until this document and the Canonical Planned Architecture are formally adopted. This document does not modify source code.
+**Relationship to Phase 1:** `docs/archive/architecture/dune-phase-1-evaluation.md` is historical baseline only. The Phase D canonical documents are the current target. This report does not modify source code.
 
 **Deliverable map:** §1 executive assessment · §2 product inventory · §3 repository evidence · §4 philosophy · §5 45 questions · §6 core/extension · §7 legal knowledge · §8 cross-domain mapping · §9 domain model · §10 capability/intelligence · §11 vault/conversation/context · §12 documents/editor · §13 Dune/enforcement · §14 scenario summary · §15 simplification · §16 Harvey benchmark · §17 evolution plan · §18 conclusion.
 
@@ -1044,7 +1044,7 @@ These are the only remaining material questions. They are implementation/spec ch
 
 ### 17.9 Documentation deprecation
 
-`docs/architecture/dune-phase-1-evaluation.md` is a historical baseline audit (commit `13b5874`). After Phase D adoption, it must be archived under `docs/archive/architecture/` with a deprecation/redirect note, `AGENTS.md` must point to the Phase D canonical documents, and `docs/architecture/README.md` must list current vs historical sources. Do not keep a document labelled authoritative while it embeds a stale baseline audit.
+`docs/archive/architecture/dune-phase-1-evaluation.md` is the archived historical baseline audit (commit `13b5874`). It has been moved under `docs/archive/architecture/`; `AGENTS.md` and `README.md` point to the Phase D canonical documents; `docs/architecture/README.md` lists current vs historical sources. Phase 1 is no longer authoritative.
 
 ### 17.10 Central design answer
 

@@ -30,4 +30,4 @@ npm run check
 - `packages/client-framework/` — Typed client store primitives shared with desktop UI
 - `apps/desktop/` — Decoupled Electron + React 3-pane desktop client
 - `tools/` — Codegen (`generate-capabilities.mjs`) and mechanical boundary checkers
-- `docs/architecture/dune-phase-1-evaluation.md` — Sole authoritative Phase 1 specification
+- `docs/architecture/` - Canonical Phase D architecture, decision register, feature map, exception register, and evidence report (entrypoint: `docs/architecture/README.md`)

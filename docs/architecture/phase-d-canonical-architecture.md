@@ -1,8 +1,8 @@
 # Maverick — Canonical Planned Architecture
 
 **Date:** 2026-12-02  
-**Status:** Phase D target-architecture blueprint — adoption pending owner approval  
-**Supersedes:** nothing by itself. `docs/architecture/dune-phase-1-evaluation.md` remains the current baseline until this document is formally adopted.  
+**Status:** Phase D canonical target architecture — adopted 2026-12-03. Phase 1 is archived historical.  
+**Supersedes:** `docs/archive/architecture/dune-phase-1-evaluation.md` (historical baseline).  
 **Reasoning record:** `docs/architecture/phase-d-exploration-report.md`  
 **Decision register:** `docs/architecture/phase-d-decision-register.md`  
 **Exception policy:** `docs/architecture/architecture-exceptions.md`  
@@ -1237,7 +1237,7 @@ Definition of done for a capability:
 1. Owner reviews Phase D report, this architecture, and the feature map.
 2. Resolve any remaining product choices listed in the report.
 3. Adopt this document as the target architecture; update `AGENTS.md` references and Phase 1 status.
-4. Archive `docs/architecture/dune-phase-1-evaluation.md` to `docs/archive/architecture/` with a deprecation/redirect note; it remains historical, not current authority.
+4. Phase 1 has been archived at `docs/archive/architecture/dune-phase-1-evaluation.md`; it remains historical, not current authority.
 5. Add `docs/architecture/README.md` pointing to the Phase D canonical docs and exception register.
 6. Implement the Slice 0 authority/integrity corrections.
 7. Execute Slice 7 and the sequential feature map.

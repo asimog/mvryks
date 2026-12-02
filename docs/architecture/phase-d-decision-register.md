@@ -1371,7 +1371,7 @@ These decisions were added after the read-only Effect audit and Dune ownership a
 - **B. Deprecate Phase 1 immediately.** Pros: clean. Cons: loses baseline before Phase D adoption. **Rejected.**
 - **C. Adopt Phase D, then archive Phase 1.** Pros: continuity. Cons: one adoption step. **Accepted.**
 
-**Evidence.** 127 capabilities in 22 legacy files; no feature map/E2E; `dune-phase-1-evaluation.md` embeds commit `13b5874`.
+**Evidence.** 127 capabilities in 22 legacy files; no feature map/E2E; `docs/archive/architecture/dune-phase-1-evaluation.md` embeds commit `13b5874`.
 
 **Consequences.** Step 7 includes platform + migration + verification; Phase 1 becomes historical.
 

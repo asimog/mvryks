@@ -8,7 +8,7 @@
 **Verification at audit:** `npm run typecheck` ✅ · `npm run lint` ✅ · `npm test` ✅ (6 files / 26 tests)  
 **Document status:** final Phase 1 evaluation. No source code was changed.  
 **Decision:** **ADOPT**.  
-**Supersedes:** this document is the single Phase 1 architecture source. `docs/architecture.md`, `docs/implementation/implementation-status.md` and the stage plans are archived after acceptance to prevent documentation drift.
+**Supersedes:** this document is the single Phase 1 architecture source. Deprecated legacy docs (`architecture.md` and `implementation/`) live under `docs/archive/` for history only.
 
 > **What this document is for:** it is self-contained enough to generate implementation specifications, work packages and agent prompts directly. Every accepted decision has a stable `D` number, every implementation-status item is mapped to a phase, and every architectural rule is written as an invariant or a mechanical check.
 
@@ -906,18 +906,25 @@ Detailed findings and IDs: §4.4–§4.5 and §4.9.
 
 ### 9.6 Sequence
 
-| Step | Goal | Exit criteria |
-|---|---|---|
-| 0 | Security stop-the-bleeding | Tests for B1–B4, G4/G13/G14/G15, path/token fixes |
-| 1 | One persistence owner | Only daemon imports DB; CLI/MCP proxy |
-| 2 | One contract + generated composition | `check:contracts` passes; no false CLI commands |
-| 3 | Pilot features (`documents`, `matters`, `review-tables`) | No cross-feature internal imports; cycle-free |
-| 4 | Desktop rewrite + Client | Renderer typechecked; useEffect allowlist; Testing Library |
-| 5 | Agent boundary | Per-worker credentials; one start path; typed events; loadout |
-| 6 | Workload #1/#2 | Anchors + verification E2E |
-| 7 | Remaining features + CI/E2E | `npm run check` covers app/runtime/renderer; feature map |
+| Step | Goal | Status | Exit criteria |
+|---|---|---|---|
+| 0 | Security stop-the-bleeding | **Done** | Tests for B1–B4, G4/G13/G14/G15, path/token fixes |
+| 1 | One persistence owner | **Done** | Only daemon imports DB; CLI/MCP proxy (`check:db-owner`) |
+| 2 | One contract + generated composition | **Done** | `check:contracts` passes (`183` capabilities, `185` CLI commands, `51` MCP tools); `check:generated` passes (`39` artifacts) |
+| 3 | Pilot features (`documents`, `matters`, `review-tables`) | **Done** | No cross-feature internal imports; cycle-free (`check:features`) |
+| 4 | Desktop rewrite + Client | **Done** | 3-pane Always-Chat UI (Tailwind v4, Radix UI, `react-resizable-panels`), `@mvryks/client-framework`, `check:renderer` + Testing Library |
+| 5 | Agent boundary | **Done** | Per-worker credentials, single worker-start path, typed `src/runtime/` control contract, `expandTools` role-policy loadout |
+| 6 | Workload #1/#2 & Remediation | **Done** | Anchors + replies, atomic fork/diff/merge, 3-way viewer/editor split (`viewer.engine.*` vs `editor.engine.*`), `verification`, persistent SQLite D11 interrupts (`0019`) + restart recovery |
+| 7 | Remaining features + CI/E2E | **Remaining** | Migrate remaining capabilities from `src/capabilities/domains/` into `src/features/*`, generate feature map, add Electron/runtime E2E CI gates |
 
 Dependencies: Step 0 before data changes; 1/2 before feature moves; 3 before desktop; 5 before verification.
+
+#### Current Implementation Status (post-Step 6)
+
+- **Done:** Steps 0–6 complete on `main` (verified by `npm run check`: `typecheck`, `lint`, `check:arch`, `check:features`, `check:renderer`, `check:contracts`, `check:generated`, and 19 test files / 101 tests). Implemented feature slices under `src/features/`: `documents`, `matters`, `review-tables`, `editor`, `verification`.
+- **Remaining (Step 7):**
+  - Finalize and lock the remaining legal feature slice map (e.g., `workspace`/`firm`, `clients`, `parties`, `research`, `knowledge`, `tasks`/`calendar`, `threads`, `approvals`, `jobs`/`agents`) and migrate all remaining capabilities out of `src/capabilities/domains/` into `src/features/<name>/`.
+  - Add generated feature map output in `tools/generate-capabilities.mjs` and extend `npm run check` / CI with live Electron + runtime E2E flows.
 
 ### 9.7 Risks
 

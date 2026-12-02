@@ -5,22 +5,17 @@
 ## Technology direction
 
 - **Language & runtime:** TypeScript 7 (`@effect/tsgo` LSP + strict `oxlint` with custom architectural plugin `tools/oxlint-mvryks-plugin.mjs`), Node.js (>=22.19).
-- **Application layer:** Effect TS v4 (`effect`, `@effect/platform-node`, `@effect/sql-sqlite-node`) for the long-lived `mvryks` daemon (`src/service/Server.ts`), canonical capability catalogue (`src/capabilities/`), typed `HttpApi` + SSE transport (`src/transport/`), single public `mvryks` CLI (`src/cli/`), and MCP server (`src/mcp/`).
-- **Database:** Local SQLite (`node:sqlite` via Effect SQL); forward migrations (`SqliteMigrator` in `src/db/migrations/`).
-- **Agent runtime:** `packages/maverick-runtime/` embeds the **Pi 1.7.0 SDK** (`packages/maverick/`, plain Pi TypeScript—no Effect TS inside Maverick—and **no Codex App Server/CLI**), supervised by `MaverickSupervisor` over the typed HTTP/SSE Runtime Control Contract and isolated per assignment via `WorkerIsolationProvider`.
-- **Interfaces:** Single public CLI (`mvryks`), MCP (`effect/ai` `McpServer`), and decoupled Electron + React desktop (`apps/desktop/`, connecting to `mvryks` via `src/transport/Client.ts` with zero in-process SQLite).
-- **Documents & files:** Ordinary local folders and SMB network shares; embedded Euro-Office 9.3.8 (reduced local build).
+- **Application layer:** Effect TS v4 (`effect`, `@effect/platform-node`, `@effect/sql-sqlite-node`) for the long-lived `mvryks` daemon (`src/service/Server.ts`), canonical capability catalogue (`src/capabilities/` + `src/features/*/contract.ts`), typed `HttpApi` + SSE transport (`src/transport/`), single public `mvryks` CLI (`src/cli/`), and MCP server (`src/mcp/`).
+- **Database:** Local SQLite (`node:sqlite` via Effect SQL); forward migrations (`SqliteMigrator` in `src/db/migrations/`, currently through `0019_persistent_approval_interrupts`).
+- **Agent runtime:** `packages/maverick-runtime/` embeds the **Pi 1.7.0 SDK** (`packages/maverick/`, plain Pi TypeScript—no Effect TS inside Maverick—and **no Codex App Server/CLI**), supervised by `MaverickSupervisor` over the typed HTTP/SSE Runtime Control Contract (`src/runtime/`) and isolated per assignment via `WorkerIsolationProvider`.
+- **Interfaces:** Single public CLI (`mvryks`), MCP (`effect/ai` `McpServer`), and decoupled Electron + React desktop (`apps/desktop/` using `@mvryks/client-framework`, Tailwind CSS v4, Radix UI, `react-resizable-panels`, and `pdfjs-dist` in a 3-pane Always-Chat layout connecting to `mvryks` via `src/transport/Client.ts` with zero in-process SQLite).
+- **Documents & files:** Ordinary local folders and SMB network shares, with 3-way separation: pure-JS extraction (`FileBrokerService`/`KnowledgeService`), lightweight read-only viewing (`viewer.engine.*`: `pdfjs-dist`, `mammoth`, `read-excel-file`, plain-text), and isolated editing (`editor.engine.*`: embedded Euro-Office 9.3.8 strictly for `.docx`/`.xlsx`/`.pdf` edit mode, plus plain-text editing).
 
 ## Canonical documentation & reference sources
 
 **`docs/architecture/dune-phase-1-evaluation.md` is the sole authoritative specification.**
 It is the only document that may drive architecture, implementation, roadmap or review decisions.
 Read it before starting any phase or slice.
-
-Every other file under `docs/` is **archived and deprecated**: it carries a deprecation banner,
-is retained for history only, and must not be treated as authority, updated to match new work, or
-used to justify scope. Do not duplicate architectural decisions across documents or create
-competing roadmaps.
 
 - **Vendored reference source trees (read, never guess):**
   - `repos/effect/` — Effect v4 (`effect@4.1.7`) full source (`packages/effect/src`, `packages/platform/node`, `packages/sql/sqlite-node`, etc.). Inspect real implementations and patterns here rather than guessing APIs.
@@ -29,13 +24,13 @@ competing roadmaps.
 ## Architectural boundaries
 
 - **Three-way separation (`mvryks` vs `maverick` vs assignment profiles):**
-  - **`mvryks`** owns authoritative CRM & legal records, `Matter`s, `MatterType`s, `PracticeArea`s, custom fields, structured matter/firm memory, Review Table records, business rules, SQLite, permissions, hash-bound approvals, and audit history.
+  - **`mvryks`** owns authoritative CRM & legal records, `Matter`s, `MatterType`s, `PracticeArea`s, custom fields, structured matter/firm memory, Review Table records, anchored documents, verification records, business rules, SQLite, permissions, hash-bound approvals, persistent D11 interrupts, and audit history.
   - **`maverick`** owns the Pi-SDK runtime, OS worker isolation (`WorkerIsolationProvider`), capability discovery (`LegalContextResolver`), canonical extension manifest/SDK/lifecycle, MCP integration, and policy orchestration (`ALLOW | DENY | REQUIRE_APPROVAL`).
   - **Assignment profiles** (`maverick-legal`, `maverick-creator`, `maverick-admin`, extensible) share one Pi SDK runtime and model provider credentials (`AuthStorage`/`ModelRegistry`), while running in **separate OS-isolated worker processes** with distinct workspaces, sessions, file ACLs, and permissions.
-- **One capability layer & one public CLI:** Effect TS application services (`src/services/` + `src/capabilities/`) own all legal business logic, validation, permissions, transactions, and audit history. Desktop UI, Maverick workers, MCP handlers, extensions, and the single `mvryks` CLI are thin callers.
+- **Feature slices & one capability contract:** Feature slices under `src/features/` (`documents`, `matters`, `review-tables`, `editor`, `verification`) and application services under `src/services/` own all legal business logic, validation, permissions, transactions, and audit history (`tools/generate-capabilities.mjs` generates CLI, MCP, catalog, and desktop channel projections). Desktop UI, Maverick workers, MCP handlers, extensions, and the single `mvryks` CLI are thin callers.
 - **Actor & approval authority:** Every capability call runs under a host-created `TrustedAssignmentContext` for an identifiable human actor (`owner` or `staff`). Agents inherit the initiating user's permissions and scope, never receive implicit `owner` authority, and cannot approve protected actions or modify original evidence.
 - **OS isolation & SQLite locality:** `mvryks` owns SQLite strictly locally on the `owner` machine—never open or replicate SQLite over SMB, and never grant agent workers or extensions direct SQLite access. Staff access document files over SMB and legal records over the `owner` machine's LAN HTTP/MCP service.
-- **Document authority:** Euro-Office edits bytes only. `mvryks` owns file references, SHA-256 hashes, document states, versions, and hash-bound approvals.
+- **Document authority:** Euro-Office edits bytes only (for `editor.engine.*` edit sessions). `mvryks` owns file references, SHA-256 hashes, document states, versions, anchors, verification records, and hash-bound approvals.
 
 ## Effect TS v4 conventions
 
@@ -47,6 +42,6 @@ competing roadmaps.
 
 ## Engineering & testing rules
 
-- Verify changes with `npm run check` (`npm run typecheck`, `npm run lint`, and `npm test` via `vitest` + `@effect/vitest`).
-- Test behaviour end-to-end at application service, transport, MCP, or OS-worker seams rather than mocking internal details.
+- Verify changes with `npm run check` (`typecheck`, `lint`, `check:arch`, `check:features`, `check:renderer`, `check:contracts`, `check:generated`, and `npm test` via `vitest` + `@effect/vitest`), and rebuild `@mvryks/maverick-runtime` and `mvryks-desktop` when runtime or UI files change.
+- Test behaviour end-to-end at application service, transport, MCP, desktop renderer, or OS-worker seams rather than mocking internal details.
 - Do not add dependencies, abstractions, ORMs, repositories, generic CRUD endpoints, or infrastructure (e.g., PostgreSQL, Docker, containers, VMs, distributed sync) before a concrete stage requires them.

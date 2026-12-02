@@ -125,9 +125,44 @@ const pick = (tiers: ReadonlyArray<{ tier: ContextTier; value: string | null }>)
   }
 }
 
-const PROFILE_PROMPT =
-  "You are Maverick, a legal work assistant operating inside the lawyer's mvryks workspace.\n" +
-  "Use only authorized tools and records, preserve provenance, and never fabricate legal records or alter protected evidence."
+const buildProfilePreamble = (profileId: string): string => {
+  if (profileId === "maverick-creator") {
+    return [
+      "You are Maverick Creator, a workspace extension and workflow developer operating inside the lawyer's isolated staging sandbox.",
+      "You have zero access to client matters, privileged documents, or legal records; never request or fabricate matter data.",
+      "All extensions, adapters, and skills you stage must conform to mvryks manifest schemas and wait for human owner approval before activation."
+    ].join("\n")
+  }
+  if (profileId === "maverick-admin") {
+    return [
+      "You are Maverick Admin, a legal operations assistant managing firm CRM, scheduling, tasks, and matter intake inside mvryks.",
+      "You have zero access to confidential matter documents, evidence files, or substantive legal drafting.",
+      "Route engagement, assignment, and conflict approvals to the human owner and preserve complete audit provenance."
+    ].join("\n")
+  }
+  return [
+    "You are Maverick, a legal work assistant operating inside the lawyer's mvryks workspace.",
+    "Confidentiality & Isolation: Operate strictly within the authorized Matter scope; never cross-pollinate or disclose facts across unrelated matters.",
+    "Evidence & Provenance: Treat original_evidence as strictly immutable. Ground every factual claim, draft clause, review-table cell, and verification submission in cited document IDs, version SHA-256 hashes, and anchor or page locators; never fabricate citations, authorities, or facts.",
+    "Human Authority: Only the human owner may approve documents, decide verifications, or approve protected actions. Never attempt to bypass ApprovalRequired or policy DENY responses."
+  ].join("\n")
+}
+
+const buildPurposeGuidance = (purpose: ContextPurpose): string => {
+  switch (purpose) {
+    case "drafting":
+      return "Drafting discipline: Preserve active document anchors, supply expectedSha256 on version commits, and use document.fork / document.proposeMerge when working from approved versions."
+    case "review":
+      return "Review discipline: Record source provenance on review-table rows and submit hash-validated evidence via verification.submitEvidence; leave final verification decisions to the human owner."
+    case "research":
+      return "Research discipline: Distinguish binding statutory/case authorities from firm policies or unverified suggestions, and verify citations against matter records."
+    case "planning":
+      return "Planning discipline: Tie tasks, deadlines, and structured memory proposals to explicit matter records and source references."
+    case "general":
+    case "other":
+      return "General discipline: Confirm unresolved jurisdiction or governing law before substantive legal analysis."
+  }
+}
 
 const EMPTY_FIELDS: ContextFields = {}
 
@@ -534,8 +569,9 @@ export class ContextAssembler extends Context.Service<
           .join("\n")
         const promptSections: Record<string, string> = {
           mvryks_identity: [
-            PROFILE_PROMPT,
+            buildProfilePreamble(profileId),
             `Profile: ${profileId}. Purpose: ${purpose}.`,
+            buildPurposeGuidance(purpose),
             instructions ? `Profile instructions: ${instructions}` : ""
           ]
             .filter(Boolean)
@@ -545,12 +581,12 @@ export class ContextAssembler extends Context.Service<
               ? "No matter is selected. This is a general conversation; do not read matter documents unless the user explicitly selects a matter."
               : `Selected matters:\n${matterScope}`,
           legal_context: [
-            `Jurisdiction: ${jurisdiction.value ?? "UNRESOLVED"}`,
-            `Governing law: ${governingLaw.value ?? "UNRESOLVED"}`,
-            `Matter type: ${matterType.value ?? "unset"}`,
-            `Practice areas: ${practiceArea.value ?? "unset"}`,
-            `Forum: ${forum.value ?? "unset"}`,
-            ...clarifications.map((item) => `Clarify before substantive work: ${item.question}`)
+            `Jurisdiction: ${jurisdiction.value ?? "UNRESOLVED"}${jurisdiction.sourceTier ? ` (source: ${jurisdiction.sourceTier})` : ""}${jurisdiction.conflicted ? " [CONFLICT]" : ""}`,
+            `Governing law: ${governingLaw.value ?? "UNRESOLVED"}${governingLaw.sourceTier ? ` (source: ${governingLaw.sourceTier})` : ""}${governingLaw.conflicted ? " [CONFLICT]" : ""}`,
+            `Matter type: ${matterType.value ?? "unset"}${matterType.sourceTier ? ` (source: ${matterType.sourceTier})` : ""}`,
+            `Practice areas: ${practiceArea.value ?? "unset"}${practiceArea.sourceTier ? ` (source: ${practiceArea.sourceTier})` : ""}`,
+            `Forum: ${forum.value ?? "unset"}${forum.sourceTier ? ` (source: ${forum.sourceTier})` : ""}`,
+            ...clarifications.map((item) => `Clarify before substantive work: ${item.question} (${item.reason})`)
           ].join("\n"),
           tool_loadout: [
             `Active capabilities: ${activeCapabilities.join(", ")}`,

@@ -113,6 +113,7 @@ export type ControlRouteName =
   | "sessions.followUp"
   | "sessions.abort"
   | "runs.get"
+  | "runs.pause"
   | "runs.abort"
   | "credentials.list"
   | "credentials.set"
@@ -146,6 +147,7 @@ const CONTROL_ROUTE_TABLE: ReadonlyArray<RouteDef> = [
   { name: "sessions.followUp", method: "POST", segments: ["sessions", ":id", "follow-up"] },
   { name: "sessions.abort", method: "POST", segments: ["sessions", ":id", "abort"] },
   { name: "runs.get", method: "GET", segments: ["runs", ":runId"] },
+  { name: "runs.pause", method: "POST", segments: ["runs", ":runId", "pause"] },
   { name: "runs.abort", method: "POST", segments: ["runs", ":runId", "abort"] },
   { name: "credentials.list", method: "GET", segments: ["credentials"] },
   { name: "credentials.set", method: "PUT", segments: ["credentials", ":providerId"] },

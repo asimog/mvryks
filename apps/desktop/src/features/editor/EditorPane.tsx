@@ -16,6 +16,7 @@ export function EditorPane() {
         <div style={{ display: "flex", flexDirection: "column", gap: 6, flex: 1 }}>
           <div style={{ fontSize: 11, color: "#8b949e" }}>
             {session.document.title} · v{session.latestVersion.versionNo} · {session.readOnly ? "read-only" : "editing"}
+            {session.adapterId ? ` · ${session.adapterId}` : ""}
             {dirty ? " · unsaved" : ""} {saving ? " · saving" : ""}
           </div>
           <button

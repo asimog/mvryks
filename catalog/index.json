@@ -1,9 +1,9 @@
 {
   "version": 1,
   "generatedBy": "tools/generate-capabilities.mjs",
-  "capabilityCount": 167,
-  "namesSha256": "c3c672c26a55a55da9dd2537e3d3cfb15341d236a94affe0bd7cc796c3e1e6de",
-  "schemasSha256": "6ab6a0538ee20a59a06455ee2d12e500031b1a817f3ed50803607163397e9d8e",
+  "capabilityCount": 181,
+  "namesSha256": "3a07767c2cecef36b55b8ebd815226552cd6a12701857584e2d2e7bb59500fdc",
+  "schemasSha256": "9557413fc8995b1f6fcde0853aa69d3f0d6c860ec0de6c8b5dcb03e23b1b691e",
   "capabilities": [
     {
       "name": "actor.createStaff",
@@ -627,6 +627,7 @@
       "executionType": "sync",
       "supportsCancellation": false,
       "cliAlias": "mvryks approval decide",
+      "desktopChannel": "mvryks:approval:decide",
       "mcpExposedByDefault": false,
       "inputFields": [
         "approvalId",
@@ -1495,6 +1496,152 @@
       "contractSha256": "cf13174f733f1709a087c5a4e7d4079f25c8fd73067bc369c4f047097406db5a"
     },
     {
+      "name": "document.anchor.create",
+      "category": "document",
+      "description": "Create a version-bound structural or text anchor on a tracked document",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "ValidationFailed",
+        "FileConflict",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks call document.anchor.create",
+      "desktopChannel": "mvryks:document:anchorCreate",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "documentId",
+        "kind",
+        "locator",
+        "quote",
+        "title",
+        "body",
+        "expectedSha256"
+      ],
+      "contractSha256": "e4bc42f0c58f5060916296d2d5bd0a1629f2a5b53c84e53b22e29533d0b635fb"
+    },
+    {
+      "name": "document.anchor.list",
+      "category": "document",
+      "description": "List anchors and replies on a tracked document",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks call document.anchor.list",
+      "desktopChannel": "mvryks:document:anchorList",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "documentId"
+      ],
+      "contractSha256": "9af032dd316a588a1ddaeeec390bdbdd2eb23990ada2d6e0882b19ce9f87e55a"
+    },
+    {
+      "name": "document.anchor.reply",
+      "category": "document",
+      "description": "Add a reply to an existing document anchor",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks call document.anchor.reply",
+      "desktopChannel": "mvryks:document:anchorReply",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "anchorId",
+        "body"
+      ],
+      "contractSha256": "a1298959d532e508b8291673a865730c31c2ab9ae79e66177d750f0ec5b7c976"
+    },
+    {
+      "name": "document.anchor.resolve",
+      "category": "document",
+      "description": "Mark a document anchor resolved or reopen it",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks call document.anchor.resolve",
+      "desktopChannel": "mvryks:document:anchorResolve",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "anchorId",
+        "resolved"
+      ],
+      "contractSha256": "d93b1f14bd6d35af6cc4c2b7b0df5e393eafe9eaef4a9abffb48fa3189c0b823"
+    },
+    {
+      "name": "document.applyMerge",
+      "category": "document",
+      "description": "Apply a proposed document merge with SHA-256 conflict and approval enforcement",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "ApprovalRequired",
+        "ValidationFailed",
+        "FileConflict",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks call document.applyMerge",
+      "desktopChannel": "mvryks:document:applyMerge",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "mergeId",
+        "expectedTargetSha256",
+        "approvalId"
+      ],
+      "contractSha256": "91c01a2a3c9ff334e44c79c95885e26bbe34441e0abc324f09fe1343d8164e61"
+    },
+    {
       "name": "document.approve",
       "category": "document",
       "description": "Transition a document to lawyer_approved or approved_version (owner only)",
@@ -1525,6 +1672,36 @@
       "contractSha256": "ebb6dae924c24b7564cf7d7ba4e66d3037cfad1582196b880fd43e4e389e2f74"
     },
     {
+      "name": "document.diff",
+      "category": "document",
+      "description": "Compare two versions of a document or two documents by extracted text",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks call document.diff",
+      "desktopChannel": "mvryks:document:diff",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "documentId",
+        "baseVersionNo",
+        "targetVersionNo",
+        "targetDocumentId"
+      ],
+      "contractSha256": "4002e9347f935ded02f73e4c1469b3a24d0ed3f68ab1b65602869b2ecea0b8b6"
+    },
+    {
       "name": "document.exportPdf",
       "category": "document",
       "description": "Export a tracked document to PDF synchronously or asynchronously via JobService",
@@ -1552,6 +1729,38 @@
         "targetRelativePath"
       ],
       "contractSha256": "78560b2637b1c48f2e90c6cb9175da1e6663a824cff349f13be732b9cfce25dc"
+    },
+    {
+      "name": "document.fork",
+      "category": "document",
+      "description": "Fork a tracked document into a child working document preserving lineage and active anchors",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "ApprovalRequired",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks call document.fork",
+      "desktopChannel": "mvryks:document:fork",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "documentId",
+        "relativePath",
+        "title",
+        "versionNo",
+        "docType"
+      ],
+      "contractSha256": "59222a11069fd0a2a8b1ac74ebddeda5552e31937c788e959ec43a33e1eefc9a"
     },
     {
       "name": "document.history",
@@ -1604,6 +1813,37 @@
         "matterId"
       ],
       "contractSha256": "56b64a6f9088af68ef78cb8018173df64c16023c5dfa6afdc714b93ae755f765"
+    },
+    {
+      "name": "document.proposeMerge",
+      "category": "document",
+      "description": "Propose merging a forked or working document back into a target document",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "ValidationFailed",
+        "FileConflict",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks call document.proposeMerge",
+      "desktopChannel": "mvryks:document:proposeMerge",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "sourceDocumentId",
+        "targetDocumentId",
+        "summary",
+        "expectedTargetSha256"
+      ],
+      "contractSha256": "edbc6da7e5538f0b4bddb399f188e5cae03ef70169382b39f5427f9557f5228a"
     },
     {
       "name": "document.register",
@@ -1723,9 +1963,35 @@
       "contractSha256": "c3a17101278ceffe0dcd1a6aadbbcaf90e5f849017e57eaff1caa9303e0eea10"
     },
     {
+      "name": "editor.adapters",
+      "category": "editor",
+      "description": "List registered editor adapters and their active provider selection for document formats",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks call editor.adapters",
+      "desktopChannel": "mvryks:editor:adapters",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "format"
+      ],
+      "contractSha256": "5625308ca6a6a3eeb78139851ec9d00a81db9da7dbc83d465ee902e3b5fd68d5"
+    },
+    {
       "name": "editor.close",
       "category": "editor",
-      "description": "Close an active Euro-Office editor session by token",
+      "description": "Close an active editor session by token",
       "permissions": {
         "actorRequired": true,
         "ownerOnly": false,
@@ -1749,7 +2015,7 @@
     {
       "name": "editor.getInfo",
       "category": "editor",
-      "description": "Get metadata for an active Euro-Office editor session by token",
+      "description": "Get metadata for an active editor session by token",
       "permissions": {
         "actorRequired": true,
         "ownerOnly": false,
@@ -1769,12 +2035,12 @@
       "inputFields": [
         "token"
       ],
-      "contractSha256": "77f01a29fd52031355b579af868dfefe542cfdfa8a4f6c514a1da5f8eead28fa"
+      "contractSha256": "4b41f0523e50d96a100def7d30d10aff2d3e6b4ca7c317695042f21d1ef97157"
     },
     {
       "name": "editor.open",
       "category": "editor",
-      "description": "Open a Euro-Office document editor session with read-only policy enforcement",
+      "description": "Open a document editor session via the registry-selected adapter with read-only policy enforcement",
       "permissions": {
         "actorRequired": true,
         "ownerOnly": false,
@@ -1796,12 +2062,12 @@
         "documentId",
         "readOnly"
       ],
-      "contractSha256": "cf258886545cd5e8875d10e64eeb9a83bc970038ff6263aa803c47ee47041546"
+      "contractSha256": "c202cb892e1616337a9752471240d61967b9a3bc2b5a8d7eeab5487142b80fc8"
     },
     {
       "name": "editor.saveBytes",
       "category": "editor",
-      "description": "Save edited Euro-Office session binary back as a new document version",
+      "description": "Save edited session bytes back as a new document version with SHA-256 concurrency check",
       "permissions": {
         "actorRequired": true,
         "ownerOnly": false,
@@ -4318,6 +4584,156 @@
       "mcpExposedByDefault": false,
       "inputFields": [],
       "contractSha256": "2f0a4ec38f9ab91eeffbc54753706128e116b5fd4c01a7ee01690642bb701adb"
+    },
+    {
+      "name": "verification.decide",
+      "category": "verification",
+      "description": "Decide an in-review verification record (verified, rejected, or needs_more_evidence; human owner only)",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": true,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": true,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks verification decide",
+      "desktopChannel": "mvryks:verification:decide",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "verificationId",
+        "decision",
+        "rationale"
+      ],
+      "contractSha256": "a63bbc18c5cbb6559edd84808caf083445b95e9053e222114f32e123c50c4e06"
+    },
+    {
+      "name": "verification.get",
+      "category": "verification",
+      "description": "Get a verification record along with its submitted evidence and checks",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks verification get",
+      "desktopChannel": "mvryks:verification:get",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "verificationId"
+      ],
+      "contractSha256": "1bd0aa736544dc42bfe09e0a8c14485fbf00c01b7e72a690ff0f3e5d94fb7e58"
+    },
+    {
+      "name": "verification.list",
+      "category": "verification",
+      "description": "List verification records visible to the actor with optional matter and status filters",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks verification list",
+      "desktopChannel": "mvryks:verification:list",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "matterId",
+        "status"
+      ],
+      "contractSha256": "cc4125727a2a657fb140ff38bb433e8b9e70f179e5acdcc5933219e735cfbd7b"
+    },
+    {
+      "name": "verification.request",
+      "category": "verification",
+      "description": "Create an unverified verification record for a matter claim, document, or artifact",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks verification request",
+      "desktopChannel": "mvryks:verification:request",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "matterId",
+        "subjectKind",
+        "subjectId",
+        "title",
+        "claim",
+        "targetSha256",
+        "targetVersionNo"
+      ],
+      "contractSha256": "1232c519c41d915e37828f6f5a8cfa877ab66f9c5088af1b386d755c6bfc0a57"
+    },
+    {
+      "name": "verification.submitEvidence",
+      "category": "verification",
+      "description": "Submit hash-validated and provenance-bound evidence to advance a verification record into review",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "ValidationFailed",
+        "FileConflict",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks verification submit-evidence",
+      "desktopChannel": "mvryks:verification:submitEvidence",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "verificationId",
+        "sourceKind",
+        "documentId",
+        "versionNo",
+        "anchorId",
+        "sha256",
+        "excerpt",
+        "provenance"
+      ],
+      "contractSha256": "98c2393aa193a672d06a668313dcbcf32b01f7e0694a8fa995df8127e2ca0329"
     },
     {
       "name": "workspace.init",

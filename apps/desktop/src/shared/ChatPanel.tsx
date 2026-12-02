@@ -1,5 +1,6 @@
 import type { RefObject } from "react"
 import type { ChatMessage } from "../../shared/ipc"
+import { ConversationCardHost } from "./ConversationCardHost"
 import { btn } from "./Section"
 
 export function ChatPanel(props: {
@@ -28,7 +29,12 @@ export function ChatPanel(props: {
         ) : (
           props.chat.map((message, index) => (
             <div key={index} style={{ marginBottom: 6, color: message.role === "system" ? "#8b949e" : "#e6edf3" }}>
-              <strong>{message.role}:</strong> {message.text}
+              <div>
+                <strong>{message.role}:</strong> {message.text}
+              </div>
+              {message.cards?.map((card) => (
+                <ConversationCardHost key={card.id} card={card} />
+              ))}
             </div>
           ))
         )}

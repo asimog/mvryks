@@ -22,8 +22,12 @@ export const CODEMODE_READ_ALLOWED_PREFIXES = [
   "document.list",
   "document.history",
   "document.resolvePath",
+  "document.anchor.list",
+  "document.diff",
   "approval.request",
   "approval.list",
+  "verification.list",
+  "verification.get",
   "jobs.list",
   "jobs.get",
   "jobs.result",
@@ -92,6 +96,7 @@ export const ALWAYS_DENIED_FOR_AGENTS = [
   "provider.credentials.set",
   "provider.credentials.remove",
   "agent.profile.register",
+  "verification.decide",
 ] as const
 
 export const BLOCKED_BYPASS_TOOLS = [

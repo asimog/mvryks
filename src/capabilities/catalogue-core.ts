@@ -40,7 +40,8 @@ export const CAPABILITY_CATEGORIES = [
   "memory",
   "reviewTable",
   "thread",
-  "workspaceSession"
+  "workspaceSession",
+  "verification"
 ] as const
 
 export type CapabilityCategory = (typeof CAPABILITY_CATEGORIES)[number]

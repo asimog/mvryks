@@ -2,8 +2,10 @@ import { createEventBus, createStore, type EventBus, type Store } from "@mvryks/
 import type {
   Area,
   CalendarItem,
+  ChatConversationCard,
   ChatMessage,
   DashboardSummary,
+  EditorRefItem,
   MatterInfo,
   TaskItem,
   ThreadItem,
@@ -112,6 +114,12 @@ export interface SessionModel {
   readonly setMatterView: (view: string) => void
   readonly setRightTab: (rightTab: string) => void
   readonly setBrowserUrl: (url: string) => void
+  readonly persistEditorRefs: (matterId: string, editorRefs: ReadonlyArray<EditorRefItem>) => Promise<void>
+  readonly decideApproval: (input: {
+    readonly approvalId: string
+    readonly decision: "approved" | "rejected"
+    readonly rationale?: string
+  }) => Promise<void>
   readonly setChatInput: (value: string) => void
   readonly sendChat: (options: {
     readonly key: string
@@ -174,7 +182,12 @@ export function createSessionModel(client: DesktopClient): SessionModel {
 
   const persistSession = async (
     matterId: string,
-    patch: { readonly view?: string; readonly rightTab?: string; readonly browserUrl?: string }
+    patch: {
+      readonly view?: string
+      readonly rightTab?: string
+      readonly browserUrl?: string
+      readonly editorRefs?: ReadonlyArray<EditorRefItem>
+    }
   ) => {
     const state = store.getSnapshot()
     const sessionId = state.sessionIds[matterId]
@@ -185,8 +198,56 @@ export function createSessionModel(client: DesktopClient): SessionModel {
         sessionId,
         ...(patch.view !== undefined ? { selectedView: patch.view } : {}),
         ...(patch.rightTab !== undefined ? { activeTab: patch.rightTab } : {}),
-        ...(patch.browserUrl !== undefined ? { browserState: { url: patch.browserUrl } } : {})
+        ...(patch.browserUrl !== undefined ? { browserState: { url: patch.browserUrl } } : {}),
+        ...(patch.editorRefs !== undefined ? { editorRefs: patch.editorRefs } : {})
       })
+    } catch (err) {
+      setError(err)
+    }
+  }
+
+  const persistEditorRefs = async (matterId: string, editorRefs: ReadonlyArray<EditorRefItem>) => {
+    await persistSession(matterId, { editorRefs })
+  }
+
+  const updateApprovalCardStatus = (approvalId: string, status: string) => {
+    store.setState((prev) => {
+      const nextChats: Record<string, ReadonlyArray<ChatMessage>> = {}
+      for (const [key, messages] of Object.entries(prev.chats)) {
+        nextChats[key] = messages.map((msg) => {
+          if (!msg.cards || msg.cards.length === 0) return msg
+          return {
+            ...msg,
+            cards: msg.cards.map((card) => {
+              if (card.kind !== "approval") return card
+              const payload = asRecord(card.payload)
+              if (payload.approvalId !== approvalId) return card
+              return {
+                ...card,
+                payload: { ...payload, status }
+              }
+            })
+          }
+        })
+      }
+      return { ...prev, chats: nextChats }
+    })
+  }
+
+  const decideApproval = async (input: {
+    readonly approvalId: string
+    readonly decision: "approved" | "rejected"
+    readonly rationale?: string
+  }) => {
+    const actor = store.getSnapshot().actor
+    try {
+      const updated = await client.approval.decide({
+        actor,
+        approvalId: input.approvalId,
+        decision: input.decision,
+        ...(input.rationale !== undefined ? { rationale: input.rationale } : {})
+      })
+      updateApprovalCardStatus(input.approvalId, updated.decision ?? input.decision)
     } catch (err) {
       setError(err)
     }
@@ -444,12 +505,54 @@ export function createSessionModel(client: DesktopClient): SessionModel {
     }
     if (item.type === "INTERRUPT") {
       const reason = typeof item.reason === "string" ? item.reason : "Approval required"
-      appendToActive({ role: "system", text: `approval required: ${reason}` }, assignmentId)
-      store.setState((prev) => ({ ...prev, agentStatus: "idle" }))
+      const approvalId = typeof item.approvalId === "string" ? item.approvalId : undefined
+      const interruptId = typeof item.interruptId === "string" ? item.interruptId : `intr_${Date.now()}`
+      const card: ChatConversationCard = {
+        id: interruptId,
+        feature: "approvals",
+        kind: "approval",
+        payload: {
+          interruptId,
+          ...(approvalId ? { approvalId } : {}),
+          capability: typeof item.capability === "string" ? item.capability : "protected.action",
+          action: typeof item.action === "string" ? item.action : "approve",
+          subjectKind: typeof item.subjectKind === "string" ? item.subjectKind : "Resource",
+          subjectId: typeof item.subjectId === "string" ? item.subjectId : "",
+          reason,
+          status: "pending",
+          ...(assignmentId ? { assignmentId } : {})
+        },
+        actions: approvalId
+          ? [
+              {
+                id: "approve",
+                label: "Approve",
+                capability: "approval.decide",
+                payload: { approvalId, decision: "approved" }
+              },
+              {
+                id: "reject",
+                label: "Reject",
+                capability: "approval.decide",
+                payload: { approvalId, decision: "rejected" }
+              }
+            ]
+          : []
+      }
+      appendToActive({ role: "system", text: `approval required: ${reason}`, cards: [card] }, assignmentId)
+      store.setState((prev) => ({ ...prev, agentStatus: "paused" }))
     }
     if (item.type === "RUN_RESUMED") {
       const decision = typeof item.decision === "string" ? item.decision : "decided"
+      const approvalId = typeof item.approvalId === "string" ? item.approvalId : undefined
+      if (approvalId) {
+        updateApprovalCardStatus(approvalId, decision)
+      }
       appendToActive({ role: "system", text: `approval ${decision}; ready to resume` }, assignmentId)
+      store.setState((prev) => ({
+        ...prev,
+        agentStatus: decision === "approved" ? "running" : "idle"
+      }))
     }
     if (item.type === "RUN_FINISHED") {
       store.setState((prev) => ({ ...prev, agentStatus: "idle" }))
@@ -484,6 +587,8 @@ export function createSessionModel(client: DesktopClient): SessionModel {
     setMatterView,
     setRightTab,
     setBrowserUrl,
+    persistEditorRefs,
+    decideApproval,
     setChatInput,
     sendChat,
     handleAguiEvent,

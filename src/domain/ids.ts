@@ -90,4 +90,28 @@ export const CustomFieldValueId = Schema.NonEmptyString.pipe(Schema.brand("Custo
 export type CustomFieldValueId = typeof CustomFieldValueId.Type
 export const asCustomFieldValueId = Brand.nominal<CustomFieldValueId>()
 
+export const AnchorId = Schema.NonEmptyString.pipe(Schema.brand("AnchorId"))
+export type AnchorId = typeof AnchorId.Type
+export const asAnchorId = Brand.nominal<AnchorId>()
+
+export const AnchorReplyId = Schema.NonEmptyString.pipe(Schema.brand("AnchorReplyId"))
+export type AnchorReplyId = typeof AnchorReplyId.Type
+export const asAnchorReplyId = Brand.nominal<AnchorReplyId>()
+
+export const DocumentMergeId = Schema.NonEmptyString.pipe(Schema.brand("DocumentMergeId"))
+export type DocumentMergeId = typeof DocumentMergeId.Type
+export const asDocumentMergeId = Brand.nominal<DocumentMergeId>()
+
+export const VerificationId = Schema.NonEmptyString.pipe(Schema.brand("VerificationId"))
+export type VerificationId = typeof VerificationId.Type
+export const asVerificationId = Brand.nominal<VerificationId>()
+
+export const VerificationEvidenceId = Schema.NonEmptyString.pipe(Schema.brand("VerificationEvidenceId"))
+export type VerificationEvidenceId = typeof VerificationEvidenceId.Type
+export const asVerificationEvidenceId = Brand.nominal<VerificationEvidenceId>()
+
+export const VerificationCheckId = Schema.NonEmptyString.pipe(Schema.brand("VerificationCheckId"))
+export type VerificationCheckId = typeof VerificationCheckId.Type
+export const asVerificationCheckId = Brand.nominal<VerificationCheckId>()
+
 export const makeId = (prefix: string): string => `${prefix}_${randomUUID().replaceAll("-", "").slice(0, 16)}`

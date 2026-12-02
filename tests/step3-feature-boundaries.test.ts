@@ -10,11 +10,11 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."
 const checkerPath = path.join(repoRoot, "tools/check-features.mjs")
 const generatorPath = path.join(repoRoot, "tools/generate-capabilities.mjs")
 
-const EXPECTED_CAPABILITY_COUNT = 167
-const EXPECTED_NAMES_SHA256 = "c3c672c26a55a55da9dd2537e3d3cfb15341d236a94affe0bd7cc796c3e1e6de"
-const EXPECTED_SCHEMAS_SHA256 = "6ab6a0538ee20a59a06455ee2d12e500031b1a817f3ed50803607163397e9d8e"
+const EXPECTED_CAPABILITY_COUNT = 181
+const EXPECTED_NAMES_SHA256 = "3a07767c2cecef36b55b8ebd815226552cd6a12701857584e2d2e7bb59500fdc"
+const EXPECTED_SCHEMAS_SHA256 = "9557413fc8995b1f6fcde0853aa69d3f0d6c860ec0de6c8b5dcb03e23b1b691e"
 
-const PILOT_FEATURES = ["documents", "matters", "review-tables"] as const
+const PILOT_FEATURES = ["documents", "editor", "matters", "review-tables", "verification"] as const
 const PILOT_FILES = ["contract.ts", "service.ts", "capabilities.ts", "public.ts"] as const
 
 interface FeatureViolation {
@@ -100,7 +100,7 @@ describe("Step 3: feature capability ownership", () => {
     const matters = capabilityNamesIn(path.join(repoRoot, "src/features/matters/contract.ts"))
     const reviewTables = capabilityNamesIn(path.join(repoRoot, "src/features/review-tables/contract.ts"))
 
-    expect(documents).toHaveLength(8)
+    expect(documents).toHaveLength(16)
     expect(matters).toHaveLength(22)
     expect(reviewTables).toHaveLength(6)
     expect(documents.every((name) => name.startsWith("document."))).toBe(true)

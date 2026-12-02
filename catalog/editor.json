@@ -1,11 +1,216 @@
 {
   "category": "editor",
-  "capabilityCount": 4,
+  "capabilityCount": 5,
   "capabilities": [
+    {
+      "name": "editor.adapters",
+      "category": "editor",
+      "description": "List registered editor adapters and their active provider selection for document formats",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks call editor.adapters",
+      "desktopChannel": "mvryks:editor:adapters",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "format"
+      ],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "format": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "format": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "formats": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "modes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "view",
+                      "edit",
+                      "annotate",
+                      "compare"
+                    ]
+                  }
+                },
+                "host": {
+                  "type": "string",
+                  "enum": [
+                    "embedded",
+                    "external-app",
+                    "addin",
+                    "headless"
+                  ]
+                },
+                "requiresConsent": {
+                  "type": "boolean"
+                },
+                "permissions": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "selected": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "label",
+                "formats",
+                "modes",
+                "host",
+                "requiresConsent",
+                "permissions",
+                "selected"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "formats": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "modes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "view",
+                      "edit",
+                      "annotate",
+                      "compare"
+                    ]
+                  }
+                },
+                "host": {
+                  "type": "string",
+                  "enum": [
+                    "embedded",
+                    "external-app",
+                    "addin",
+                    "headless"
+                  ]
+                },
+                "requiresConsent": {
+                  "type": "boolean"
+                },
+                "permissions": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "selected": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "label",
+                "formats",
+                "modes",
+                "host",
+                "requiresConsent",
+                "permissions",
+                "selected"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "definitions": {}
+        }
+      }
+    },
     {
       "name": "editor.close",
       "category": "editor",
-      "description": "Close an active Euro-Office editor session by token",
+      "description": "Close an active editor session by token",
       "permissions": {
         "actorRequired": true,
         "ownerOnly": false,
@@ -96,7 +301,7 @@
     {
       "name": "editor.getInfo",
       "category": "editor",
-      "description": "Get metadata for an active Euro-Office editor session by token",
+      "description": "Get metadata for an active editor session by token",
       "permissions": {
         "actorRequired": true,
         "ownerOnly": false,
@@ -173,7 +378,8 @@
                 "enum": [
                   "word",
                   "cell",
-                  "pdf"
+                  "pdf",
+                  "text"
                 ]
               },
               "fileType": {
@@ -190,6 +396,35 @@
               },
               "baseSha256": {
                 "type": "string"
+              },
+              "adapterId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "supportedModes": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "view",
+                        "edit",
+                        "annotate",
+                        "compare"
+                      ]
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "required": [
@@ -230,7 +465,8 @@
                 "enum": [
                   "word",
                   "cell",
-                  "pdf"
+                  "pdf",
+                  "text"
                 ]
               },
               "fileType": {
@@ -247,6 +483,35 @@
               },
               "baseSha256": {
                 "type": "string"
+              },
+              "adapterId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "supportedModes": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "view",
+                        "edit",
+                        "annotate",
+                        "compare"
+                      ]
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "required": [
@@ -270,7 +535,7 @@
     {
       "name": "editor.open",
       "category": "editor",
-      "description": "Open a Euro-Office document editor session with read-only policy enforcement",
+      "description": "Open a document editor session via the registry-selected adapter with read-only policy enforcement",
       "permissions": {
         "actorRequired": true,
         "ownerOnly": false,
@@ -601,7 +866,8 @@
                 "enum": [
                   "word",
                   "cell",
-                  "pdf"
+                  "pdf",
+                  "text"
                 ]
               },
               "fileType": {
@@ -612,6 +878,35 @@
               },
               "baseSha256": {
                 "type": "string"
+              },
+              "adapterId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "supportedModes": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "view",
+                        "edit",
+                        "annotate",
+                        "compare"
+                      ]
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "required": [
@@ -881,7 +1176,8 @@
                 "enum": [
                   "word",
                   "cell",
-                  "pdf"
+                  "pdf",
+                  "text"
                 ]
               },
               "fileType": {
@@ -892,6 +1188,35 @@
               },
               "baseSha256": {
                 "type": "string"
+              },
+              "adapterId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "supportedModes": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "view",
+                        "edit",
+                        "annotate",
+                        "compare"
+                      ]
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "required": [
@@ -912,7 +1237,7 @@
     {
       "name": "editor.saveBytes",
       "category": "editor",
-      "description": "Save edited Euro-Office session binary back as a new document version",
+      "description": "Save edited session bytes back as a new document version with SHA-256 concurrency check",
       "permissions": {
         "actorRequired": true,
         "ownerOnly": false,

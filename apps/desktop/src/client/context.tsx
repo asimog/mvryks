@@ -10,6 +10,7 @@ import { createReviewTablesModel, type ReviewTablesModel } from "../features/rev
 import { createSettingsModel, type SettingsModel } from "../features/settings/store"
 import { createTasksModel, type TasksModel } from "../features/tasks/store"
 import { createThreadsModel, type ThreadsModel } from "../features/threads/store"
+import { createVerificationModel, type VerificationModel } from "../features/verification/store"
 import { createDesktopClient, type DesktopClient } from "./commands"
 import { createSessionModel, type SessionModel } from "./session"
 
@@ -23,6 +24,7 @@ export interface DesktopRuntime {
   readonly matters: MattersModel
   readonly documents: DocumentsModel
   readonly reviewTables: ReviewTablesModel
+  readonly verification: VerificationModel
   readonly editor: EditorModel
   readonly settings: SettingsModel
 }
@@ -33,6 +35,7 @@ export function createDesktopRuntime(bridge: MvryksBridge): DesktopRuntime {
   const home = createHomeModel()
   const matters = createMattersModel(client, session)
   const reviewTables = createReviewTablesModel(client, session)
+  const verification = createVerificationModel(client, session)
   const threads = createThreadsModel(client, session)
   const settings = createSettingsModel(client, session)
 
@@ -52,7 +55,9 @@ export function createDesktopRuntime(bridge: MvryksBridge): DesktopRuntime {
     await Promise.all([
       matters.refresh(actor, matterId),
       documents.refresh(actor, matterId),
-      reviewTables.refresh(actor, matterId)
+      reviewTables.refresh(actor, matterId),
+      verification.refresh(actor, matterId),
+      editor.refreshAdapters(actor)
     ])
   }
 
@@ -101,6 +106,7 @@ export function createDesktopRuntime(bridge: MvryksBridge): DesktopRuntime {
     matters,
     documents,
     reviewTables,
+    verification,
     editor,
     settings
   }

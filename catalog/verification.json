@@ -1,0 +1,2947 @@
+{
+  "category": "verification",
+  "capabilityCount": 5,
+  "capabilities": [
+    {
+      "name": "verification.decide",
+      "category": "verification",
+      "description": "Decide an in-review verification record (verified, rejected, or needs_more_evidence; human owner only)",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": true,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": true,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks verification decide",
+      "desktopChannel": "mvryks:verification:decide",
+      "mcpExposedByDefault": false,
+      "inputFields": [
+        "verificationId",
+        "decision",
+        "rationale"
+      ],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "verificationId": {
+                "type": "string"
+              },
+              "decision": {
+                "type": "string",
+                "enum": [
+                  "verified",
+                  "rejected",
+                  "needs_more_evidence"
+                ]
+              },
+              "rationale": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "verificationId",
+              "decision"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "verificationId": {
+                "type": "string"
+              },
+              "decision": {
+                "type": "string",
+                "enum": [
+                  "verified",
+                  "rejected",
+                  "needs_more_evidence"
+                ]
+              },
+              "rationale": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "verificationId",
+              "decision"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "record": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "matterId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "subjectKind": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "subjectId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "claim": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "unverified",
+                      "in_review",
+                      "verified",
+                      "rejected",
+                      "needs_more_evidence"
+                    ]
+                  },
+                  "targetSha256": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "targetVersionNo": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "assignmentId": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "workerId": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "requestedBy": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "decidedBy": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "decisionRationale": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "decidedAt": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "createdAt": {
+                    "type": "string"
+                  },
+                  "updatedAt": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "matterId",
+                  "subjectKind",
+                  "subjectId",
+                  "title",
+                  "claim",
+                  "status",
+                  "targetSha256",
+                  "targetVersionNo",
+                  "assignmentId",
+                  "workerId",
+                  "requestedBy",
+                  "decidedBy",
+                  "decisionRationale",
+                  "decidedAt",
+                  "createdAt",
+                  "updatedAt"
+                ],
+                "additionalProperties": true
+              },
+              "evidence": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "verificationId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "documentId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "versionNo": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "anchorId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "sha256": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "sourceKind": {
+                      "type": "string",
+                      "enum": [
+                        "document",
+                        "anchor",
+                        "citation",
+                        "external_hash"
+                      ]
+                    },
+                    "provenance": {
+                      "type": "object"
+                    },
+                    "excerpt": {
+                      "type": "string"
+                    },
+                    "submittedBy": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "verificationId",
+                    "documentId",
+                    "versionNo",
+                    "anchorId",
+                    "sha256",
+                    "sourceKind",
+                    "provenance",
+                    "excerpt",
+                    "submittedBy",
+                    "createdAt"
+                  ],
+                  "additionalProperties": true
+                }
+              },
+              "checks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "verificationId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "checkName": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "outcome": {
+                      "type": "string",
+                      "enum": [
+                        "pending",
+                        "passed",
+                        "failed",
+                        "waived"
+                      ]
+                    },
+                    "detail": {
+                      "type": "object"
+                    },
+                    "checkedBy": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "verificationId",
+                    "checkName",
+                    "outcome",
+                    "detail",
+                    "checkedBy",
+                    "createdAt"
+                  ],
+                  "additionalProperties": true
+                }
+              }
+            },
+            "required": [
+              "record",
+              "evidence",
+              "checks"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "record": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "matterId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "subjectKind": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "subjectId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "claim": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "unverified",
+                      "in_review",
+                      "verified",
+                      "rejected",
+                      "needs_more_evidence"
+                    ]
+                  },
+                  "targetSha256": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "targetVersionNo": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "assignmentId": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "workerId": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "requestedBy": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "decidedBy": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "decisionRationale": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "decidedAt": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "createdAt": {
+                    "type": "string"
+                  },
+                  "updatedAt": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "matterId",
+                  "subjectKind",
+                  "subjectId",
+                  "title",
+                  "claim",
+                  "status",
+                  "targetSha256",
+                  "targetVersionNo",
+                  "assignmentId",
+                  "workerId",
+                  "requestedBy",
+                  "decidedBy",
+                  "decisionRationale",
+                  "decidedAt",
+                  "createdAt",
+                  "updatedAt"
+                ],
+                "additionalProperties": true
+              },
+              "evidence": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "verificationId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "documentId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "versionNo": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "anchorId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "sha256": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "sourceKind": {
+                      "type": "string",
+                      "enum": [
+                        "document",
+                        "anchor",
+                        "citation",
+                        "external_hash"
+                      ]
+                    },
+                    "provenance": {
+                      "type": "object"
+                    },
+                    "excerpt": {
+                      "type": "string"
+                    },
+                    "submittedBy": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "verificationId",
+                    "documentId",
+                    "versionNo",
+                    "anchorId",
+                    "sha256",
+                    "sourceKind",
+                    "provenance",
+                    "excerpt",
+                    "submittedBy",
+                    "createdAt"
+                  ],
+                  "additionalProperties": true
+                }
+              },
+              "checks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "verificationId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "checkName": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "outcome": {
+                      "type": "string",
+                      "enum": [
+                        "pending",
+                        "passed",
+                        "failed",
+                        "waived"
+                      ]
+                    },
+                    "detail": {
+                      "type": "object"
+                    },
+                    "checkedBy": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "verificationId",
+                    "checkName",
+                    "outcome",
+                    "detail",
+                    "checkedBy",
+                    "createdAt"
+                  ],
+                  "additionalProperties": true
+                }
+              }
+            },
+            "required": [
+              "record",
+              "evidence",
+              "checks"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      }
+    },
+    {
+      "name": "verification.get",
+      "category": "verification",
+      "description": "Get a verification record along with its submitted evidence and checks",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks verification get",
+      "desktopChannel": "mvryks:verification:get",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "verificationId"
+      ],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "verificationId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "verificationId"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "verificationId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "verificationId"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "record": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "matterId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "subjectKind": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "subjectId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "claim": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "unverified",
+                      "in_review",
+                      "verified",
+                      "rejected",
+                      "needs_more_evidence"
+                    ]
+                  },
+                  "targetSha256": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "targetVersionNo": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "assignmentId": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "workerId": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "requestedBy": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "decidedBy": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "decisionRationale": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "decidedAt": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "createdAt": {
+                    "type": "string"
+                  },
+                  "updatedAt": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "matterId",
+                  "subjectKind",
+                  "subjectId",
+                  "title",
+                  "claim",
+                  "status",
+                  "targetSha256",
+                  "targetVersionNo",
+                  "assignmentId",
+                  "workerId",
+                  "requestedBy",
+                  "decidedBy",
+                  "decisionRationale",
+                  "decidedAt",
+                  "createdAt",
+                  "updatedAt"
+                ],
+                "additionalProperties": true
+              },
+              "evidence": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "verificationId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "documentId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "versionNo": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "anchorId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "sha256": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "sourceKind": {
+                      "type": "string",
+                      "enum": [
+                        "document",
+                        "anchor",
+                        "citation",
+                        "external_hash"
+                      ]
+                    },
+                    "provenance": {
+                      "type": "object"
+                    },
+                    "excerpt": {
+                      "type": "string"
+                    },
+                    "submittedBy": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "verificationId",
+                    "documentId",
+                    "versionNo",
+                    "anchorId",
+                    "sha256",
+                    "sourceKind",
+                    "provenance",
+                    "excerpt",
+                    "submittedBy",
+                    "createdAt"
+                  ],
+                  "additionalProperties": true
+                }
+              },
+              "checks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "verificationId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "checkName": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "outcome": {
+                      "type": "string",
+                      "enum": [
+                        "pending",
+                        "passed",
+                        "failed",
+                        "waived"
+                      ]
+                    },
+                    "detail": {
+                      "type": "object"
+                    },
+                    "checkedBy": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "verificationId",
+                    "checkName",
+                    "outcome",
+                    "detail",
+                    "checkedBy",
+                    "createdAt"
+                  ],
+                  "additionalProperties": true
+                }
+              }
+            },
+            "required": [
+              "record",
+              "evidence",
+              "checks"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "record": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "matterId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "subjectKind": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "subjectId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "claim": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "unverified",
+                      "in_review",
+                      "verified",
+                      "rejected",
+                      "needs_more_evidence"
+                    ]
+                  },
+                  "targetSha256": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "targetVersionNo": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "assignmentId": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "workerId": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "requestedBy": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "decidedBy": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "decisionRationale": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "decidedAt": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "createdAt": {
+                    "type": "string"
+                  },
+                  "updatedAt": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "matterId",
+                  "subjectKind",
+                  "subjectId",
+                  "title",
+                  "claim",
+                  "status",
+                  "targetSha256",
+                  "targetVersionNo",
+                  "assignmentId",
+                  "workerId",
+                  "requestedBy",
+                  "decidedBy",
+                  "decisionRationale",
+                  "decidedAt",
+                  "createdAt",
+                  "updatedAt"
+                ],
+                "additionalProperties": true
+              },
+              "evidence": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "verificationId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "documentId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "versionNo": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "anchorId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "sha256": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "sourceKind": {
+                      "type": "string",
+                      "enum": [
+                        "document",
+                        "anchor",
+                        "citation",
+                        "external_hash"
+                      ]
+                    },
+                    "provenance": {
+                      "type": "object"
+                    },
+                    "excerpt": {
+                      "type": "string"
+                    },
+                    "submittedBy": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "verificationId",
+                    "documentId",
+                    "versionNo",
+                    "anchorId",
+                    "sha256",
+                    "sourceKind",
+                    "provenance",
+                    "excerpt",
+                    "submittedBy",
+                    "createdAt"
+                  ],
+                  "additionalProperties": true
+                }
+              },
+              "checks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "verificationId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "checkName": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "outcome": {
+                      "type": "string",
+                      "enum": [
+                        "pending",
+                        "passed",
+                        "failed",
+                        "waived"
+                      ]
+                    },
+                    "detail": {
+                      "type": "object"
+                    },
+                    "checkedBy": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "verificationId",
+                    "checkName",
+                    "outcome",
+                    "detail",
+                    "checkedBy",
+                    "createdAt"
+                  ],
+                  "additionalProperties": true
+                }
+              }
+            },
+            "required": [
+              "record",
+              "evidence",
+              "checks"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      }
+    },
+    {
+      "name": "verification.list",
+      "category": "verification",
+      "description": "List verification records visible to the actor with optional matter and status filters",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks verification list",
+      "desktopChannel": "mvryks:verification:list",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "matterId",
+        "status"
+      ],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "matterId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "status": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "unverified",
+                      "in_review",
+                      "verified",
+                      "rejected",
+                      "needs_more_evidence"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "matterId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "status": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "unverified",
+                      "in_review",
+                      "verified",
+                      "rejected",
+                      "needs_more_evidence"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "matterId": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "subjectKind": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "subjectId": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "claim": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "unverified",
+                    "in_review",
+                    "verified",
+                    "rejected",
+                    "needs_more_evidence"
+                  ]
+                },
+                "targetSha256": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "targetVersionNo": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "assignmentId": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "workerId": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "requestedBy": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "decidedBy": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "decisionRationale": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "decidedAt": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "updatedAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "matterId",
+                "subjectKind",
+                "subjectId",
+                "title",
+                "claim",
+                "status",
+                "targetSha256",
+                "targetVersionNo",
+                "assignmentId",
+                "workerId",
+                "requestedBy",
+                "decidedBy",
+                "decisionRationale",
+                "decidedAt",
+                "createdAt",
+                "updatedAt"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "matterId": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "subjectKind": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "subjectId": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "claim": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "unverified",
+                    "in_review",
+                    "verified",
+                    "rejected",
+                    "needs_more_evidence"
+                  ]
+                },
+                "targetSha256": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "targetVersionNo": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "assignmentId": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "workerId": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "requestedBy": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "decidedBy": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "decisionRationale": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "decidedAt": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "updatedAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "matterId",
+                "subjectKind",
+                "subjectId",
+                "title",
+                "claim",
+                "status",
+                "targetSha256",
+                "targetVersionNo",
+                "assignmentId",
+                "workerId",
+                "requestedBy",
+                "decidedBy",
+                "decisionRationale",
+                "decidedAt",
+                "createdAt",
+                "updatedAt"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "definitions": {}
+        }
+      }
+    },
+    {
+      "name": "verification.request",
+      "category": "verification",
+      "description": "Create an unverified verification record for a matter claim, document, or artifact",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks verification request",
+      "desktopChannel": "mvryks:verification:request",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "matterId",
+        "subjectKind",
+        "subjectId",
+        "title",
+        "claim",
+        "targetSha256",
+        "targetVersionNo"
+      ],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "matterId": {
+                "type": "string"
+              },
+              "subjectKind": {
+                "type": "string"
+              },
+              "subjectId": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "claim": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "targetSha256": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "targetVersionNo": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "matterId",
+              "subjectKind",
+              "subjectId",
+              "title"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "matterId": {
+                "type": "string"
+              },
+              "subjectKind": {
+                "type": "string"
+              },
+              "subjectId": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "claim": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "targetSha256": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "targetVersionNo": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "matterId",
+              "subjectKind",
+              "subjectId",
+              "title"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "matterId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "subjectKind": {
+                "type": "string",
+                "minLength": 1
+              },
+              "subjectId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1
+              },
+              "claim": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "unverified",
+                  "in_review",
+                  "verified",
+                  "rejected",
+                  "needs_more_evidence"
+                ]
+              },
+              "targetSha256": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "targetVersionNo": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "assignmentId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "workerId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "requestedBy": {
+                "type": "string",
+                "minLength": 1
+              },
+              "decidedBy": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "decisionRationale": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "decidedAt": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "matterId",
+              "subjectKind",
+              "subjectId",
+              "title",
+              "claim",
+              "status",
+              "targetSha256",
+              "targetVersionNo",
+              "assignmentId",
+              "workerId",
+              "requestedBy",
+              "decidedBy",
+              "decisionRationale",
+              "decidedAt",
+              "createdAt",
+              "updatedAt"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "matterId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "subjectKind": {
+                "type": "string",
+                "minLength": 1
+              },
+              "subjectId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1
+              },
+              "claim": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "unverified",
+                  "in_review",
+                  "verified",
+                  "rejected",
+                  "needs_more_evidence"
+                ]
+              },
+              "targetSha256": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "targetVersionNo": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "assignmentId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "workerId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "requestedBy": {
+                "type": "string",
+                "minLength": 1
+              },
+              "decidedBy": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "decisionRationale": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "decidedAt": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "matterId",
+              "subjectKind",
+              "subjectId",
+              "title",
+              "claim",
+              "status",
+              "targetSha256",
+              "targetVersionNo",
+              "assignmentId",
+              "workerId",
+              "requestedBy",
+              "decidedBy",
+              "decisionRationale",
+              "decidedAt",
+              "createdAt",
+              "updatedAt"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      }
+    },
+    {
+      "name": "verification.submitEvidence",
+      "category": "verification",
+      "description": "Submit hash-validated and provenance-bound evidence to advance a verification record into review",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "ValidationFailed",
+        "FileConflict",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks verification submit-evidence",
+      "desktopChannel": "mvryks:verification:submitEvidence",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "verificationId",
+        "sourceKind",
+        "documentId",
+        "versionNo",
+        "anchorId",
+        "sha256",
+        "excerpt",
+        "provenance"
+      ],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "verificationId": {
+                "type": "string"
+              },
+              "sourceKind": {
+                "type": "string",
+                "enum": [
+                  "document",
+                  "anchor",
+                  "citation",
+                  "external_hash"
+                ]
+              },
+              "documentId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "versionNo": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "anchorId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "sha256": {
+                "type": "string"
+              },
+              "excerpt": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "provenance": {
+                "anyOf": [
+                  {
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "verificationId",
+              "sourceKind",
+              "sha256"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "verificationId": {
+                "type": "string"
+              },
+              "sourceKind": {
+                "type": "string",
+                "enum": [
+                  "document",
+                  "anchor",
+                  "citation",
+                  "external_hash"
+                ]
+              },
+              "documentId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "versionNo": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "anchorId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "sha256": {
+                "type": "string"
+              },
+              "excerpt": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "provenance": {
+                "anyOf": [
+                  {
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "verificationId",
+              "sourceKind",
+              "sha256"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "record": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "matterId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "subjectKind": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "subjectId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "claim": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "unverified",
+                      "in_review",
+                      "verified",
+                      "rejected",
+                      "needs_more_evidence"
+                    ]
+                  },
+                  "targetSha256": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "targetVersionNo": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "assignmentId": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "workerId": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "requestedBy": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "decidedBy": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "decisionRationale": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "decidedAt": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "createdAt": {
+                    "type": "string"
+                  },
+                  "updatedAt": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "matterId",
+                  "subjectKind",
+                  "subjectId",
+                  "title",
+                  "claim",
+                  "status",
+                  "targetSha256",
+                  "targetVersionNo",
+                  "assignmentId",
+                  "workerId",
+                  "requestedBy",
+                  "decidedBy",
+                  "decisionRationale",
+                  "decidedAt",
+                  "createdAt",
+                  "updatedAt"
+                ],
+                "additionalProperties": true
+              },
+              "evidence": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "verificationId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "documentId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "versionNo": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "anchorId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "sha256": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "sourceKind": {
+                      "type": "string",
+                      "enum": [
+                        "document",
+                        "anchor",
+                        "citation",
+                        "external_hash"
+                      ]
+                    },
+                    "provenance": {
+                      "type": "object"
+                    },
+                    "excerpt": {
+                      "type": "string"
+                    },
+                    "submittedBy": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "verificationId",
+                    "documentId",
+                    "versionNo",
+                    "anchorId",
+                    "sha256",
+                    "sourceKind",
+                    "provenance",
+                    "excerpt",
+                    "submittedBy",
+                    "createdAt"
+                  ],
+                  "additionalProperties": true
+                }
+              },
+              "checks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "verificationId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "checkName": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "outcome": {
+                      "type": "string",
+                      "enum": [
+                        "pending",
+                        "passed",
+                        "failed",
+                        "waived"
+                      ]
+                    },
+                    "detail": {
+                      "type": "object"
+                    },
+                    "checkedBy": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "verificationId",
+                    "checkName",
+                    "outcome",
+                    "detail",
+                    "checkedBy",
+                    "createdAt"
+                  ],
+                  "additionalProperties": true
+                }
+              }
+            },
+            "required": [
+              "record",
+              "evidence",
+              "checks"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "record": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "matterId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "subjectKind": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "subjectId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "claim": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "unverified",
+                      "in_review",
+                      "verified",
+                      "rejected",
+                      "needs_more_evidence"
+                    ]
+                  },
+                  "targetSha256": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "targetVersionNo": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "assignmentId": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "workerId": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "requestedBy": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "decidedBy": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "decisionRationale": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "decidedAt": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "createdAt": {
+                    "type": "string"
+                  },
+                  "updatedAt": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "matterId",
+                  "subjectKind",
+                  "subjectId",
+                  "title",
+                  "claim",
+                  "status",
+                  "targetSha256",
+                  "targetVersionNo",
+                  "assignmentId",
+                  "workerId",
+                  "requestedBy",
+                  "decidedBy",
+                  "decisionRationale",
+                  "decidedAt",
+                  "createdAt",
+                  "updatedAt"
+                ],
+                "additionalProperties": true
+              },
+              "evidence": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "verificationId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "documentId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "versionNo": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "anchorId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "sha256": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "sourceKind": {
+                      "type": "string",
+                      "enum": [
+                        "document",
+                        "anchor",
+                        "citation",
+                        "external_hash"
+                      ]
+                    },
+                    "provenance": {
+                      "type": "object"
+                    },
+                    "excerpt": {
+                      "type": "string"
+                    },
+                    "submittedBy": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "verificationId",
+                    "documentId",
+                    "versionNo",
+                    "anchorId",
+                    "sha256",
+                    "sourceKind",
+                    "provenance",
+                    "excerpt",
+                    "submittedBy",
+                    "createdAt"
+                  ],
+                  "additionalProperties": true
+                }
+              },
+              "checks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "verificationId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "checkName": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "outcome": {
+                      "type": "string",
+                      "enum": [
+                        "pending",
+                        "passed",
+                        "failed",
+                        "waived"
+                      ]
+                    },
+                    "detail": {
+                      "type": "object"
+                    },
+                    "checkedBy": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "verificationId",
+                    "checkName",
+                    "outcome",
+                    "detail",
+                    "checkedBy",
+                    "createdAt"
+                  ],
+                  "additionalProperties": true
+                }
+              }
+            },
+            "required": [
+              "record",
+              "evidence",
+              "checks"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      }
+    }
+  ]
+}

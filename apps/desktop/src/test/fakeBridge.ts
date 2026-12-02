@@ -138,6 +138,178 @@ export function createFakeBridge(options?: { readonly needsInit?: boolean }) {
           }
         case "document.exportPdf":
           return { ok: true }
+        case "document.anchor.list":
+          return [
+            {
+              id: "anc_1",
+              documentId: "doc_1",
+              versionNo: 1,
+              versionSha256: "abcdef1234567890",
+              originVersionNo: 1,
+              originSha256: "abcdef1234567890",
+              kind: "text_range",
+              locator: { quote: "Payment clause" },
+              quote: "Payment clause",
+              status: "anchored",
+              title: "Payment clause",
+              body: "",
+              createdBy: "usr_1",
+              createdAt: "2026-12-01",
+              updatedAt: "2026-12-01",
+              replies: []
+            }
+          ]
+        case "document.anchor.create":
+          return {
+            id: "anc_2",
+            documentId: "doc_1",
+            versionNo: 1,
+            versionSha256: "abcdef1234567890",
+            originVersionNo: 1,
+            originSha256: "abcdef1234567890",
+            kind: "text_range",
+            locator: { quote: "Termination" },
+            quote: "Termination",
+            status: "anchored",
+            title: "Termination",
+            body: "",
+            createdBy: "usr_1",
+            createdAt: "2026-12-01",
+            updatedAt: "2026-12-01",
+            replies: []
+          }
+        case "document.anchor.reply":
+          return { id: "anr_1", anchorId: "anc_1", documentId: "doc_1", body: "Reviewed", createdBy: "usr_1", createdAt: "2026-12-01" }
+        case "document.anchor.resolve":
+          return {
+            id: "anc_1",
+            documentId: "doc_1",
+            versionNo: 1,
+            versionSha256: "abcdef1234567890",
+            originVersionNo: 1,
+            originSha256: "abcdef1234567890",
+            kind: "text_range",
+            locator: { quote: "Payment clause" },
+            quote: "Payment clause",
+            status: "resolved",
+            title: "Payment clause",
+            body: "",
+            createdBy: "usr_1",
+            createdAt: "2026-12-01",
+            updatedAt: "2026-12-01",
+            replies: []
+          }
+        case "editor.adapters":
+          return [
+            {
+              id: "mvryks.editor.euro-office",
+              label: "Euro-Office 9.3.8",
+              formats: ["docx", "xlsx"],
+              modes: ["view", "edit", "annotate", "compare"],
+              host: "embedded",
+              requiresConsent: false,
+              permissions: ["document.readBytes", "document.saveBytes"],
+              selected: true
+            }
+          ]
+        case "approval.list":
+          return []
+        case "approval.decide":
+          return {
+            id: (payload as { readonly approvalId?: string } | undefined)?.approvalId ?? "apr_1",
+            status: (payload as { readonly decision?: string } | undefined)?.decision ?? "approved",
+            decision: (payload as { readonly decision?: string } | undefined)?.decision ?? "approved",
+            rationale: (payload as { readonly rationale?: string } | undefined)?.rationale ?? null,
+            assignmentId: "asg_1"
+          }
+        case "verification.list":
+          return [
+            {
+              id: "ver_1",
+              matterId: "mat_1",
+              subjectKind: "Matter",
+              subjectId: "mat_1",
+              title: "Verify filing deadline",
+              claim: "30 days from service",
+              status: "unverified",
+              targetSha256: null,
+              targetVersionNo: null,
+              assignmentId: null,
+              workerId: null,
+              requestedBy: "usr_1",
+              decidedBy: null,
+              decisionRationale: null,
+              decidedAt: null,
+              createdAt: "2026-12-01",
+              updatedAt: "2026-12-01"
+            }
+          ]
+        case "verification.request":
+          return {
+            id: "ver_2",
+            matterId: "mat_1",
+            subjectKind: "Matter",
+            subjectId: "mat_1",
+            title: "New verification",
+            claim: "Check statute",
+            status: "unverified",
+            targetSha256: null,
+            targetVersionNo: null,
+            assignmentId: null,
+            workerId: null,
+            requestedBy: "usr_1",
+            decidedBy: null,
+            decisionRationale: null,
+            decidedAt: null,
+            createdAt: "2026-12-01",
+            updatedAt: "2026-12-01"
+          }
+        case "verification.get":
+        case "verification.submitEvidence":
+        case "verification.decide": {
+          const decision = (payload as { readonly decision?: string } | undefined)?.decision
+          const status = decision ?? (capability === "verification.submitEvidence" ? "in_review" : "unverified")
+          return {
+            record: {
+              id: "ver_1",
+              matterId: "mat_1",
+              subjectKind: "Matter",
+              subjectId: "mat_1",
+              title: "Verify filing deadline",
+              claim: "30 days from service",
+              status,
+              targetSha256: null,
+              targetVersionNo: null,
+              assignmentId: null,
+              workerId: null,
+              requestedBy: "usr_1",
+              decidedBy: decision ? "usr_1" : null,
+              decisionRationale: null,
+              decidedAt: decision ? "2026-12-02" : null,
+              createdAt: "2026-12-01",
+              updatedAt: "2026-12-02"
+            },
+            evidence:
+              capability === "verification.submitEvidence" || decision
+                ? [
+                    {
+                      id: "vev_1",
+                      verificationId: "ver_1",
+                      documentId: null,
+                      versionNo: null,
+                      anchorId: null,
+                      sha256: "a".repeat(64),
+                      sourceKind: "citation",
+                      provenance: { source: "desktop" },
+                      excerpt: "",
+                      submittedBy: "usr_1",
+                      createdAt: "2026-12-02"
+                    }
+                  ]
+                : [],
+            checks: []
+          }
+        }
         case "reviewTable.list":
           return tables
         case "reviewTable.create":

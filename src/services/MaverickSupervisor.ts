@@ -259,6 +259,11 @@ export class MaverickSupervisor extends Context.Service<
       NotFound | StorageError
     >
     readonly getRunStatus: (runId: string) => Effect.Effect<AgentRunRecord, NotFound | StorageError>
+    readonly pauseActiveRunForAssignment: (assignmentId: string) => Effect.Effect<string | null>
+    readonly resumeAssignmentRun: (
+      assignmentId: string,
+      continuationPrompt: string
+    ) => Effect.Effect<{ readonly resumed: boolean; readonly runId: string | null }>
     readonly abortRun: (runId: string) => Effect.Effect<AgentRunRecord, NotFound | StorageError>
     readonly steer: (message: string, sessionId?: string) => Effect.Effect<{ readonly disposition: string }, StorageError>
     readonly followUp: (message: string, sessionId?: string) => Effect.Effect<{ readonly disposition: string }, StorageError>
@@ -310,6 +315,7 @@ export class MaverickSupervisor extends Context.Service<
           string,
           { readonly assignmentId: string; readonly actorId: string; readonly sessionId: string }
         >()
+        const activeRunIdByAssignment = new Map<string, string>()
         const sessionOwners = new Map<string, { readonly assignmentId: string; readonly actorId: string }>()
         const knownAssignmentOwners = new Map<string, string>()
 
@@ -351,6 +357,13 @@ export class MaverickSupervisor extends Context.Service<
           runtimeBinPath ?? path.join(resolveMaverickRuntimeRoot(), "dist", "bin.js")
 
         const emitRuntimeEvent = (event: RuntimeEvent) => {
+          if (event.type === "run_status" && event.assignmentId) {
+            if (event.data.status === "running" || event.data.status === "paused") {
+              activeRunIdByAssignment.set(event.assignmentId, event.runId)
+            } else if (activeRunIdByAssignment.get(event.assignmentId) === event.runId) {
+              activeRunIdByAssignment.delete(event.assignmentId)
+            }
+          }
           for (const listener of listeners) {
             listener(event)
           }
@@ -1044,6 +1057,9 @@ export class MaverickSupervisor extends Context.Service<
             actorId: targetRt.actorId,
             sessionId: run.sessionId
           })
+          if (run.status === "running" || run.status === "paused") {
+            activeRunIdByAssignment.set(targetRt.assignmentId, run.runId)
+          }
           if (run.sessionId) {
             yield* persistSessionOwner(run.sessionId, targetRt.assignmentId, targetRt.actorId, targetRt.workspaceCwd)
           }
@@ -1108,6 +1124,46 @@ export class MaverickSupervisor extends Context.Service<
             path: `/runs/${encodeURIComponent(runId)}`,
             responseSchema: RuntimeRunRecordSchema
           })
+        })
+
+        const pauseActiveRunForAssignment = Effect.fn("MaverickSupervisor.pauseActiveRunForAssignment")(function*(
+          assignmentId: string
+        ) {
+          const runId = activeRunIdByAssignment.get(assignmentId)
+          const rt = workers.get(assignmentId)
+          if (!runId || !rt) return null
+          const res = yield* Effect.result(
+            requestRuntimeDataOrNotFound({
+              target: rt,
+              operation: "MaverickSupervisor.pauseRun",
+              entity: "AgentRun",
+              id: runId,
+              method: "POST",
+              path: `/runs/${encodeURIComponent(runId)}/pause`,
+              responseSchema: RuntimeRunRecordSchema
+            })
+          )
+          return Result.isSuccess(res) ? res.success.runId : runId
+        })
+
+        const resumeAssignmentRun = Effect.fn("MaverickSupervisor.resumeAssignmentRun")(function*(
+          assignmentId: string,
+          continuationPrompt: string
+        ) {
+          if (!workers.has(assignmentId)) {
+            return { resumed: false, runId: null }
+          }
+          const res = yield* Effect.result(
+            submitRun({
+              assignmentId,
+              prompt: continuationPrompt,
+              streamingBehavior: "followUp",
+              wait: false
+            })
+          )
+          return Result.isSuccess(res)
+            ? { resumed: true, runId: res.success.runId }
+            : { resumed: false, runId: null }
         })
 
         const abortRun = Effect.fn("MaverickSupervisor.abortRun")(function*(runId: string) {
@@ -1469,6 +1525,8 @@ export class MaverickSupervisor extends Context.Service<
           updateWorkerContext,
           expandWorkerTools,
           getRunStatus,
+          pauseActiveRunForAssignment,
+          resumeAssignmentRun,
           abortRun,
           steer,
           followUp,

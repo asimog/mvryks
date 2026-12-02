@@ -1,5 +1,5 @@
 import { createStore, type Store } from "@mvryks/client-framework"
-import type { DocItem, DocVersionItem } from "../../../shared/ipc"
+import type { DocItem, DocVersionItem, DocumentAnchorItem } from "../../../shared/ipc"
 import type { DesktopClient } from "../../client/commands"
 import type { SessionModel } from "../../client/session"
 
@@ -12,17 +12,24 @@ export interface DocumentsState {
   readonly docs: ReadonlyArray<DocItem>
   readonly docTitle: string
   readonly history: DocumentHistoryView | null
+  readonly selectedAnchorDocId: string | null
+  readonly anchors: ReadonlyArray<DocumentAnchorItem>
+  readonly anchorQuoteInput: string
 }
 
 export interface DocumentsModel {
   readonly store: Store<DocumentsState>
   readonly setDocTitle: (title: string) => void
+  readonly setAnchorQuoteInput: (quote: string) => void
   readonly clearHistory: () => void
   readonly refresh: (actor: string, matterId: string) => Promise<void>
   readonly createDraft: () => Promise<void>
   readonly importDocument: () => Promise<void>
   readonly showHistory: (documentId: string) => Promise<void>
   readonly exportPdf: (documentId: string) => Promise<void>
+  readonly loadAnchors: (documentId: string) => Promise<void>
+  readonly createAnchor: (documentId: string) => Promise<void>
+  readonly resolveAnchor: (anchorId: string, resolved: boolean) => Promise<void>
 }
 
 export function createDocumentsModel(
@@ -33,7 +40,10 @@ export function createDocumentsModel(
   const store = createStore<DocumentsState>({
     docs: [],
     docTitle: "",
-    history: null
+    history: null,
+    selectedAnchorDocId: null,
+    anchors: [],
+    anchorQuoteInput: ""
   })
 
   const refresh = async (actor: string, matterId: string) => {
@@ -110,14 +120,59 @@ export function createDocumentsModel(
     }
   }
 
+  const loadAnchors = async (documentId: string) => {
+    const actor = session.store.getSnapshot().actor
+    try {
+      const anchors = await client.document.anchorList({ actor, documentId })
+      store.setState((prev) => ({ ...prev, selectedAnchorDocId: documentId, anchors }))
+    } catch (err) {
+      session.setError(err)
+    }
+  }
+
+  const createAnchor = async (documentId: string) => {
+    const actor = session.store.getSnapshot().actor
+    const quote = store.getSnapshot().anchorQuoteInput.trim()
+    if (!quote) return
+    try {
+      await client.document.anchorCreate({
+        actor,
+        documentId,
+        kind: "text_range",
+        locator: { quote },
+        quote,
+        title: quote.slice(0, 40)
+      })
+      store.setState((prev) => ({ ...prev, anchorQuoteInput: "" }))
+      await loadAnchors(documentId)
+    } catch (err) {
+      session.setError(err)
+    }
+  }
+
+  const resolveAnchor = async (anchorId: string, resolved: boolean) => {
+    const actor = session.store.getSnapshot().actor
+    const docId = store.getSnapshot().selectedAnchorDocId
+    try {
+      await client.document.anchorResolve({ actor, anchorId, resolved })
+      if (docId) await loadAnchors(docId)
+    } catch (err) {
+      session.setError(err)
+    }
+  }
+
   return {
     store,
     setDocTitle: (docTitle) => store.setState((prev) => ({ ...prev, docTitle })),
-    clearHistory: () => store.setState((prev) => ({ ...prev, history: null })),
+    setAnchorQuoteInput: (anchorQuoteInput) => store.setState((prev) => ({ ...prev, anchorQuoteInput })),
+    clearHistory: () => store.setState((prev) => ({ ...prev, history: null, selectedAnchorDocId: null, anchors: [] })),
     refresh,
     createDraft,
     importDocument,
     showHistory,
-    exportPdf
+    exportPdf,
+    loadAnchors,
+    createAnchor,
+    resolveAnchor
   }
 }

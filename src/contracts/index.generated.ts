@@ -11,25 +11,26 @@ import { entries as entries3 } from "../capabilities/domains/capability-discover
 import { entries as entries4 } from "../capabilities/domains/client.ts"
 import { entries as entries5 } from "../capabilities/domains/context-assembly-stage-10-15.ts"
 import { entries as entries6 } from "../capabilities/domains/controlled-code-mode-stage-11.ts"
-import { entries as entries7 } from "../capabilities/domains/editor-sessions.ts"
-import { entries as entries8 } from "../capabilities/domains/extensible-legal-domain-stage-14.ts"
-import { entries as entries9 } from "../capabilities/domains/extension-platform-stage-12.ts"
-import { entries as entries10 } from "../capabilities/domains/hearing-calendar.ts"
-import { entries as entries11 } from "../capabilities/domains/home-dashboard-unified-tasks-scheduling-stages-15-17.ts"
-import { entries as entries12 } from "../capabilities/domains/jobs.ts"
-import { entries as entries13 } from "../capabilities/domains/maverick-agent-runtime-runtime.ts"
-import { entries as entries14 } from "../capabilities/domains/note.ts"
-import { entries as entries15 } from "../capabilities/domains/practice-configuration-knowledge-stage-13.ts"
-import { entries as entries16 } from "../capabilities/domains/service-daemon-lifecycle-runtime.ts"
-import { entries as entries17 } from "../capabilities/domains/structured-memory-stage-15.ts"
-import { entries as entries18 } from "../capabilities/domains/supervised-heavy-worker-jobs-stage-16.ts"
-import { entries as entries19 } from "../capabilities/domains/system-today.ts"
-import { entries as entries20 } from "../capabilities/domains/task.ts"
-import { entries as entries21 } from "../capabilities/domains/threads-workspace-sessions-stage-17.ts"
-import { entries as entries22 } from "../capabilities/domains/workspace.ts"
-import { entries as entries23 } from "../features/documents/capabilities.ts"
+import { entries as entries7 } from "../capabilities/domains/extensible-legal-domain-stage-14.ts"
+import { entries as entries8 } from "../capabilities/domains/extension-platform-stage-12.ts"
+import { entries as entries9 } from "../capabilities/domains/hearing-calendar.ts"
+import { entries as entries10 } from "../capabilities/domains/home-dashboard-unified-tasks-scheduling-stages-15-17.ts"
+import { entries as entries11 } from "../capabilities/domains/jobs.ts"
+import { entries as entries12 } from "../capabilities/domains/maverick-agent-runtime-runtime.ts"
+import { entries as entries13 } from "../capabilities/domains/note.ts"
+import { entries as entries14 } from "../capabilities/domains/practice-configuration-knowledge-stage-13.ts"
+import { entries as entries15 } from "../capabilities/domains/service-daemon-lifecycle-runtime.ts"
+import { entries as entries16 } from "../capabilities/domains/structured-memory-stage-15.ts"
+import { entries as entries17 } from "../capabilities/domains/supervised-heavy-worker-jobs-stage-16.ts"
+import { entries as entries18 } from "../capabilities/domains/system-today.ts"
+import { entries as entries19 } from "../capabilities/domains/task.ts"
+import { entries as entries20 } from "../capabilities/domains/threads-workspace-sessions-stage-17.ts"
+import { entries as entries21 } from "../capabilities/domains/workspace.ts"
+import { entries as entries22 } from "../features/documents/capabilities.ts"
+import { entries as entries23 } from "../features/editor/capabilities.ts"
 import { entries as entries24 } from "../features/matters/capabilities.ts"
 import { entries as entries25 } from "../features/review-tables/capabilities.ts"
+import { entries as entries26 } from "../features/verification/capabilities.ts"
 
 export const CAPABILITY_ENTRIES: ReadonlyArray<CapabilityEntry> = [
   ...entries0,
@@ -58,6 +59,7 @@ export const CAPABILITY_ENTRIES: ReadonlyArray<CapabilityEntry> = [
   ...entries23,
   ...entries24,
   ...entries25,
+  ...entries26,
 ]
 
 export const CAPABILITY_DEFINITIONS: ReadonlyArray<CapabilityContract> = CAPABILITY_ENTRIES.map(
@@ -92,12 +94,21 @@ export const MCP_SAFE_TOOLS: ReadonlyArray<McpToolProjection> = [
   { tool: "calendar_upcoming", capability: "calendar.upcoming" },
   { tool: "client_create", capability: "client.create" },
   { tool: "client_list", capability: "client.list" },
+  { tool: "document_anchor_create", capability: "document.anchor.create" },
+  { tool: "document_anchor_list", capability: "document.anchor.list" },
+  { tool: "document_anchor_reply", capability: "document.anchor.reply" },
+  { tool: "document_anchor_resolve", capability: "document.anchor.resolve" },
+  { tool: "document_apply_merge", capability: "document.applyMerge" },
+  { tool: "document_diff", capability: "document.diff" },
   { tool: "document_export_pdf", capability: "document.exportPdf" },
+  { tool: "document_fork", capability: "document.fork" },
   { tool: "document_history", capability: "document.history" },
   { tool: "document_list", capability: "document.list" },
+  { tool: "document_propose_merge", capability: "document.proposeMerge" },
   { tool: "document_register", capability: "document.register" },
   { tool: "document_save_bytes", capability: "document.saveBytes" },
   { tool: "document_sync", capability: "document.sync" },
+  { tool: "editor_adapters", capability: "editor.adapters" },
   { tool: "hearing_list", capability: "hearing.list" },
   { tool: "hearing_upsert", capability: "hearing.upsert" },
   { tool: "matter_create_draft", capability: "matter.create_draft" },
@@ -119,6 +130,10 @@ export const MCP_SAFE_TOOLS: ReadonlyArray<McpToolProjection> = [
   { tool: "task_list", capability: "task.list" },
   { tool: "task_reschedule", capability: "task.reschedule" },
   { tool: "task_update_status", capability: "task.status" },
+  { tool: "verification_get", capability: "verification.get" },
+  { tool: "verification_list", capability: "verification.list" },
+  { tool: "verification_request", capability: "verification.request" },
+  { tool: "verification_submit_evidence", capability: "verification.submitEvidence" },
   { tool: "workspace_status", capability: "workspace.status" },
 ]
 

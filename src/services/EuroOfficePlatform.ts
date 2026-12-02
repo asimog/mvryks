@@ -3,7 +3,7 @@ import * as path from "node:path"
 
 export type PlatformKey = "win-x64" | "win-arm64" | "linux-x64" | "linux-arm64" | "mac-arm64"
 
-export type EditorDocKind = "word" | "cell" | "pdf"
+export type EditorDocKind = "word" | "cell" | "pdf" | "text"
 
 export interface EuroOfficePaths {
   readonly root: string
@@ -83,6 +83,16 @@ export const detectEditorDocKind = (relativePath: string): EditorDocKind | null 
       return "cell"
     case ".pdf":
       return "pdf"
+    case ".txt":
+    case ".md":
+    case ".json":
+    case ".xml":
+    case ".yaml":
+    case ".yml":
+    case ".log":
+    case ".html":
+    case ".htm":
+      return "text"
     default:
       return null
   }

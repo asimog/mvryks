@@ -6,6 +6,7 @@ import { ChatPanel } from "../../shared/ChatPanel"
 import { Section, btn, panel } from "../../shared/Section"
 import { DocumentsPanel } from "../documents/DocumentsPanel"
 import { ReviewTablesView } from "../review-tables/ReviewTablesView"
+import { VerificationPanel } from "../verification/VerificationPanel"
 
 const TABS = [
   ["overview", "Overview"],
@@ -13,6 +14,7 @@ const TABS = [
   ["research", "Research"],
   ["drafting", "Drafting"],
   ["reviewTables", "Review Tables"],
+  ["verification", "Verification"],
   ["documents", "Files & Documents"],
   ["knowledge", "Knowledge"],
   ["settings", "Matter settings"]
@@ -139,6 +141,7 @@ export function MatterWorkspace() {
           </>
         )}
         {view === "reviewTables" && <ReviewTablesView />}
+        {view === "verification" && <VerificationPanel />}
         {view === "documents" && <DocumentsPanel />}
         {view === "knowledge" && (
           <Section title="Knowledge">

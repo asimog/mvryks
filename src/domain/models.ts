@@ -1,17 +1,23 @@
 import { Schema } from "effect"
 import {
+  AnchorId,
+  AnchorReplyId,
   ApprovalId,
   AuditEventId,
   ClientId,
   ContactId,
   DocumentId,
+  DocumentMergeId,
   DocumentVersionId,
   HearingId,
   JobId,
   MatterId,
   NoteId,
   TaskId,
-  UserId
+  UserId,
+  VerificationCheckId,
+  VerificationEvidenceId,
+  VerificationId
 } from "./ids.ts"
 
 export const Role = Schema.Literals(["owner", "staff"])
@@ -291,3 +297,153 @@ export const JobRecord = Schema.Struct({
   updatedAt: Schema.String
 })
 export type JobRecord = typeof JobRecord.Type
+
+export const AnchorKind = Schema.Literals(["text_range", "structural", "page_region", "cell_range"])
+export type AnchorKind = typeof AnchorKind.Type
+
+export const AnchorStatus = Schema.Literals(["anchored", "reanchored", "detached", "resolved"])
+export type AnchorStatus = typeof AnchorStatus.Type
+
+export const AnchorLocator = Schema.Struct({
+  quote: Schema.optional(Schema.String),
+  prefix: Schema.optional(Schema.String),
+  suffix: Schema.optional(Schema.String),
+  startOffset: Schema.optional(Schema.Finite),
+  endOffset: Schema.optional(Schema.Finite),
+  headingPath: Schema.optional(Schema.String),
+  paragraphIndex: Schema.optional(Schema.Finite),
+  pageNumber: Schema.optional(Schema.Finite),
+  sheetName: Schema.optional(Schema.String),
+  cellRange: Schema.optional(Schema.String)
+})
+export type AnchorLocator = typeof AnchorLocator.Type
+
+export const DocumentAnchorReply = Schema.Struct({
+  id: AnchorReplyId,
+  anchorId: AnchorId,
+  documentId: DocumentId,
+  body: Schema.NonEmptyString,
+  createdBy: UserId,
+  createdAt: Schema.String
+})
+export type DocumentAnchorReply = typeof DocumentAnchorReply.Type
+
+export const DocumentAnchor = Schema.Struct({
+  id: AnchorId,
+  documentId: DocumentId,
+  versionNo: Schema.Finite,
+  versionSha256: Schema.NonEmptyString,
+  originVersionNo: Schema.Finite,
+  originSha256: Schema.NonEmptyString,
+  kind: AnchorKind,
+  locator: AnchorLocator,
+  quote: Schema.String,
+  status: AnchorStatus,
+  title: Schema.String,
+  body: Schema.String,
+  createdBy: UserId,
+  createdAt: Schema.String,
+  updatedAt: Schema.String,
+  replies: Schema.optional(Schema.Array(DocumentAnchorReply))
+})
+export type DocumentAnchor = typeof DocumentAnchor.Type
+
+export const DocumentMergeStatus = Schema.Literals(["proposed", "applied", "rejected"])
+export type DocumentMergeStatus = typeof DocumentMergeStatus.Type
+
+export const DocumentMerge = Schema.Struct({
+  id: DocumentMergeId,
+  sourceDocumentId: DocumentId,
+  sourceVersionNo: Schema.Finite,
+  sourceSha256: Schema.NonEmptyString,
+  targetDocumentId: DocumentId,
+  targetBaseVersionNo: Schema.Finite,
+  targetBaseSha256: Schema.NonEmptyString,
+  mergedVersionNo: Schema.NullOr(Schema.Finite),
+  mergedSha256: Schema.NullOr(Schema.String),
+  summary: Schema.String,
+  status: DocumentMergeStatus,
+  approvalId: Schema.NullOr(ApprovalId),
+  proposedBy: UserId,
+  decidedBy: Schema.NullOr(UserId),
+  createdAt: Schema.String,
+  updatedAt: Schema.String
+})
+export type DocumentMerge = typeof DocumentMerge.Type
+
+export const VerificationStatus = Schema.Literals([
+  "unverified",
+  "in_review",
+  "verified",
+  "rejected",
+  "needs_more_evidence"
+])
+export type VerificationStatus = typeof VerificationStatus.Type
+
+export const VerificationDecision = Schema.Literals(["verified", "rejected", "needs_more_evidence"])
+export type VerificationDecision = typeof VerificationDecision.Type
+
+export const VerificationEvidenceSourceKind = Schema.Literals([
+  "document",
+  "anchor",
+  "citation",
+  "external_hash"
+])
+export type VerificationEvidenceSourceKind = typeof VerificationEvidenceSourceKind.Type
+
+export const VerificationCheckOutcome = Schema.Literals(["pending", "passed", "failed", "waived"])
+export type VerificationCheckOutcome = typeof VerificationCheckOutcome.Type
+
+export const VerificationEvidence = Schema.Struct({
+  id: VerificationEvidenceId,
+  verificationId: VerificationId,
+  documentId: Schema.NullOr(DocumentId),
+  versionNo: Schema.NullOr(Schema.Finite),
+  anchorId: Schema.NullOr(AnchorId),
+  sha256: Schema.NonEmptyString,
+  sourceKind: VerificationEvidenceSourceKind,
+  provenance: Schema.Record(Schema.String, Schema.Unknown),
+  excerpt: Schema.String,
+  submittedBy: UserId,
+  createdAt: Schema.String
+})
+export type VerificationEvidence = typeof VerificationEvidence.Type
+
+export const VerificationCheck = Schema.Struct({
+  id: VerificationCheckId,
+  verificationId: VerificationId,
+  checkName: Schema.NonEmptyString,
+  outcome: VerificationCheckOutcome,
+  detail: Schema.Record(Schema.String, Schema.Unknown),
+  checkedBy: UserId,
+  createdAt: Schema.String
+})
+export type VerificationCheck = typeof VerificationCheck.Type
+
+export const VerificationRecord = Schema.Struct({
+  id: VerificationId,
+  matterId: MatterId,
+  subjectKind: Schema.NonEmptyString,
+  subjectId: Schema.NonEmptyString,
+  title: Schema.NonEmptyString,
+  claim: Schema.String,
+  status: VerificationStatus,
+  targetSha256: Schema.NullOr(Schema.String),
+  targetVersionNo: Schema.NullOr(Schema.Finite),
+  assignmentId: Schema.NullOr(Schema.String),
+  workerId: Schema.NullOr(Schema.String),
+  requestedBy: UserId,
+  decidedBy: Schema.NullOr(UserId),
+  decisionRationale: Schema.NullOr(Schema.String),
+  decidedAt: Schema.NullOr(Schema.String),
+  createdAt: Schema.String,
+  updatedAt: Schema.String
+})
+export type VerificationRecord = typeof VerificationRecord.Type
+
+export const VerificationDetail = Schema.Struct({
+  record: VerificationRecord,
+  evidence: Schema.Array(VerificationEvidence),
+  checks: Schema.Array(VerificationCheck)
+})
+export type VerificationDetail = typeof VerificationDetail.Type

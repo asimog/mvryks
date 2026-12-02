@@ -14,7 +14,7 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import * as McpServer from "effect/ai/McpServer"
 import { HttpApiBuilder } from "effect/http-api"
-import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto"
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto"
 import * as fs from "node:fs"
 import * as fsp from "node:fs/promises"
 import * as http from "node:http"
@@ -48,7 +48,10 @@ import { AuditService } from "../services/AuditService.ts"
 import { AuthService } from "../services/AuthService.ts"
 import { CodeModeService } from "../services/CodeModeService.ts"
 import { ConverterService } from "../services/ConverterService.ts"
-import { EditorSessionService } from "../services/EditorSessionService.ts"
+import { DocumentService } from "../features/documents/public.ts"
+import { EditorSessionService } from "../features/editor/public.ts"
+import type { TrustedAssignmentContext } from "../domain/assignment.ts"
+import { ApprovalService } from "../services/ApprovalService.ts"
 import { JobService } from "../services/JobService.ts"
 import { MaverickSupervisor } from "../services/MaverickSupervisor.ts"
 import { PolicyService } from "../services/PolicyService.ts"
@@ -261,7 +264,119 @@ const resolveBearerPrincipal = (token: string, rawCredential: string) =>
 const formatSseEvent = (eventName: string, payload: MvryksServerEvent): string =>
   `event: ${eventName}\ndata: ${JSON.stringify(payload)}\n\n`
 
+interface PendingApprovalInterrupt {
+  readonly interruptId: string
+  readonly approvalId: string
+  readonly assignmentId: string
+  readonly actorHandle: string
+  readonly capability: string
+  readonly payload: unknown
+  readonly channel: "direct" | "codemode"
+  readonly runId: string | null
+}
+
+const deriveApprovalContentHash = (capability: string, payload: unknown): string => {
+  if (typeof payload === "object" && payload !== null && !Array.isArray(payload)) {
+    const rec = payload as Record<string, unknown>
+    if (typeof rec.bytesBase64 === "string" && rec.bytesBase64.length > 0) {
+      return createHash("sha256").update(Buffer.from(rec.bytesBase64, "base64")).digest("hex")
+    }
+    if (typeof rec.newContent === "string") {
+      return createHash("sha256").update(Buffer.from(rec.newContent, "utf8")).digest("hex")
+    }
+    if (typeof rec.content === "string") {
+      return createHash("sha256").update(Buffer.from(rec.content, "utf8")).digest("hex")
+    }
+    if (typeof rec.expectedSha256 === "string" && rec.expectedSha256.length > 0) {
+      return rec.expectedSha256
+    }
+    if (typeof rec.expectedTargetSha256 === "string" && rec.expectedTargetSha256.length > 0) {
+      return rec.expectedTargetSha256
+    }
+  }
+  return createHash("sha256").update(JSON.stringify({ capability, payload })).digest("hex")
+}
+
+const handleWorkerApprovalRequired = (
+  pendingInterrupts: Map<string, PendingApprovalInterrupt>,
+  params: {
+    readonly assignment: TrustedAssignmentContext
+    readonly capability: string
+    readonly payload: unknown
+    readonly channel: "direct" | "codemode"
+    readonly action: string
+    readonly subjectKind: string
+    readonly subjectId: string
+  }
+) =>
+  Effect.gen(function*() {
+    const actors = yield* ActorService
+    const approvals = yield* ApprovalService
+    const docs = yield* DocumentService
+    const maverick = yield* MaverickSupervisor
+
+    const actorOpt = yield* Effect.option(actors.resolveAssignmentActor(params.assignment.actorHandle))
+    let matterId: string | null = params.assignment.matterIds[0] ?? null
+    let targetVersion: number | null = null
+    if (Option.isSome(actorOpt) && params.subjectKind === "Document" && params.subjectId.trim().length > 0) {
+      const histOpt = yield* Effect.option(docs.getDocumentHistory(actorOpt.value, params.subjectId))
+      if (Option.isSome(histOpt)) {
+        matterId = histOpt.value.document.matterId
+        targetVersion = histOpt.value.versions[0]?.versionNo ?? null
+      }
+    }
+
+    const contentHash = deriveApprovalContentHash(params.capability, params.payload)
+    const approvalOpt = Option.isSome(actorOpt)
+      ? yield* Effect.option(
+          approvals.requestApproval(actorOpt.value, {
+            assignmentId: params.assignment.assignmentId,
+            workerId: params.assignment.workerId,
+            matterId,
+            resource: params.subjectKind,
+            operation: params.action,
+            targetDocId: params.subjectKind === "Document" ? params.subjectId : null,
+            targetVersion,
+            contentHash,
+            policyVersion: params.assignment.policyVersion,
+            correlationId: params.assignment.correlationId
+          })
+        )
+      : Option.none()
+
+    const interruptId = `intr_${randomUUID().replaceAll("-", "").slice(0, 12)}`
+    const pausedRunId = yield* maverick.pauseActiveRunForAssignment(params.assignment.assignmentId)
+    const approvalId = Option.isSome(approvalOpt) ? approvalOpt.value.id : undefined
+
+    if (approvalId !== undefined) {
+      pendingInterrupts.set(approvalId, {
+        interruptId,
+        approvalId,
+        assignmentId: params.assignment.assignmentId,
+        actorHandle: params.assignment.actorHandle,
+        capability: params.capability,
+        payload: params.payload,
+        channel: params.channel,
+        runId: pausedRunId
+      })
+    }
+
+    maverick.emitRuntimeEvent({
+      type: "approval_required",
+      interruptId,
+      ...(approvalId !== undefined ? { approvalId } : {}),
+      ...(pausedRunId !== null ? { runId: pausedRunId } : {}),
+      capability: params.capability,
+      action: params.action,
+      subjectKind: params.subjectKind,
+      subjectId: params.subjectId,
+      reason: `Approval required for ${params.capability} (${params.action})`,
+      assignmentId: params.assignment.assignmentId
+    })
+  })
+
 const executeUserCapabilityWithHooks = (
+  pendingInterrupts: Map<string, PendingApprovalInterrupt>,
   capability: string,
   actorHandle: string,
   payload: unknown
@@ -273,15 +388,54 @@ const executeUserCapabilityWithHooks = (
         readonly id?: unknown
         readonly decision?: unknown
         readonly assignmentId?: unknown
+        readonly rationale?: unknown
       }
-      if (typeof rec.id === "string" && typeof rec.decision === "string" && typeof rec.assignmentId === "string") {
+      if (typeof rec.id === "string" && typeof rec.decision === "string") {
+        const pending = pendingInterrupts.get(rec.id)
+        if (pending) pendingInterrupts.delete(rec.id)
+        const assignmentId = typeof rec.assignmentId === "string" ? rec.assignmentId : pending?.assignmentId
         const maverick = yield* MaverickSupervisor
-        maverick.emitRuntimeEvent({
-          type: "run_resumed",
-          approvalId: rec.id,
-          decision: rec.decision,
-          assignmentId: rec.assignmentId
-        })
+
+        let continuationSummary = `Approval ${rec.id} was ${rec.decision}.`
+        if (rec.decision === "approved" && pending) {
+          const policy = yield* PolicyService
+          const assignmentOpt = yield* Effect.option(policy.resolveTrustedAssignment(pending.assignmentId))
+          if (Option.isSome(assignmentOpt)) {
+            const basePayload =
+              typeof pending.payload === "object" && pending.payload !== null && !Array.isArray(pending.payload)
+                ? (pending.payload as Record<string, unknown>)
+                : {}
+            const reinvokeRes = yield* Effect.result(
+              executeCapability(
+                pending.capability,
+                pending.actorHandle,
+                { ...basePayload, approvalId: rec.id },
+                { assignment: assignmentOpt.value, channel: pending.channel }
+              )
+            )
+            continuationSummary =
+              reinvokeRes._tag === "Success"
+                ? `Approval ${rec.id} approved; ${pending.capability} re-executed automatically.`
+                : `Approval ${rec.id} approved, but ${pending.capability} failed on re-invocation: ${reinvokeRes.failure._tag}`
+          }
+        } else if (rec.decision === "rejected" && pending) {
+          const reason = typeof rec.rationale === "string" && rec.rationale ? ` (${rec.rationale})` : ""
+          continuationSummary = `Approval ${rec.id} for ${pending.capability} was rejected by the human owner${reason}. Do not retry.`
+        }
+
+        if (assignmentId) {
+          maverick.emitRuntimeEvent({
+            type: "run_resumed",
+            ...(pending ? { interruptId: pending.interruptId } : {}),
+            ...(pending?.runId ? { runId: pending.runId } : {}),
+            approvalId: rec.id,
+            decision: rec.decision,
+            assignmentId
+          })
+          if (pending?.runId) {
+            yield* Effect.ignore(maverick.resumeAssignmentRun(assignmentId, continuationSummary))
+          }
+        }
       }
     }
     return result
@@ -291,9 +445,10 @@ const makeApiLayer = (params: {
   readonly token: string
   readonly dbPath: string
   readonly startedAt: string
+  readonly pendingInterrupts: Map<string, PendingApprovalInterrupt>
   readonly triggerShutdown: () => Effect.Effect<void>
 }) => {
-  const { token, dbPath, startedAt, triggerShutdown } = params
+  const { token, dbPath, startedAt, pendingInterrupts, triggerShutdown } = params
   const defaultFontsDir = path.join(path.dirname(dbPath), "euro-office-fonts")
 
   const BearerAuthLive = Layer.effect(
@@ -429,7 +584,12 @@ const makeApiLayer = (params: {
             }
             return result
           }
-          return yield* executeUserCapabilityWithHooks(payload.capability, auth.actor.handle, payload.payload)
+          return yield* executeUserCapabilityWithHooks(
+            pendingInterrupts,
+            payload.capability,
+            auth.actor.handle,
+            payload.payload
+          )
         })
       )
   )
@@ -956,7 +1116,6 @@ const makeApiLayer = (params: {
             "worker.capability.execute"
           )
           const policy = yield* PolicyService
-          const maverick = yield* MaverickSupervisor
           const assignment = yield* policy.resolveTrustedAssignment(workerAuth.assignmentId)
           if (assignment.actorId !== workerAuth.actor.userId) {
             return yield* new Unauthorized({
@@ -970,20 +1129,17 @@ const makeApiLayer = (params: {
             channel: "codemode"
           }).pipe(
             Effect.tapError((err) =>
-              Effect.sync(() => {
-                if (err._tag === "ApprovalRequired") {
-                  maverick.emitRuntimeEvent({
-                    type: "approval_required",
-                    interruptId: `intr_${randomUUID().replaceAll("-", "").slice(0, 12)}`,
+              err._tag === "ApprovalRequired"
+                ? handleWorkerApprovalRequired(pendingInterrupts, {
+                    assignment,
                     capability: payload.capability,
+                    payload: payload.payload,
+                    channel: "codemode",
                     action: err.action,
                     subjectKind: err.subjectKind,
-                    subjectId: err.subjectId,
-                    reason: `Approval required for ${payload.capability} (${err.action})`,
-                    assignmentId: assignment.assignmentId
-                  })
-                }
-              })
+                    subjectId: err.subjectId
+                  }).pipe(Effect.ignore)
+                : Effect.void
             )
           )
         })
@@ -1135,8 +1291,11 @@ const makeApiLayer = (params: {
   )
 }
 
-const makeExtraRoutes = (params: { readonly token: string }) => {
-  const { token } = params
+const makeExtraRoutes = (params: {
+  readonly token: string
+  readonly pendingInterrupts: Map<string, PendingApprovalInterrupt>
+}) => {
+  const { token, pendingInterrupts } = params
   const sseSubscribersByUser = new Map<string, number>()
   const MAX_SSE_PER_USER = 16
   const MAX_SSE_TOTAL = 64
@@ -1299,7 +1458,12 @@ const makeExtraRoutes = (params: { readonly token: string }) => {
         runDomain(
           Effect.gen(function*() {
             const env = yield* decodeJsonBody(req, CapabilityEnvelopeSchema)
-            return yield* executeUserCapabilityWithHooks(env.capability, actor.handle, env.payload)
+            return yield* executeUserCapabilityWithHooks(
+              pendingInterrupts,
+              env.capability,
+              actor.handle,
+              env.payload
+            )
           })
         )
       )
@@ -1451,24 +1615,18 @@ export const runServiceDaemon = (options: ServiceDaemonOptions) =>
       port: options.port ?? 0
     })
 
+    const pendingInterrupts = new Map<string, PendingApprovalInterrupt>()
+
     const apiRoutesLayer = makeApiLayer({
       token,
       dbPath: options.dbPath,
       startedAt,
+      pendingInterrupts,
       triggerShutdown: () => Deferred.succeed(shutdownDeferred, undefined).pipe(Effect.asVoid)
     })
 
-    const extraRoutesLayer = makeExtraRoutes({ token })
+    const extraRoutesLayer = makeExtraRoutes({ token, pendingInterrupts })
 
-    let emitApprovalInterrupt:
-      | ((info: {
-          readonly assignmentId: string
-          readonly capability: string
-          readonly action: string
-          readonly subjectKind: string
-          readonly subjectId: string
-        }) => void)
-      | undefined
     const allowMcpRequest = makeSlidingWindowLimiter(200, 10_000)
 
     const McpWorkerAuthMiddleware = HttpRouter.middleware(
@@ -1530,21 +1688,33 @@ export const runServiceDaemon = (options: ServiceDaemonOptions) =>
       })
     )
 
-    const mcpHttpLayer = McpServer.layerHttp({
-      name: "mvryks",
-      version: "0.1.0",
-      instructions:
-        "mvryks scoped Streamable HTTP MCP server. Authenticate with a scoped per-worker Bearer credential.",
-      path: "/mcp",
-      protocols: MVRYKS_MCP_PROTOCOLS,
-      registrations: makeMvryksMcpRegistrations("owner", undefined, {
-        requireWorkerToken: true,
-        restrictUnscopedByDefault: true,
-        onApprovalRequired: (info) => {
-          emitApprovalInterrupt?.(info)
-        }
+    const mcpHttpLayer = Layer.unwrap(
+      Effect.gen(function*() {
+        const maverick = yield* MaverickSupervisor
+        return McpServer.layerHttp({
+          name: "mvryks",
+          version: "0.1.0",
+          instructions:
+            "mvryks scoped Streamable HTTP MCP server. Authenticate with a scoped per-worker Bearer credential.",
+          path: "/mcp",
+          protocols: MVRYKS_MCP_PROTOCOLS,
+          registrations: makeMvryksMcpRegistrations("owner", undefined, {
+            requireWorkerToken: true,
+            restrictUnscopedByDefault: true,
+            onApprovalRequired: (info) =>
+              handleWorkerApprovalRequired(pendingInterrupts, {
+                assignment: info.assignment,
+                capability: info.capability,
+                payload: info.payload,
+                channel: "direct",
+                action: info.action,
+                subjectKind: info.subjectKind,
+                subjectId: info.subjectId
+              }).pipe(Effect.provideService(MaverickSupervisor, maverick), Effect.ignore)
+          })
+        }).pipe(Layer.provide(McpWorkerAuthMiddleware.layer))
       })
-    }).pipe(Layer.provide(McpWorkerAuthMiddleware.layer))
+    )
 
     const serveLayer = HttpRouter.serve(Layer.mergeAll(apiRoutesLayer, extraRoutesLayer, mcpHttpLayer), {
       disableLogger: true,
@@ -1557,18 +1727,6 @@ export const runServiceDaemon = (options: ServiceDaemonOptions) =>
         const maverick = yield* MaverickSupervisor
         const port = NetAddress.isInetAddress(server.address) ? server.address.port : (options.port ?? 0)
         maverick.setDefaultMcpServerUrl(`http://127.0.0.1:${port}/mcp`)
-        emitApprovalInterrupt = (info) => {
-          maverick.emitRuntimeEvent({
-            type: "approval_required",
-            interruptId: `intr_${randomUUID().replaceAll("-", "").slice(0, 12)}`,
-            capability: info.capability,
-            action: info.action,
-            subjectKind: info.subjectKind,
-            subjectId: info.subjectId,
-            reason: `Approval required for ${info.capability} (${info.action})`,
-            assignmentId: info.assignmentId
-          })
-        }
         const info: RuntimeDiscoveryInfo = {
           pid: process.pid,
           port,

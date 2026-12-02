@@ -16,7 +16,7 @@ import { ConverterService } from "./ConverterService.ts"
 import { CustomFieldService } from "./CustomFieldService.ts"
 import { DashboardService } from "./DashboardService.ts"
 import { DocumentService, FileBrokerService } from "../features/documents/public.ts"
-import { EditorSessionService } from "./EditorSessionService.ts"
+import { EditorSessionService } from "../features/editor/public.ts"
 import { ExtensionLifecycleService } from "./ExtensionLifecycleService.ts"
 import { ExtensionRegistryService } from "./ExtensionRegistryService.ts"
 import { HearingService } from "./HearingService.ts"
@@ -37,6 +37,7 @@ import { ScheduleService } from "./ScheduleService.ts"
 import { StructuredMemoryService } from "./StructuredMemoryService.ts"
 import { TaskService } from "./TaskService.ts"
 import { ThreadService } from "./ThreadService.ts"
+import { VerificationService } from "../features/verification/public.ts"
 import { WorkerIsolationProvider } from "./WorkerIsolationProvider.ts"
 import { WorkerWorkspaceService } from "./WorkerWorkspaceService.ts"
 import { WorkspaceService } from "./WorkspaceService.ts"
@@ -82,6 +83,7 @@ export type AppServices =
   | DashboardService
   | HeavyWorkerService
   | AuthService
+  | VerificationService
 
 export interface RuntimeAppOptions {
   readonly maverickCliPath?: string
@@ -124,8 +126,11 @@ const makeCoreBaseLayer = (dbFilename: string) => {
   const matterContextLayer = MatterContextService.layer.pipe(
     Layer.provide(Layer.mergeAll(foundationLayer, matterLayer, workLayer, scheduleLayer))
   )
+  const extensionRegistryLayer = ExtensionRegistryService.layer.pipe(
+    Layer.provide(Layer.mergeAll(baseLayer, auditLayer))
+  )
   const editorSessionLayer = EditorSessionService.layer.pipe(
-    Layer.provide(Layer.mergeAll(baseLayer, workLayer, converterLayer))
+    Layer.provide(Layer.mergeAll(baseLayer, workLayer, converterLayer, extensionRegistryLayer))
   )
   const jobLayer = JobService.layer.pipe(
     Layer.provide(Layer.mergeAll(baseLayer, auditLayer, workLayer))
@@ -146,9 +151,6 @@ const makeCoreBaseLayer = (dbFilename: string) => {
     Layer.provide(Layer.mergeAll(baseLayer, auditLayer))
   )
   const codeModeLayer = CodeModeService.layer.pipe(
-    Layer.provide(Layer.mergeAll(baseLayer, auditLayer))
-  )
-  const extensionRegistryLayer = ExtensionRegistryService.layer.pipe(
     Layer.provide(Layer.mergeAll(baseLayer, auditLayer))
   )
   const customFieldLayer = CustomFieldService.layer.pipe(
@@ -189,6 +191,9 @@ const makeCoreBaseLayer = (dbFilename: string) => {
   const dashboardLayer = DashboardService.layer.pipe(
     Layer.provide(Layer.mergeAll(baseLayer, scheduleLayer))
   )
+  const verificationLayer = VerificationService.layer.pipe(
+    Layer.provide(Layer.mergeAll(baseLayer, auditLayer, workLayer))
+  )
   const heavyWorkerLayer = HeavyWorkerService.layer
   const workerIsolationLayer = WorkerIsolationProvider.layer
 
@@ -225,6 +230,7 @@ const makeCoreBaseLayer = (dbFilename: string) => {
     threadLayer,
     workspaceSessionLayer,
     dashboardLayer,
+    verificationLayer,
     heavyWorkerLayer,
     workerIsolationLayer
   )

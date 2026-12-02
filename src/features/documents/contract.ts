@@ -2,16 +2,32 @@
 import { Schema } from "effect"
 import type { CapabilityContract } from "../../capabilities/catalogue-core.ts"
 import {
+  DocumentAnchorCreateInputSchema,
+  DocumentAnchorListOutputSchema,
+  DocumentAnchorReplyInputSchema,
+  DocumentAnchorResolveInputSchema,
+  DocumentApplyMergeInputSchema,
+  DocumentApplyMergeOutputSchema,
   DocumentApproveInputSchema,
+  DocumentDiffInputSchema,
+  DocumentDiffOutputSchema,
   DocumentExportPdfInputSchema,
+  DocumentForkInputSchema,
   DocumentIdInputSchema,
   DocumentListOutputSchema,
+  DocumentProposeMergeInputSchema,
   DocumentSaveBytesInputSchema,
   DocumentWithVersionsOutputSchema,
   MatterIdInputSchema,
   RegisterDocumentInputSchema
 } from "../../capabilities/schemas.ts"
-import { Document, DocumentVersion } from "../../domain/models.ts"
+import {
+  Document,
+  DocumentAnchor,
+  DocumentAnchorReply,
+  DocumentMerge,
+  DocumentVersion
+} from "../../domain/models.ts"
 
 export const documentRegisterContract: CapabilityContract<
   typeof RegisterDocumentInputSchema,
@@ -150,5 +166,149 @@ export const documentExportPdfContract: CapabilityContract<
   supportsCancellation: false,
   cliAlias: "mvryks document export-pdf",
   desktopChannel: "mvryks:document:exportPdf",
+  mcpExposedByDefault: true
+}
+
+export const documentAnchorCreateContract: CapabilityContract<
+  typeof DocumentAnchorCreateInputSchema,
+  typeof DocumentAnchor
+> = {
+  name: "document.anchor.create",
+  category: "document",
+  description: "Create a version-bound structural or text anchor on a tracked document",
+  inputSchema: DocumentAnchorCreateInputSchema,
+  outputSchema: DocumentAnchor,
+  errorTags: ["Unauthorized", "NotFound", "ValidationFailed", "FileConflict", "StorageError"],
+  permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
+  executionType: "sync",
+  supportsCancellation: false,
+  cliAlias: "mvryks call document.anchor.create",
+  desktopChannel: "mvryks:document:anchorCreate",
+  mcpExposedByDefault: true
+}
+
+export const documentAnchorListContract: CapabilityContract<
+  typeof DocumentIdInputSchema,
+  typeof DocumentAnchorListOutputSchema
+> = {
+  name: "document.anchor.list",
+  category: "document",
+  description: "List anchors and replies on a tracked document",
+  inputSchema: DocumentIdInputSchema,
+  outputSchema: DocumentAnchorListOutputSchema,
+  errorTags: ["Unauthorized", "NotFound", "StorageError"],
+  permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
+  executionType: "sync",
+  supportsCancellation: false,
+  cliAlias: "mvryks call document.anchor.list",
+  desktopChannel: "mvryks:document:anchorList",
+  mcpExposedByDefault: true
+}
+
+export const documentAnchorReplyContract: CapabilityContract<
+  typeof DocumentAnchorReplyInputSchema,
+  typeof DocumentAnchorReply
+> = {
+  name: "document.anchor.reply",
+  category: "document",
+  description: "Add a reply to an existing document anchor",
+  inputSchema: DocumentAnchorReplyInputSchema,
+  outputSchema: DocumentAnchorReply,
+  errorTags: ["Unauthorized", "NotFound", "ValidationFailed", "StorageError"],
+  permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
+  executionType: "sync",
+  supportsCancellation: false,
+  cliAlias: "mvryks call document.anchor.reply",
+  desktopChannel: "mvryks:document:anchorReply",
+  mcpExposedByDefault: true
+}
+
+export const documentAnchorResolveContract: CapabilityContract<
+  typeof DocumentAnchorResolveInputSchema,
+  typeof DocumentAnchor
+> = {
+  name: "document.anchor.resolve",
+  category: "document",
+  description: "Mark a document anchor resolved or reopen it",
+  inputSchema: DocumentAnchorResolveInputSchema,
+  outputSchema: DocumentAnchor,
+  errorTags: ["Unauthorized", "NotFound", "StorageError"],
+  permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
+  executionType: "sync",
+  supportsCancellation: false,
+  cliAlias: "mvryks call document.anchor.resolve",
+  desktopChannel: "mvryks:document:anchorResolve",
+  mcpExposedByDefault: true
+}
+
+export const documentDiffContract: CapabilityContract<
+  typeof DocumentDiffInputSchema,
+  typeof DocumentDiffOutputSchema
+> = {
+  name: "document.diff",
+  category: "document",
+  description: "Compare two versions of a document or two documents by extracted text",
+  inputSchema: DocumentDiffInputSchema,
+  outputSchema: DocumentDiffOutputSchema,
+  errorTags: ["Unauthorized", "NotFound", "ValidationFailed", "StorageError"],
+  permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
+  executionType: "sync",
+  supportsCancellation: false,
+  cliAlias: "mvryks call document.diff",
+  desktopChannel: "mvryks:document:diff",
+  mcpExposedByDefault: true
+}
+
+export const documentForkContract: CapabilityContract<
+  typeof DocumentForkInputSchema,
+  typeof DocumentWithVersionsOutputSchema
+> = {
+  name: "document.fork",
+  category: "document",
+  description: "Fork a tracked document into a child working document preserving lineage and active anchors",
+  inputSchema: DocumentForkInputSchema,
+  outputSchema: DocumentWithVersionsOutputSchema,
+  errorTags: ["Unauthorized", "NotFound", "ApprovalRequired", "ValidationFailed", "StorageError"],
+  permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
+  executionType: "sync",
+  supportsCancellation: false,
+  cliAlias: "mvryks call document.fork",
+  desktopChannel: "mvryks:document:fork",
+  mcpExposedByDefault: true
+}
+
+export const documentProposeMergeContract: CapabilityContract<
+  typeof DocumentProposeMergeInputSchema,
+  typeof DocumentMerge
+> = {
+  name: "document.proposeMerge",
+  category: "document",
+  description: "Propose merging a forked or working document back into a target document",
+  inputSchema: DocumentProposeMergeInputSchema,
+  outputSchema: DocumentMerge,
+  errorTags: ["Unauthorized", "NotFound", "ValidationFailed", "FileConflict", "StorageError"],
+  permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
+  executionType: "sync",
+  supportsCancellation: false,
+  cliAlias: "mvryks call document.proposeMerge",
+  desktopChannel: "mvryks:document:proposeMerge",
+  mcpExposedByDefault: true
+}
+
+export const documentApplyMergeContract: CapabilityContract<
+  typeof DocumentApplyMergeInputSchema,
+  typeof DocumentApplyMergeOutputSchema
+> = {
+  name: "document.applyMerge",
+  category: "document",
+  description: "Apply a proposed document merge with SHA-256 conflict and approval enforcement",
+  inputSchema: DocumentApplyMergeInputSchema,
+  outputSchema: DocumentApplyMergeOutputSchema,
+  errorTags: ["Unauthorized", "NotFound", "ApprovalRequired", "ValidationFailed", "FileConflict", "StorageError"],
+  permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
+  executionType: "sync",
+  supportsCancellation: false,
+  cliAlias: "mvryks call document.applyMerge",
+  desktopChannel: "mvryks:document:applyMerge",
   mcpExposedByDefault: true
 }

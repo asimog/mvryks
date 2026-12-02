@@ -23,6 +23,7 @@ import { migration0014 } from "./migrations/0014_normalize_custom_field_matter_t
 import { migration0015 } from "./migrations/0015_thread_matters.ts"
 import { migration0016 } from "./migrations/0016_user_tokens.ts"
 import { migration0017 } from "./migrations/0017_agent_sessions.ts"
+import { migration0018 } from "./migrations/0018_anchored_documents_and_verification.ts"
 
 export const migrations: Record<string, Effect.Effect<void, SqlError, SqlClient.SqlClient>> = {
   "0001_workspace_and_staff": migration0001,
@@ -41,7 +42,8 @@ export const migrations: Record<string, Effect.Effect<void, SqlError, SqlClient.
   "0014_normalize_custom_field_matter_types": migration0014,
   "0015_thread_matters": migration0015,
   "0016_user_tokens": migration0016,
-  "0017_agent_sessions": migration0017
+  "0017_agent_sessions": migration0017,
+  "0018_anchored_documents_and_verification": migration0018
 }
 
 const configureConnection = Layer.effectDiscard(

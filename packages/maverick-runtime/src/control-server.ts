@@ -1058,6 +1058,7 @@ export async function startMaverickControlServer(
           }
 
           case "runs.get":
+          case "runs.pause":
           case "runs.abort": {
             const runId = route.params.runId!;
             const run = runs.get(runId);
@@ -1070,6 +1071,27 @@ export async function startMaverickControlServer(
             }
             if (route.name === "runs.get") {
               sendJson(res, 200, { ok: true, data: run });
+              return;
+            }
+            if (route.name === "runs.pause") {
+              const paused: AgentRunRecord =
+                run.status === "running"
+                  ? { ...run, status: "paused" }
+                  : run;
+              runs.set(runId, paused);
+              const abortFn = activeRunAbort.get(runId);
+              if (abortFn && run.status === "running") {
+                await abortFn().catch(() => undefined);
+              }
+              const sessEntry = resolveManagedSession(run.sessionId);
+              broadcastRuntimeEvent({
+                type: "run_status",
+                sessionId: run.sessionId,
+                runId,
+                ...(sessEntry?.assignmentId !== undefined ? { assignmentId: sessEntry.assignmentId } : {}),
+                data: paused,
+              });
+              sendJson(res, 200, { ok: true, data: paused });
               return;
             }
             const abortFn = activeRunAbort.get(runId);

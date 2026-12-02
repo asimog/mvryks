@@ -1,10 +1,11 @@
-import { createHash } from "node:crypto"
+import { randomUUID, createHash } from "node:crypto"
 import * as nodePath from "node:path"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
+import * as Result from "effect/Result"
 import * as SqlClient from "effect/sql/SqlClient"
 import { isUniqueConstraintError, toStorageError } from "../../domain/storageErrors.ts"
 import type { TrustedAssignmentContext } from "../../domain/assignment.ts"
@@ -16,11 +17,28 @@ import {
   Unauthorized,
   ValidationFailed
 } from "../../domain/errors.ts"
-import { asApprovalId, asDocumentId, asDocumentVersionId, asMatterId, asUserId, makeId } from "../../domain/ids.ts"
+import {
+  asAnchorId,
+  asAnchorReplyId,
+  asApprovalId,
+  asDocumentId,
+  asDocumentMergeId,
+  asDocumentVersionId,
+  asMatterId,
+  asUserId,
+  makeId
+} from "../../domain/ids.ts"
 import type {
   ActorContext,
+  AnchorKind,
+  AnchorLocator,
+  AnchorStatus,
   Document,
+  DocumentAnchor,
+  DocumentAnchorReply,
   DocumentLifecycleState,
+  DocumentMerge,
+  DocumentMergeStatus,
   DocumentStatus,
   DocumentVersion
 } from "../../domain/models.ts"
@@ -28,6 +46,7 @@ import { ApprovalService } from "../../services/ApprovalService.ts"
 import { AuditService } from "../../services/AuditService.ts"
 import { requireMatterAccess } from "../../services/Authorization.ts"
 import { ConverterService } from "../../services/ConverterService.ts"
+import { computeLineDiff, type DiffHunk, reanchorLocator } from "./anchors.ts"
 import { type ExtractedTextPage, extractTextFromDocumentBytes } from "./DocumentExtraction.ts"
 import { PolicyService } from "../../services/PolicyService.ts"
 import { WorkspaceService } from "../../services/WorkspaceService.ts"
@@ -92,6 +111,169 @@ export interface DocumentExtractedTextSnapshot {
   readonly format: string
   readonly pages?: ReadonlyArray<ExtractedTextPage>
 }
+
+export interface OpenDocumentEditorSessionResult {
+  readonly token: string
+  readonly document: Document
+  readonly latestVersion: DocumentVersion
+  readonly absPath: string
+  readonly bytes: Uint8Array
+  readonly baseSha256: string
+  readonly readOnly: boolean
+}
+
+export interface CreateAnchorInput {
+  readonly documentId: string
+  readonly kind?: AnchorKind
+  readonly locator: AnchorLocator
+  readonly quote?: string
+  readonly title?: string
+  readonly body?: string
+  readonly expectedSha256?: string
+}
+
+export interface DiffDocumentsInput {
+  readonly documentId: string
+  readonly baseVersionNo?: number
+  readonly targetVersionNo?: number
+  readonly targetDocumentId?: string
+}
+
+export interface DocumentDiffResult {
+  readonly leftDocumentId: string
+  readonly leftVersionNo: number
+  readonly leftSha256: string
+  readonly rightDocumentId: string
+  readonly rightVersionNo: number
+  readonly rightSha256: string
+  readonly added: number
+  readonly removed: number
+  readonly unchanged: number
+  readonly hunks: ReadonlyArray<DiffHunk>
+}
+
+export interface ForkDocumentInput {
+  readonly documentId: string
+  readonly relativePath: string
+  readonly title?: string
+  readonly versionNo?: number
+  readonly docType?: string
+  readonly assignment?: TrustedAssignmentContext
+}
+
+export interface ProposeMergeInput {
+  readonly sourceDocumentId: string
+  readonly targetDocumentId: string
+  readonly summary?: string
+  readonly expectedTargetSha256?: string
+}
+
+export interface ApplyMergeInput {
+  readonly mergeId: string
+  readonly expectedTargetSha256: string
+  readonly approvalId?: string
+  readonly assignment?: TrustedAssignmentContext
+}
+
+export interface ApplyMergeResult {
+  readonly merge: DocumentMerge
+  readonly version: DocumentVersion
+}
+
+interface AnchorRow {
+  readonly id: string
+  readonly document_id: string
+  readonly version_no: number
+  readonly version_sha256: string
+  readonly origin_version_no: number
+  readonly origin_sha256: string
+  readonly kind: AnchorKind
+  readonly locator_json: string
+  readonly quote: string
+  readonly status: AnchorStatus
+  readonly title: string
+  readonly body: string
+  readonly created_by: string
+  readonly created_at: string
+  readonly updated_at: string
+}
+
+interface AnchorReplyRow {
+  readonly id: string
+  readonly anchor_id: string
+  readonly document_id: string
+  readonly body: string
+  readonly created_by: string
+  readonly created_at: string
+}
+
+interface MergeRow {
+  readonly id: string
+  readonly source_document_id: string
+  readonly source_version_no: number
+  readonly source_sha256: string
+  readonly target_document_id: string
+  readonly target_base_version_no: number
+  readonly target_base_sha256: string
+  readonly merged_version_no: number | null
+  readonly merged_sha256: string | null
+  readonly summary: string
+  readonly status: DocumentMergeStatus
+  readonly approval_id: string | null
+  readonly proposed_by: string
+  readonly decided_by: string | null
+  readonly created_at: string
+  readonly updated_at: string
+}
+
+const mapAnchorReply = (row: AnchorReplyRow): DocumentAnchorReply => ({
+  id: asAnchorReplyId(row.id),
+  anchorId: asAnchorId(row.anchor_id),
+  documentId: asDocumentId(row.document_id),
+  body: row.body,
+  createdBy: asUserId(row.created_by),
+  createdAt: row.created_at
+})
+
+const mapAnchor = (row: AnchorRow, replies: ReadonlyArray<DocumentAnchorReply> = []): DocumentAnchor => ({
+  id: asAnchorId(row.id),
+  documentId: asDocumentId(row.document_id),
+  versionNo: row.version_no,
+  versionSha256: row.version_sha256,
+  originVersionNo: row.origin_version_no,
+  originSha256: row.origin_sha256,
+  kind: row.kind,
+  locator: JSON.parse(row.locator_json) as AnchorLocator,
+  quote: row.quote,
+  status: row.status,
+  title: row.title,
+  body: row.body,
+  createdBy: asUserId(row.created_by),
+  createdAt: row.created_at,
+  updatedAt: row.updated_at,
+  replies
+})
+
+const mapMerge = (row: MergeRow): DocumentMerge => ({
+  id: asDocumentMergeId(row.id),
+  sourceDocumentId: asDocumentId(row.source_document_id),
+  sourceVersionNo: row.source_version_no,
+  sourceSha256: row.source_sha256,
+  targetDocumentId: asDocumentId(row.target_document_id),
+  targetBaseVersionNo: row.target_base_version_no,
+  targetBaseSha256: row.target_base_sha256,
+  mergedVersionNo: row.merged_version_no,
+  mergedSha256: row.merged_sha256,
+  summary: row.summary,
+  status: row.status,
+  approvalId: row.approval_id === null ? null : asApprovalId(row.approval_id),
+  proposedBy: asUserId(row.proposed_by),
+  decidedBy: row.decided_by === null ? null : asUserId(row.decided_by),
+  createdAt: row.created_at,
+  updatedAt: row.updated_at
+})
+
+const MAX_VERSION_TEXT_BYTES = 512 * 1024
 
 interface DocumentRow {
   readonly id: string
@@ -207,6 +389,51 @@ export class DocumentService extends Context.Service<
       actor: ActorContext,
       input: ExportDocumentPdfInput
     ) => Effect.Effect<DocumentWithVersions, NotFound | Unauthorized | ApprovalRequired | ValidationFailed | FileConflict | StorageError>
+    readonly openEditorSession: (
+      actor: ActorContext,
+      input: { readonly documentId: string; readonly readOnly?: boolean }
+    ) => Effect.Effect<OpenDocumentEditorSessionResult, NotFound | Unauthorized | StorageError>
+    readonly saveEditorVersion: (
+      actor: ActorContext,
+      input: {
+        readonly documentId: string
+        readonly expectedSha256: string
+        readonly bytes: Uint8Array
+        readonly source?: string
+      }
+    ) => Effect.Effect<DocumentVersion, NotFound | Unauthorized | ApprovalRequired | FileConflict | StorageError>
+    readonly createAnchor: (
+      actor: ActorContext,
+      input: CreateAnchorInput
+    ) => Effect.Effect<DocumentAnchor, NotFound | Unauthorized | ValidationFailed | FileConflict | StorageError>
+    readonly listAnchors: (
+      actor: ActorContext,
+      documentId: string
+    ) => Effect.Effect<ReadonlyArray<DocumentAnchor>, NotFound | Unauthorized | StorageError>
+    readonly replyToAnchor: (
+      actor: ActorContext,
+      input: { readonly anchorId: string; readonly body: string }
+    ) => Effect.Effect<DocumentAnchorReply, NotFound | Unauthorized | ValidationFailed | StorageError>
+    readonly resolveAnchor: (
+      actor: ActorContext,
+      input: { readonly anchorId: string; readonly resolved?: boolean }
+    ) => Effect.Effect<DocumentAnchor, NotFound | Unauthorized | StorageError>
+    readonly diffDocuments: (
+      actor: ActorContext,
+      input: DiffDocumentsInput
+    ) => Effect.Effect<DocumentDiffResult, NotFound | Unauthorized | ValidationFailed | StorageError>
+    readonly forkDocument: (
+      actor: ActorContext,
+      input: ForkDocumentInput
+    ) => Effect.Effect<DocumentWithVersions, NotFound | Unauthorized | ApprovalRequired | ValidationFailed | StorageError>
+    readonly proposeMerge: (
+      actor: ActorContext,
+      input: ProposeMergeInput
+    ) => Effect.Effect<DocumentMerge, NotFound | Unauthorized | ValidationFailed | FileConflict | StorageError>
+    readonly applyMerge: (
+      actor: ActorContext,
+      input: ApplyMergeInput
+    ) => Effect.Effect<ApplyMergeResult, NotFound | Unauthorized | ApprovalRequired | ValidationFailed | FileConflict | StorageError>
   }
 >()("mvryks/DocumentService") {
   static readonly layer: Layer.Layer<
@@ -294,6 +521,79 @@ export class DocumentService extends Context.Service<
           return { docRow, versionRows, absPath }
         })
 
+      const tryExtractTextFromFile = (relativePath: string, absPath: string) =>
+        Effect.gen(function*() {
+          const exists = yield* fs.exists(absPath).pipe(Effect.orElseSucceed(() => false))
+          if (!exists) return null as string | null
+          const bytesRes = yield* Effect.result(fs.readFile(absPath))
+          if (Result.isFailure(bytesRes)) return null as string | null
+          const extRes = yield* Effect.result(
+            extractTextFromDocumentBytes({
+              relativePath,
+              bytes: bytesRes.success,
+              convertLegacyToOoxml: (targetExt) => conv.convertToOoxmlBytes(absPath, targetExt)
+            })
+          )
+          if (Result.isFailure(extRes)) return null as string | null
+          const text = extRes.success.text
+          return text.length > MAX_VERSION_TEXT_BYTES ? text.slice(0, MAX_VERSION_TEXT_BYTES) : text
+        })
+
+      const persistVersionText = (documentId: string, versionNo: number, sha256: string, text: string | null, now: string) =>
+        text === null
+          ? Effect.void
+          : sql`
+              INSERT INTO document_version_texts (document_id, version_no, sha256, extracted_text, created_at)
+              VALUES (${documentId}, ${versionNo}, ${sha256}, ${text}, ${now})
+              ON CONFLICT(document_id, version_no) DO UPDATE SET
+                sha256 = excluded.sha256,
+                extracted_text = excluded.extracted_text
+            `
+
+      const reanchorAnchorsInTx = (
+        documentId: string,
+        oldText: string | null,
+        newText: string | null,
+        nextVersionNo: number,
+        nextSha256: string,
+        now: string
+      ) =>
+        Effect.gen(function*() {
+          const rows = yield* sql<AnchorRow>`
+            SELECT id, document_id, version_no, version_sha256, origin_version_no, origin_sha256,
+                   kind, locator_json, quote, status, title, body, created_by, created_at, updated_at
+            FROM document_anchors
+            WHERE document_id = ${documentId}
+          `
+          for (const row of rows) {
+            const locator = JSON.parse(row.locator_json) as AnchorLocator
+            const updated = reanchorLocator(
+              {
+                status: row.status,
+                kind: row.kind,
+                locator,
+                quote: row.quote,
+                versionNo: row.version_no,
+                versionSha256: row.version_sha256
+              },
+              oldText,
+              newText,
+              nextVersionNo,
+              nextSha256
+            )
+            yield* sql`
+              UPDATE document_anchors
+              SET version_no = ${updated.versionNo},
+                  version_sha256 = ${updated.versionSha256},
+                  locator_json = ${JSON.stringify(updated.locator)},
+                  quote = ${updated.quote},
+                  status = ${updated.status},
+                  updated_at = ${now}
+              WHERE id = ${row.id}
+            `
+          }
+        })
+
       const registerDocument = Effect.fn("DocumentService.registerDocument")(function*(
         actor: ActorContext,
         input: RegisterDocumentInput
@@ -371,6 +671,7 @@ export class DocumentService extends Context.Service<
         }
 
         const meta = yield* statAndHash(absPath)
+        const initialText = yield* tryExtractTextFromFile(relativePath, absPath)
         const docId = makeId("doc")
         const verId = makeId("dvr")
         const now = new Date().toISOString()
@@ -419,6 +720,7 @@ export class DocumentService extends Context.Service<
                   ${lifecycleState}, ${ownerAssignmentId}, ${ownerWorkerId}, ${null}, ${JSON.stringify({ originKind })}, ${actor.userId}, ${now}
                 )
               `
+              yield* persistVersionText(docId, 1, meta.sha256, initialText, now)
               yield* audit.append({
                 actorUserId: actor.userId,
                 performerKind: actor.performerKind,
@@ -545,6 +847,9 @@ export class DocumentService extends Context.Service<
             : undefined
         )
 
+        const hasWrite = input.newBytes !== undefined || input.newContent !== undefined
+        const oldText = hasWrite ? yield* tryExtractTextFromFile(docRow.relative_path, absPath) : null
+
         if (input.newBytes !== undefined) {
           yield* fs
             .writeFile(absPath, input.newBytes)
@@ -555,11 +860,11 @@ export class DocumentService extends Context.Service<
             .pipe(Effect.mapError(toStorageError("DocumentService.commitNewVersion.write")))
         }
 
-        const hasWrite = input.newBytes !== undefined || input.newContent !== undefined
         const diskAfter = hasWrite ? yield* statAndHash(absPath) : diskBefore
         if (diskAfter.sha256 === latest.sha256) {
           return mapVersion(latest)
         }
+        const newText = yield* tryExtractTextFromFile(docRow.relative_path, absPath)
 
         const nextNo = latest.version_no + 1
         const verId = makeId("dvr")
@@ -594,6 +899,8 @@ export class DocumentService extends Context.Service<
                 SET status = ${nextStatus}, lifecycle_state = ${nextLifecycle}, updated_at = ${now}
                 WHERE id = ${docRow.id}
               `
+              yield* persistVersionText(docRow.id, nextNo, diskAfter.sha256, newText, now)
+              yield* reanchorAnchorsInTx(docRow.id, oldText, newText, nextNo, diskAfter.sha256, now)
               yield* audit.append({
                 actorUserId: actor.userId,
                 performerKind: actor.performerKind,
@@ -755,6 +1062,13 @@ export class DocumentService extends Context.Service<
           return mapVersion(latest)
         }
 
+        const prevTextRows = yield* sql<{ readonly extracted_text: string }>`
+          SELECT extracted_text FROM document_version_texts
+          WHERE document_id = ${docRow.id} AND version_no = ${latest.version_no} LIMIT 1
+        `.pipe(Effect.orElseSucceed(() => []))
+        const oldText = prevTextRows[0]?.extracted_text ?? null
+        const newText = yield* tryExtractTextFromFile(docRow.relative_path, absPath)
+
         const nextNo = latest.version_no + 1
         const verId = makeId("dvr")
         const now = new Date().toISOString()
@@ -767,6 +1081,8 @@ export class DocumentService extends Context.Service<
                 VALUES (${verId}, ${docRow.id}, ${nextNo}, ${disk.sha256}, ${disk.byteSize}, ${disk.mtimeMs}, 'disk_sync', ${actor.userId}, ${now})
               `
               yield* sql`UPDATE documents SET updated_at = ${now} WHERE id = ${docRow.id}`
+              yield* persistVersionText(docRow.id, nextNo, disk.sha256, newText, now)
+              yield* reanchorAnchorsInTx(docRow.id, oldText, newText, nextNo, disk.sha256, now)
               yield* audit.append({
                 actorUserId: actor.userId,
                 performerKind: actor.performerKind,
@@ -971,6 +1287,661 @@ export class DocumentService extends Context.Service<
         return result
       })
 
+      const openEditorSession = Effect.fn("DocumentService.openEditorSession")(function*(
+        actor: ActorContext,
+        input: { readonly documentId: string; readonly readOnly?: boolean }
+      ) {
+        const snap = yield* readDocumentBytes(actor, input.documentId)
+        const effectiveReadOnly =
+          snap.document.status === "approved" || snap.document.lifecycleState === "original_evidence"
+            ? true
+            : (input.readOnly ?? false)
+        return {
+          token: randomUUID(),
+          document: snap.document,
+          latestVersion: snap.latestVersion,
+          absPath: snap.absPath,
+          bytes: snap.bytes,
+          baseSha256: snap.latestVersion.sha256,
+          readOnly: effectiveReadOnly
+        } satisfies OpenDocumentEditorSessionResult
+      })
+
+      const saveEditorVersion = Effect.fn("DocumentService.saveEditorVersion")(function*(
+        actor: ActorContext,
+        input: {
+          readonly documentId: string
+          readonly expectedSha256: string
+          readonly bytes: Uint8Array
+          readonly source?: string
+        }
+      ) {
+        return yield* commitNewVersion(actor, {
+          documentId: input.documentId,
+          expectedSha256: input.expectedSha256,
+          newBytes: input.bytes,
+          source: input.source ?? "editor_save"
+        })
+      })
+
+      const loadAnchorRow = (actor: ActorContext, anchorId: string, action: string) =>
+        Effect.gen(function*() {
+          const rows = yield* sql<AnchorRow>`
+            SELECT id, document_id, version_no, version_sha256, origin_version_no, origin_sha256,
+                   kind, locator_json, quote, status, title, body, created_by, created_at, updated_at
+            FROM document_anchors WHERE id = ${anchorId} LIMIT 1
+          `.pipe(Effect.mapError(toStorageError("DocumentService.loadAnchor")))
+          const row = rows[0]
+          if (!row) {
+            return yield* new NotFound({ entity: "DocumentAnchor", id: anchorId })
+          }
+          const { docRow } = yield* findDocAndLatest(actor, row.document_id, action)
+          return { row, docRow }
+        })
+
+      const loadRepliesForAnchor = (anchorId: string) =>
+        sql<AnchorReplyRow>`
+          SELECT id, anchor_id, document_id, body, created_by, created_at
+          FROM document_anchor_replies
+          WHERE anchor_id = ${anchorId}
+          ORDER BY created_at ASC
+        `.pipe(
+          Effect.map((rows) => rows.map(mapAnchorReply)),
+          Effect.mapError(toStorageError("DocumentService.loadAnchorReplies"))
+        )
+
+      const createAnchor = Effect.fn("DocumentService.createAnchor")(function*(
+        actor: ActorContext,
+        input: CreateAnchorInput
+      ) {
+        const { docRow, versionRows, absPath } = yield* findDocAndLatest(
+          actor,
+          input.documentId,
+          "document.anchor.create"
+        )
+        const latest = versionRows[0]
+        if (!latest) {
+          return yield* new NotFound({ entity: "DocumentVersion", id: input.documentId })
+        }
+        if (input.expectedSha256 !== undefined && input.expectedSha256 !== latest.sha256) {
+          return yield* new FileConflict({
+            documentId: docRow.id,
+            relativePath: docRow.relative_path,
+            expectedSha256: input.expectedSha256,
+            actualSha256: latest.sha256
+          })
+        }
+
+        const quote = (input.quote ?? input.locator.quote ?? "").trim()
+        const kind: AnchorKind = input.kind ?? "text_range"
+        let locator: AnchorLocator = {
+          ...input.locator,
+          ...(quote ? { quote } : {})
+        }
+
+        if (quote.length > 0 && locator.startOffset === undefined) {
+          const text = yield* tryExtractTextFromFile(docRow.relative_path, absPath)
+          if (text !== null) {
+            const idx = text.indexOf(quote)
+            if (idx >= 0) {
+              const end = idx + quote.length
+              locator = {
+                ...locator,
+                startOffset: idx,
+                endOffset: end,
+                prefix: locator.prefix ?? text.slice(Math.max(0, idx - 32), idx),
+                suffix: locator.suffix ?? text.slice(end, end + 32)
+              }
+            }
+          }
+        }
+
+        if (
+          quote.length === 0 &&
+          !locator.headingPath &&
+          locator.paragraphIndex === undefined &&
+          locator.pageNumber === undefined &&
+          !locator.cellRange
+        ) {
+          return yield* new ValidationFailed({
+            field: "locator",
+            reason: "Anchor must supply a quote or structural/page/cell locator"
+          })
+        }
+
+        const anchorId = makeId("anc")
+        const now = new Date().toISOString()
+        const title = input.title?.trim() ?? ""
+        const body = input.body?.trim() ?? ""
+
+        yield* sql
+          .withTransaction(
+            Effect.gen(function*() {
+              yield* sql`
+                INSERT INTO document_anchors (
+                  id, document_id, version_no, version_sha256, origin_version_no, origin_sha256,
+                  kind, locator_json, quote, status, title, body, created_by, created_at, updated_at
+                ) VALUES (
+                  ${anchorId}, ${docRow.id}, ${latest.version_no}, ${latest.sha256},
+                  ${latest.version_no}, ${latest.sha256},
+                  ${kind}, ${JSON.stringify(locator)}, ${quote}, 'anchored',
+                  ${title}, ${body}, ${actor.userId}, ${now}, ${now}
+                )
+              `
+              yield* audit.append({
+                actorUserId: actor.userId,
+                performerKind: actor.performerKind,
+                matterId: docRow.matter_id,
+                action: "document.anchor_created",
+                subjectKind: "DocumentAnchor",
+                subjectId: anchorId,
+                detail: {
+                  documentId: docRow.id,
+                  versionNo: latest.version_no,
+                  versionSha256: latest.sha256,
+                  kind
+                }
+              })
+            })
+          )
+          .pipe(
+            Effect.mapError((err) =>
+              err instanceof StorageError ? err : toStorageError("DocumentService.createAnchor.tx")(err)
+            )
+          )
+
+        return {
+          id: asAnchorId(anchorId),
+          documentId: asDocumentId(docRow.id),
+          versionNo: latest.version_no,
+          versionSha256: latest.sha256,
+          originVersionNo: latest.version_no,
+          originSha256: latest.sha256,
+          kind,
+          locator,
+          quote,
+          status: "anchored",
+          title,
+          body,
+          createdBy: actor.userId,
+          createdAt: now,
+          updatedAt: now,
+          replies: []
+        } satisfies DocumentAnchor
+      })
+
+      const listAnchors = Effect.fn("DocumentService.listAnchors")(function*(
+        actor: ActorContext,
+        documentId: string
+      ) {
+        const { docRow } = yield* findDocAndLatest(actor, documentId, "document.anchor.list")
+        const anchorRows = yield* sql<AnchorRow>`
+          SELECT id, document_id, version_no, version_sha256, origin_version_no, origin_sha256,
+                 kind, locator_json, quote, status, title, body, created_by, created_at, updated_at
+          FROM document_anchors
+          WHERE document_id = ${docRow.id}
+          ORDER BY created_at ASC
+        `.pipe(Effect.mapError(toStorageError("DocumentService.listAnchors")))
+        const replyRows = yield* sql<AnchorReplyRow>`
+          SELECT id, anchor_id, document_id, body, created_by, created_at
+          FROM document_anchor_replies
+          WHERE document_id = ${docRow.id}
+          ORDER BY created_at ASC
+        `.pipe(Effect.mapError(toStorageError("DocumentService.listAnchors.replies")))
+        const repliesByAnchor = new Map<string, Array<DocumentAnchorReply>>()
+        for (const reply of replyRows) {
+          const list = repliesByAnchor.get(reply.anchor_id) ?? []
+          list.push(mapAnchorReply(reply))
+          repliesByAnchor.set(reply.anchor_id, list)
+        }
+        return anchorRows.map((row) => mapAnchor(row, repliesByAnchor.get(row.id) ?? []))
+      })
+
+      const replyToAnchor = Effect.fn("DocumentService.replyToAnchor")(function*(
+        actor: ActorContext,
+        input: { readonly anchorId: string; readonly body: string }
+      ) {
+        const body = input.body.trim()
+        if (!body) {
+          return yield* new ValidationFailed({ field: "body", reason: "Reply body is required" })
+        }
+        const { row, docRow } = yield* loadAnchorRow(actor, input.anchorId, "document.anchor.reply")
+        const replyId = makeId("anr")
+        const now = new Date().toISOString()
+
+        yield* sql
+          .withTransaction(
+            Effect.gen(function*() {
+              yield* sql`
+                INSERT INTO document_anchor_replies (id, anchor_id, document_id, body, created_by, created_at)
+                VALUES (${replyId}, ${row.id}, ${row.document_id}, ${body}, ${actor.userId}, ${now})
+              `
+              yield* audit.append({
+                actorUserId: actor.userId,
+                performerKind: actor.performerKind,
+                matterId: docRow.matter_id,
+                action: "document.anchor_replied",
+                subjectKind: "DocumentAnchor",
+                subjectId: row.id,
+                detail: { replyId, documentId: row.document_id }
+              })
+            })
+          )
+          .pipe(
+            Effect.mapError((err) =>
+              err instanceof StorageError ? err : toStorageError("DocumentService.replyToAnchor.tx")(err)
+            )
+          )
+
+        return {
+          id: asAnchorReplyId(replyId),
+          anchorId: asAnchorId(row.id),
+          documentId: asDocumentId(row.document_id),
+          body,
+          createdBy: actor.userId,
+          createdAt: now
+        } satisfies DocumentAnchorReply
+      })
+
+      const resolveAnchor = Effect.fn("DocumentService.resolveAnchor")(function*(
+        actor: ActorContext,
+        input: { readonly anchorId: string; readonly resolved?: boolean }
+      ) {
+        const { row, docRow } = yield* loadAnchorRow(actor, input.anchorId, "document.anchor.resolve")
+        const nextStatus: AnchorStatus = input.resolved === false ? "anchored" : "resolved"
+        const now = new Date().toISOString()
+
+        yield* sql
+          .withTransaction(
+            Effect.gen(function*() {
+              yield* sql`
+                UPDATE document_anchors SET status = ${nextStatus}, updated_at = ${now}
+                WHERE id = ${row.id}
+              `
+              yield* audit.append({
+                actorUserId: actor.userId,
+                performerKind: actor.performerKind,
+                matterId: docRow.matter_id,
+                action: nextStatus === "resolved" ? "document.anchor_resolved" : "document.anchor_reopened",
+                subjectKind: "DocumentAnchor",
+                subjectId: row.id,
+                detail: { documentId: row.document_id, status: nextStatus }
+              })
+            })
+          )
+          .pipe(
+            Effect.mapError((err) =>
+              err instanceof StorageError ? err : toStorageError("DocumentService.resolveAnchor.tx")(err)
+            )
+          )
+
+        const replies = yield* loadRepliesForAnchor(row.id)
+        return mapAnchor({ ...row, status: nextStatus, updated_at: now }, replies)
+      })
+
+      const loadVersionText = (
+        documentId: string,
+        versionNo: number,
+        relativePath: string,
+        absPath: string,
+        isLatest: boolean
+      ) =>
+        Effect.gen(function*() {
+          const cached = yield* sql<{ readonly extracted_text: string }>`
+            SELECT extracted_text FROM document_version_texts
+            WHERE document_id = ${documentId} AND version_no = ${versionNo} LIMIT 1
+          `.pipe(Effect.mapError(toStorageError("DocumentService.loadVersionText")))
+          if (cached[0] !== undefined) return cached[0].extracted_text
+          if (isLatest) {
+            const extracted = yield* tryExtractTextFromFile(relativePath, absPath)
+            if (extracted !== null) return extracted
+          }
+          return yield* new ValidationFailed({
+            field: "versionNo",
+            reason: `Extracted text unavailable for document "${documentId}" version ${versionNo}`
+          })
+        })
+
+      const diffDocuments = Effect.fn("DocumentService.diffDocuments")(function*(
+        actor: ActorContext,
+        input: DiffDocumentsInput
+      ) {
+        const leftDoc = yield* findDocAndLatest(actor, input.documentId, "document.diff")
+        const leftLatest = leftDoc.versionRows[0]
+        if (!leftLatest) {
+          return yield* new NotFound({ entity: "DocumentVersion", id: input.documentId })
+        }
+
+        if (input.targetDocumentId && input.targetDocumentId !== input.documentId) {
+          const rightDoc = yield* findDocAndLatest(actor, input.targetDocumentId, "document.diff")
+          const rightLatest = rightDoc.versionRows[0]
+          if (!rightLatest) {
+            return yield* new NotFound({ entity: "DocumentVersion", id: input.targetDocumentId })
+          }
+          const leftVNo = input.baseVersionNo ?? leftLatest.version_no
+          const rightVNo = input.targetVersionNo ?? rightLatest.version_no
+          const leftVer = leftDoc.versionRows.find((v) => v.version_no === leftVNo)
+          const rightVer = rightDoc.versionRows.find((v) => v.version_no === rightVNo)
+          if (!leftVer) return yield* new NotFound({ entity: "DocumentVersion", id: `${leftDoc.docRow.id}@v${leftVNo}` })
+          if (!rightVer) return yield* new NotFound({ entity: "DocumentVersion", id: `${rightDoc.docRow.id}@v${rightVNo}` })
+
+          const leftText = yield* loadVersionText(
+            leftDoc.docRow.id,
+            leftVer.version_no,
+            leftDoc.docRow.relative_path,
+            leftDoc.absPath,
+            leftVer.version_no === leftLatest.version_no
+          )
+          const rightText = yield* loadVersionText(
+            rightDoc.docRow.id,
+            rightVer.version_no,
+            rightDoc.docRow.relative_path,
+            rightDoc.absPath,
+            rightVer.version_no === rightLatest.version_no
+          )
+          const diff = computeLineDiff(leftText, rightText)
+          return {
+            leftDocumentId: leftDoc.docRow.id,
+            leftVersionNo: leftVer.version_no,
+            leftSha256: leftVer.sha256,
+            rightDocumentId: rightDoc.docRow.id,
+            rightVersionNo: rightVer.version_no,
+            rightSha256: rightVer.sha256,
+            ...diff
+          } satisfies DocumentDiffResult
+        }
+
+        const rightVNo = input.targetVersionNo ?? leftLatest.version_no
+        const leftVNo = input.baseVersionNo ?? Math.max(1, rightVNo - 1)
+        const leftVer = leftDoc.versionRows.find((v) => v.version_no === leftVNo)
+        const rightVer = leftDoc.versionRows.find((v) => v.version_no === rightVNo)
+        if (!leftVer) return yield* new NotFound({ entity: "DocumentVersion", id: `${leftDoc.docRow.id}@v${leftVNo}` })
+        if (!rightVer) return yield* new NotFound({ entity: "DocumentVersion", id: `${leftDoc.docRow.id}@v${rightVNo}` })
+
+        const leftText = yield* loadVersionText(
+          leftDoc.docRow.id,
+          leftVer.version_no,
+          leftDoc.docRow.relative_path,
+          leftDoc.absPath,
+          leftVer.version_no === leftLatest.version_no
+        )
+        const rightText = yield* loadVersionText(
+          leftDoc.docRow.id,
+          rightVer.version_no,
+          leftDoc.docRow.relative_path,
+          leftDoc.absPath,
+          rightVer.version_no === leftLatest.version_no
+        )
+        const diff = computeLineDiff(leftText, rightText)
+        return {
+          leftDocumentId: leftDoc.docRow.id,
+          leftVersionNo: leftVer.version_no,
+          leftSha256: leftVer.sha256,
+          rightDocumentId: leftDoc.docRow.id,
+          rightVersionNo: rightVer.version_no,
+          rightSha256: rightVer.sha256,
+          ...diff
+        } satisfies DocumentDiffResult
+      })
+
+      const forkDocument = Effect.fn("DocumentService.forkDocument")(function*(
+        actor: ActorContext,
+        input: ForkDocumentInput
+      ) {
+        const snap = yield* readDocumentBytes(actor, input.documentId)
+        const sourceVersionNo = input.versionNo ?? snap.latestVersion.versionNo
+        if (sourceVersionNo !== snap.latestVersion.versionNo) {
+          return yield* new ValidationFailed({
+            field: "versionNo",
+            reason: `Only the latest on-disk version (v${snap.latestVersion.versionNo}) can be forked directly`
+          })
+        }
+
+        const created = yield* registerDocument(actor, {
+          matterId: snap.document.matterId,
+          relativePath: input.relativePath,
+          title: input.title?.trim() || `${snap.document.title} (Fork)`,
+          docType: input.docType?.trim() || snap.document.docType,
+          bytes: snap.bytes,
+          lifecycleState: "agent_working",
+          originKind: input.assignment ? "agent" : actor.performerKind,
+          ...(input.assignment !== undefined ? { assignment: input.assignment } : {}),
+          parentDocumentId: snap.document.id,
+          parentVersionNo: sourceVersionNo
+        })
+
+        const sourceAnchors = yield* listAnchors(actor, snap.document.id)
+        const childVersion = created.versions[0]!
+        const now = new Date().toISOString()
+
+        yield* sql
+          .withTransaction(
+            Effect.gen(function*() {
+              for (const anchor of sourceAnchors) {
+                if (anchor.status === "detached") continue
+                yield* sql`
+                  INSERT INTO document_anchors (
+                    id, document_id, version_no, version_sha256, origin_version_no, origin_sha256,
+                    kind, locator_json, quote, status, title, body, created_by, created_at, updated_at
+                  ) VALUES (
+                    ${makeId("anc")}, ${created.document.id}, ${childVersion.versionNo}, ${childVersion.sha256},
+                    ${anchor.originVersionNo}, ${anchor.originSha256},
+                    ${anchor.kind}, ${JSON.stringify(anchor.locator)}, ${anchor.quote}, ${anchor.status},
+                    ${anchor.title}, ${anchor.body}, ${anchor.createdBy}, ${now}, ${now}
+                  )
+                `
+              }
+              yield* audit.append({
+                actorUserId: actor.userId,
+                performerKind: actor.performerKind,
+                matterId: snap.document.matterId,
+                action: "document.forked",
+                subjectKind: "Document",
+                subjectId: created.document.id,
+                detail: {
+                  parentDocumentId: snap.document.id,
+                  parentVersionNo: sourceVersionNo,
+                  copiedAnchors: sourceAnchors.filter((a) => a.status !== "detached").length
+                }
+              })
+            })
+          )
+          .pipe(
+            Effect.mapError((err) =>
+              err instanceof StorageError ? err : toStorageError("DocumentService.forkDocument.tx")(err)
+            )
+          )
+
+        return created
+      })
+
+      const proposeMerge = Effect.fn("DocumentService.proposeMerge")(function*(
+        actor: ActorContext,
+        input: ProposeMergeInput
+      ) {
+        const source = yield* findDocAndLatest(actor, input.sourceDocumentId, "document.proposeMerge")
+        const target = yield* findDocAndLatest(actor, input.targetDocumentId, "document.proposeMerge")
+        if (source.docRow.matter_id !== target.docRow.matter_id) {
+          return yield* new Unauthorized({
+            actorId: actor.userId,
+            action: "document.proposeMerge",
+            reason: "Cannot propose a merge across different Matters"
+          })
+        }
+        const sourceLatest = source.versionRows[0]
+        const targetLatest = target.versionRows[0]
+        if (!sourceLatest || !targetLatest) {
+          return yield* new NotFound({ entity: "DocumentVersion", id: input.targetDocumentId })
+        }
+        if (input.expectedTargetSha256 !== undefined && input.expectedTargetSha256 !== targetLatest.sha256) {
+          return yield* new FileConflict({
+            documentId: target.docRow.id,
+            relativePath: target.docRow.relative_path,
+            expectedSha256: input.expectedTargetSha256,
+            actualSha256: targetLatest.sha256
+          })
+        }
+
+        const mergeId = makeId("dmg")
+        const now = new Date().toISOString()
+        const summary = input.summary?.trim() ?? ""
+
+        yield* sql
+          .withTransaction(
+            Effect.gen(function*() {
+              yield* sql`
+                INSERT INTO document_merges (
+                  id, source_document_id, source_version_no, source_sha256,
+                  target_document_id, target_base_version_no, target_base_sha256,
+                  merged_version_no, merged_sha256, summary, status, approval_id,
+                  proposed_by, decided_by, created_at, updated_at
+                ) VALUES (
+                  ${mergeId}, ${source.docRow.id}, ${sourceLatest.version_no}, ${sourceLatest.sha256},
+                  ${target.docRow.id}, ${targetLatest.version_no}, ${targetLatest.sha256},
+                  ${null}, ${null}, ${summary}, 'proposed', ${null},
+                  ${actor.userId}, ${null}, ${now}, ${now}
+                )
+              `
+              yield* audit.append({
+                actorUserId: actor.userId,
+                performerKind: actor.performerKind,
+                matterId: target.docRow.matter_id,
+                action: "document.merge_proposed",
+                subjectKind: "DocumentMerge",
+                subjectId: mergeId,
+                detail: {
+                  sourceDocumentId: source.docRow.id,
+                  sourceSha256: sourceLatest.sha256,
+                  targetDocumentId: target.docRow.id,
+                  targetBaseSha256: targetLatest.sha256
+                }
+              })
+            })
+          )
+          .pipe(
+            Effect.mapError((err) =>
+              err instanceof StorageError ? err : toStorageError("DocumentService.proposeMerge.tx")(err)
+            )
+          )
+
+        return {
+          id: asDocumentMergeId(mergeId),
+          sourceDocumentId: asDocumentId(source.docRow.id),
+          sourceVersionNo: sourceLatest.version_no,
+          sourceSha256: sourceLatest.sha256,
+          targetDocumentId: asDocumentId(target.docRow.id),
+          targetBaseVersionNo: targetLatest.version_no,
+          targetBaseSha256: targetLatest.sha256,
+          mergedVersionNo: null,
+          mergedSha256: null,
+          summary,
+          status: "proposed",
+          approvalId: null,
+          proposedBy: actor.userId,
+          decidedBy: null,
+          createdAt: now,
+          updatedAt: now
+        } satisfies DocumentMerge
+      })
+
+      const applyMerge = Effect.fn("DocumentService.applyMerge")(function*(
+        actor: ActorContext,
+        input: ApplyMergeInput
+      ) {
+        const rows = yield* sql<MergeRow>`
+          SELECT id, source_document_id, source_version_no, source_sha256,
+                 target_document_id, target_base_version_no, target_base_sha256,
+                 merged_version_no, merged_sha256, summary, status, approval_id,
+                 proposed_by, decided_by, created_at, updated_at
+          FROM document_merges WHERE id = ${input.mergeId} LIMIT 1
+        `.pipe(Effect.mapError(toStorageError("DocumentService.applyMerge.load")))
+        const row = rows[0]
+        if (!row) {
+          return yield* new NotFound({ entity: "DocumentMerge", id: input.mergeId })
+        }
+        const target = yield* findDocAndLatest(actor, row.target_document_id, "document.applyMerge")
+        if (row.status !== "proposed") {
+          return yield* new ValidationFailed({
+            field: "status",
+            reason: `Merge "${row.id}" is already "${row.status}"`
+          })
+        }
+        const sourceSnap = yield* readDocumentBytes(actor, row.source_document_id)
+        const targetLatest = target.versionRows[0]
+        if (!targetLatest) {
+          return yield* new NotFound({ entity: "DocumentVersion", id: row.target_document_id })
+        }
+        if (
+          input.expectedTargetSha256 !== row.target_base_sha256 ||
+          input.expectedTargetSha256 !== targetLatest.sha256
+        ) {
+          return yield* new FileConflict({
+            documentId: target.docRow.id,
+            relativePath: target.docRow.relative_path,
+            expectedSha256: input.expectedTargetSha256,
+            actualSha256: targetLatest.sha256
+          })
+        }
+
+        const version = yield* commitNewVersion(actor, {
+          documentId: target.docRow.id,
+          expectedSha256: input.expectedTargetSha256,
+          newBytes: sourceSnap.bytes,
+          source: `merge:${row.id}`,
+          ...(input.assignment !== undefined ? { assignment: input.assignment } : {}),
+          ...(input.approvalId !== undefined ? { approvalId: input.approvalId } : {})
+        })
+
+        const now = new Date().toISOString()
+        yield* sql
+          .withTransaction(
+            Effect.gen(function*() {
+              yield* sql`
+                UPDATE document_merges
+                SET status = 'applied',
+                    merged_version_no = ${version.versionNo},
+                    merged_sha256 = ${version.sha256},
+                    approval_id = ${input.approvalId ?? null},
+                    decided_by = ${actor.userId},
+                    updated_at = ${now}
+                WHERE id = ${row.id}
+              `
+              yield* audit.append({
+                actorUserId: actor.userId,
+                performerKind: actor.performerKind,
+                matterId: target.docRow.matter_id,
+                action: "document.merge_applied",
+                subjectKind: "DocumentMerge",
+                subjectId: row.id,
+                detail: {
+                  sourceDocumentId: row.source_document_id,
+                  targetDocumentId: row.target_document_id,
+                  mergedVersionNo: version.versionNo,
+                  mergedSha256: version.sha256
+                }
+              })
+            })
+          )
+          .pipe(
+            Effect.mapError((err) =>
+              err instanceof StorageError ? err : toStorageError("DocumentService.applyMerge.tx")(err)
+            )
+          )
+
+        return {
+          merge: mapMerge({
+            ...row,
+            status: "applied",
+            merged_version_no: version.versionNo,
+            merged_sha256: version.sha256,
+            approval_id: input.approvalId ?? null,
+            decided_by: actor.userId,
+            updated_at: now
+          }),
+          version
+        } satisfies ApplyMergeResult
+      })
+
       return DocumentService.of({
         registerDocument,
         commitNewVersion,
@@ -981,7 +1952,17 @@ export class DocumentService extends Context.Service<
         resolveDocumentAbsolutePath,
         readDocumentBytes,
         extractDocumentText,
-        exportDocumentPdf
+        exportDocumentPdf,
+        openEditorSession,
+        saveEditorVersion,
+        createAnchor,
+        listAnchors,
+        replyToAnchor,
+        resolveAnchor,
+        diffDocuments,
+        forkDocument,
+        proposeMerge,
+        applyMerge
       })
     })
   )

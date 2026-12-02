@@ -3,10 +3,119 @@ export interface OpenEditorSession {
   readonly url: string
   readonly document: DocItem
   readonly latestVersion: DocVersionItem
-  readonly kind: "word" | "cell" | "pdf"
+  readonly kind: "word" | "cell" | "pdf" | "text"
   readonly fileType: string
   readonly readOnly: boolean
   readonly baseSha256: string
+  readonly adapterId?: string
+  readonly supportedModes?: ReadonlyArray<"view" | "edit" | "annotate" | "compare">
+}
+
+export interface EditorAdapterItem {
+  readonly id: string
+  readonly label: string
+  readonly formats: ReadonlyArray<string>
+  readonly modes: ReadonlyArray<"view" | "edit" | "annotate" | "compare">
+  readonly host: "embedded" | "external-app" | "addin" | "headless"
+  readonly requiresConsent: boolean
+  readonly permissions: ReadonlyArray<string>
+  readonly selected: boolean
+}
+
+export interface EditorRefItem {
+  readonly documentId: string
+  readonly title: string
+  readonly versionNo: number
+  readonly baseSha256: string
+  readonly adapterId?: string
+  readonly readOnly: boolean
+  readonly anchorId?: string
+}
+
+export interface DocumentAnchorReplyItem {
+  readonly id: string
+  readonly anchorId: string
+  readonly documentId: string
+  readonly body: string
+  readonly createdBy: string
+  readonly createdAt: string
+}
+
+export interface DocumentAnchorItem {
+  readonly id: string
+  readonly documentId: string
+  readonly versionNo: number
+  readonly versionSha256: string
+  readonly originVersionNo: number
+  readonly originSha256: string
+  readonly kind: "text_range" | "structural" | "page_region" | "cell_range"
+  readonly locator: Record<string, unknown>
+  readonly quote: string
+  readonly status: "anchored" | "reanchored" | "detached" | "resolved"
+  readonly title: string
+  readonly body: string
+  readonly createdBy: string
+  readonly createdAt: string
+  readonly updatedAt: string
+  readonly replies?: ReadonlyArray<DocumentAnchorReplyItem>
+}
+
+export interface VerificationEvidenceItem {
+  readonly id: string
+  readonly verificationId: string
+  readonly documentId: string | null
+  readonly versionNo: number | null
+  readonly anchorId: string | null
+  readonly sha256: string
+  readonly sourceKind: "document" | "anchor" | "citation" | "external_hash"
+  readonly provenance: Record<string, unknown>
+  readonly excerpt: string
+  readonly submittedBy: string
+  readonly createdAt: string
+}
+
+export interface VerificationCheckItem {
+  readonly id: string
+  readonly verificationId: string
+  readonly checkName: string
+  readonly outcome: "pending" | "passed" | "failed" | "waived"
+  readonly detail: Record<string, unknown>
+  readonly checkedBy: string
+  readonly createdAt: string
+}
+
+export interface VerificationItem {
+  readonly id: string
+  readonly matterId: string
+  readonly subjectKind: string
+  readonly subjectId: string
+  readonly title: string
+  readonly claim: string
+  readonly status: "unverified" | "in_review" | "verified" | "rejected" | "needs_more_evidence"
+  readonly targetSha256: string | null
+  readonly targetVersionNo: number | null
+  readonly assignmentId: string | null
+  readonly workerId: string | null
+  readonly requestedBy: string
+  readonly decidedBy: string | null
+  readonly decisionRationale: string | null
+  readonly decidedAt: string | null
+  readonly createdAt: string
+  readonly updatedAt: string
+}
+
+export interface VerificationDetailItem {
+  readonly record: VerificationItem
+  readonly evidence: ReadonlyArray<VerificationEvidenceItem>
+  readonly checks: ReadonlyArray<VerificationCheckItem>
+}
+
+export interface ApprovalItem {
+  readonly id: string
+  readonly status: string
+  readonly decision: string | null
+  readonly rationale: string | null
+  readonly assignmentId: string | null
 }
 
 export interface PickedDocumentBytes {
@@ -182,9 +291,27 @@ export interface ProviderCredentialItem {
   readonly source: string
 }
 
+export interface ChatCardAction {
+  readonly id: string
+  readonly label: string
+  readonly capability: string
+  readonly payload?: unknown
+  readonly requiresApproval?: boolean
+}
+
+export interface ChatConversationCard {
+  readonly id: string
+  readonly feature: string
+  readonly kind: string
+  readonly payload: unknown
+  readonly actions: ReadonlyArray<ChatCardAction>
+  readonly deepLink?: string
+}
+
 export interface ChatMessage {
   readonly role: "user" | "assistant" | "system"
   readonly text: string
+  readonly cards?: ReadonlyArray<ChatConversationCard>
 }
 
 export type Area = "home" | "firm" | "tasks" | "threads" | "options" | "settings" | "matter"

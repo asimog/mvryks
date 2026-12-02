@@ -1,13 +1,20 @@
-import { randomUUID } from "node:crypto"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
-import { ApprovalRequired, FileConflict, NotFound, StorageError, Unauthorized, ValidationFailed } from "../domain/errors.ts"
-import type { ActorContext, Document, DocumentVersion } from "../domain/models.ts"
-import { ConverterService } from "./ConverterService.ts"
-import { DocumentService } from "../features/documents/public.ts"
-import { detectEditorDocKind, type EditorDocKind } from "./EuroOfficePlatform.ts"
+import { ApprovalRequired, FileConflict, NotFound, StorageError, Unauthorized, ValidationFailed } from "../../domain/errors.ts"
+import type { ActorContext, Document, DocumentVersion } from "../../domain/models.ts"
+import { ConverterService } from "../../services/ConverterService.ts"
+import { detectEditorDocKind, type EditorDocKind } from "../../services/EuroOfficePlatform.ts"
+import { ExtensionRegistryService } from "../../services/ExtensionRegistryService.ts"
+import { DocumentService } from "../documents/public.ts"
+import {
+  contractForEditorKind,
+  type EditorAdapter,
+  type EditorAdapterDescriptor,
+  type EditorMode,
+  makeBuiltinEditorAdapters
+} from "./adapters.ts"
 
 export interface OpenEditorSessionInput {
   readonly documentId: string
@@ -22,6 +29,8 @@ export interface OpenEditorSessionResult {
   readonly fileType: string
   readonly readOnly: boolean
   readonly baseSha256: string
+  readonly adapterId: string
+  readonly supportedModes: ReadonlyArray<EditorMode>
 }
 
 export interface EditorSessionInfo {
@@ -35,6 +44,8 @@ export interface EditorSessionInfo {
   readonly actorHandle: string
   readonly actorName: string
   readonly baseSha256: string
+  readonly adapterId: string
+  readonly supportedModes: ReadonlyArray<EditorMode>
 }
 
 export interface SaveEditorSessionBytesInput {
@@ -44,11 +55,23 @@ export interface SaveEditorSessionBytesInput {
   readonly bytes: Uint8Array
 }
 
+export interface ListedEditorAdapter extends EditorAdapterDescriptor {
+  readonly selected: boolean
+}
+
 interface EditorSessionEntry {
   readonly actorUserId: string
+  readonly adapter: EditorAdapter
   readonly info: EditorSessionInfo
   baseSha256: string
   payloadBytes: Uint8Array
+}
+
+const kindForFormat = (format: string | undefined): EditorDocKind | null => {
+  if (!format) return null
+  const clean = format.trim().replace(/^\./, "").toLowerCase()
+  if (!clean) return null
+  return detectEditorDocKind(`file.${clean}`)
 }
 
 export class EditorSessionService extends Context.Service<
@@ -65,76 +88,100 @@ export class EditorSessionService extends Context.Service<
     readonly closeSession: (token: string, actor?: ActorContext) => Effect.Effect<void, Unauthorized>
     readonly getSessionInfo: (token: string, actor?: ActorContext) => Effect.Effect<EditorSessionInfo, NotFound | Unauthorized>
     readonly getSessionBinary: (token: string, actor?: ActorContext) => Effect.Effect<Uint8Array, NotFound | Unauthorized>
+    readonly listAdapters: (
+      format?: string
+    ) => Effect.Effect<ReadonlyArray<ListedEditorAdapter>, ValidationFailed | StorageError>
   }
 >()("mvryks/EditorSessionService") {
   static readonly layer: Layer.Layer<
     EditorSessionService,
     never,
-    DocumentService | ConverterService | Path.Path
+    DocumentService | ConverterService | ExtensionRegistryService | Path.Path
   > = Layer.effect(
     EditorSessionService,
     Effect.gen(function*() {
       const docs = yield* DocumentService
       const conv = yield* ConverterService
+      const registry = yield* ExtensionRegistryService
       const path = yield* Path.Path
+      const adapters = makeBuiltinEditorAdapters(conv, path)
       const sessions = new Map<string, EditorSessionEntry>()
+
+      const selectAdapterForKind = (kind: EditorDocKind) =>
+        Effect.gen(function*() {
+          const contract = contractForEditorKind(kind)
+          const providerId = yield* registry.selectProvider(contract)
+          const adapter = adapters.get(providerId)
+          if (adapter) return adapter
+          // If an installed extension is routed for the contract without an in-process adapter,
+          // surface a clear ValidationFailed rather than falling back silently.
+          return yield* new ValidationFailed({
+            field: "adapter",
+            reason: `Editor provider "${providerId}" for "${contract}" has no registered runtime adapter`
+          })
+        })
 
       const openSession = Effect.fn("EditorSessionService.openSession")(function*(
         actor: ActorContext,
         input: OpenEditorSessionInput
       ) {
-        const available = yield* conv.isAvailable
-        if (!available) {
-          return yield* new ValidationFailed({
-            field: "euroOffice",
-            reason: "Euro-Office 9.3.8 runtime is not staged. Run: node scripts/vendor-euro-office.ts"
-          })
-        }
-
-        const snap = yield* docs.readDocumentBytes(actor, input.documentId)
-        const kind = detectEditorDocKind(snap.document.relativePath)
+        const opened = yield* docs.openEditorSession(actor, {
+          documentId: input.documentId,
+          ...(input.readOnly !== undefined ? { readOnly: input.readOnly } : {})
+        })
+        const kind = detectEditorDocKind(opened.document.relativePath)
         if (!kind) {
           return yield* new ValidationFailed({
             field: "relativePath",
-            reason: `File "${snap.document.relativePath}" is not supported by Euro-Office (.docx, .xlsx, .pdf, .txt)`
+            reason: `File "${opened.document.relativePath}" is not supported by any registered editor adapter`
           })
         }
 
-        const effectiveReadOnly = snap.document.status === "approved" ? true : (input.readOnly ?? false)
-        const payloadBytes =
-          kind === "pdf" ? snap.bytes : yield* conv.fileToEditorBin(snap.absPath)
-        const fileType = path.extname(snap.document.relativePath).replace(/^\./, "").toLowerCase() || "docx"
-        const token = randomUUID()
-        const name = path.basename(snap.document.relativePath)
+        const adapter = yield* selectAdapterForKind(kind)
+        const effectiveReadOnly = opened.readOnly || !adapter.modes.includes("edit")
+        const payloadBytes = yield* adapter.open({
+          absPath: opened.absPath,
+          relativePath: opened.document.relativePath,
+          bytes: opened.bytes,
+          readOnly: effectiveReadOnly
+        })
+
+        const fileType = path.extname(opened.document.relativePath).replace(/^\./, "").toLowerCase() || "docx"
+        const name = path.basename(opened.document.relativePath)
 
         const info: EditorSessionInfo = {
-          token,
-          documentId: snap.document.id,
-          relativePath: snap.document.relativePath,
+          token: opened.token,
+          documentId: opened.document.id,
+          relativePath: opened.document.relativePath,
           name,
           kind,
           fileType,
           readOnly: effectiveReadOnly,
           actorHandle: actor.handle,
           actorName: actor.displayName,
-          baseSha256: snap.latestVersion.sha256
+          baseSha256: opened.baseSha256,
+          adapterId: adapter.id,
+          supportedModes: adapter.modes
         }
 
-        sessions.set(token, {
+        sessions.set(opened.token, {
           actorUserId: actor.userId,
+          adapter,
           info,
-          baseSha256: snap.latestVersion.sha256,
+          baseSha256: opened.baseSha256,
           payloadBytes
         })
 
         return {
-          token,
-          document: snap.document,
-          latestVersion: snap.latestVersion,
+          token: opened.token,
+          document: opened.document,
+          latestVersion: opened.latestVersion,
           kind,
           fileType,
           readOnly: effectiveReadOnly,
-          baseSha256: snap.latestVersion.sha256
+          baseSha256: opened.baseSha256,
+          adapterId: adapter.id,
+          supportedModes: adapter.modes
         }
       })
 
@@ -158,10 +205,10 @@ export class EditorSessionService extends Context.Service<
           return yield* new NotFound({ entity: "EditorSession", id: input.token })
         }
         yield* requireSessionOwner(entry, actor, "editor.save")
-        if (entry.info.readOnly) {
+        if (entry.info.readOnly || !entry.adapter.save) {
           return yield* new ValidationFailed({
             field: "readOnly",
-            reason: "Document is open in read-only mode"
+            reason: "Document is open in read-only mode or adapter does not support saving"
           })
         }
 
@@ -173,18 +220,16 @@ export class EditorSessionService extends Context.Service<
           })
         }
 
-        const ext = path.extname(entry.info.relativePath).toLowerCase()
-        const targetExt = ext === ".xlsx" ? ".xlsx" : ext === ".pdf" ? ".pdf" : ".docx"
-        const fileBytes =
-          entry.info.kind === "pdf"
-            ? input.bytes
-            : yield* conv.editorBinToBytes(input.bytes, targetExt)
+        const fileBytes = yield* entry.adapter.save({
+          relativePath: entry.info.relativePath,
+          bytes: input.bytes
+        })
 
-        const version = yield* docs.commitNewVersion(actor, {
+        const version = yield* docs.saveEditorVersion(actor, {
           documentId: input.documentId,
           expectedSha256: input.expectedSha256,
-          newBytes: fileBytes,
-          source: "euro_office_save"
+          bytes: fileBytes,
+          source: entry.adapter.id === "mvryks.editor.euro-office" ? "euro_office_save" : `${entry.adapter.id}_save`
         })
 
         entry.baseSha256 = version.sha256
@@ -224,12 +269,46 @@ export class EditorSessionService extends Context.Service<
         return entry.payloadBytes
       })
 
+      const listAdapters = Effect.fn("EditorSessionService.listAdapters")(function*(format?: string) {
+        const selectedIds = new Set<string>()
+        const kind = kindForFormat(format)
+        if (format && !kind) {
+          return yield* new ValidationFailed({
+            field: "format",
+            reason: `Unsupported document format "${format}"`
+          })
+        }
+        const kinds: ReadonlyArray<EditorDocKind> = kind ? [kind] : ["word", "cell", "pdf", "text"]
+        for (const k of kinds) {
+          const chosen = yield* registry.selectProvider(contractForEditorKind(k)).pipe(Effect.option)
+          if (chosen._tag === "Some") selectedIds.add(chosen.value)
+        }
+
+        const cleanFormat = format?.trim().replace(/^\./, "").toLowerCase()
+        const out: Array<ListedEditorAdapter> = []
+        for (const adapter of adapters.values()) {
+          if (cleanFormat && !adapter.formats.includes(cleanFormat)) continue
+          out.push({
+            id: adapter.id,
+            label: adapter.label,
+            formats: adapter.formats,
+            modes: adapter.modes,
+            host: adapter.host,
+            requiresConsent: adapter.requiresConsent,
+            permissions: adapter.permissions,
+            selected: selectedIds.has(adapter.id)
+          })
+        }
+        return out
+      })
+
       return EditorSessionService.of({
         openSession,
         saveSessionBytes,
         closeSession,
         getSessionInfo,
-        getSessionBinary
+        getSessionBinary,
+        listAdapters
       })
     })
   )

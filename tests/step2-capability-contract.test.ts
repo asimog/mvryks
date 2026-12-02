@@ -31,9 +31,9 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."
 const generatorPath = path.join(repoRoot, "tools/generate-capabilities.mjs")
 const checkerPath = path.join(repoRoot, "tools/check-contracts.mjs")
 
-const EXPECTED_CAPABILITY_COUNT = 167
-const EXPECTED_NAMES_SHA256 = "c3c672c26a55a55da9dd2537e3d3cfb15341d236a94affe0bd7cc796c3e1e6de"
-const EXPECTED_SCHEMAS_SHA256 = "6ab6a0538ee20a59a06455ee2d12e500031b1a817f3ed50803607163397e9d8e"
+const EXPECTED_CAPABILITY_COUNT = 181
+const EXPECTED_NAMES_SHA256 = "3a07767c2cecef36b55b8ebd815226552cd6a12701857584e2d2e7bb59500fdc"
+const EXPECTED_SCHEMAS_SHA256 = "9557413fc8995b1f6fcde0853aa69d3f0d6c860ec0de6c8b5dcb03e23b1b691e"
 
 const CORE_MCP_TOOLS = ["capability_search", "capability_describe", "capability_execute"]
 
@@ -102,7 +102,7 @@ const syntheticDefinition = (
 })
 
 describe("Step 2: one capability contract", () => {
-  it("keeps 167 unique capability names and pinned name/schema fingerprints", () => {
+  it("keeps 181 unique capability names and pinned name/schema fingerprints", () => {
     expect(CAPABILITY_CATALOGUE).toHaveLength(EXPECTED_CAPABILITY_COUNT)
     const names = CAPABILITY_CATALOGUE.map((definition) => definition.name)
     expect(new Set(names).size).toBe(EXPECTED_CAPABILITY_COUNT)
@@ -182,7 +182,7 @@ describe("Step 2: generated composition", () => {
       copyGeneratedArtifacts(fixture)
       const catalogIndex = path.join(fixture, "catalog/index.json")
       const content = fs.readFileSync(catalogIndex, "utf8")
-      fs.writeFileSync(catalogIndex, content.replace('"capabilityCount": 167', '"capabilityCount": 1'), "utf8")
+      fs.writeFileSync(catalogIndex, content.replace('"capabilityCount": 181', '"capabilityCount": 1'), "utf8")
 
       const result = runGenerator(["--check", "--out", fixture])
       expect(result.status).toBe(1)
@@ -211,7 +211,7 @@ describe("Step 2: generated composition", () => {
 
 describe("Step 2: MCP projection", () => {
   it("registers core plus generated safe tools and routes through the canonical executor", () => {
-    expect(MCP_REGISTERED_TOOLS).toHaveLength(36)
+    expect(MCP_REGISTERED_TOOLS).toHaveLength(49)
     expect(MCP_REGISTERED_TOOLS).toEqual(
       expect.arrayContaining([...CORE_MCP_TOOLS, "matter_list", "document_save_bytes", "approval_list"])
     )

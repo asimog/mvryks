@@ -79,6 +79,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       executionType: "sync",
       supportsCancellation: false,
       cliAlias: "mvryks approval decide",
+      desktopChannel: "mvryks:approval:decide",
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>

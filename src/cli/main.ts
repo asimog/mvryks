@@ -2400,6 +2400,17 @@ const workspaceSessionCmd = Command.make("workspace-session").pipe(
   ])
 )
 
+const verificationCmd = Command.make("verification").pipe(
+  Command.withDescription("Matter verification records, evidence, and human-owner decisions"),
+  Command.withSubcommands([
+    inputOnly("request", "verification.request", "Request verification for a claim or artifact"),
+    inputOnly("submit-evidence", "verification.submitEvidence", "Submit hash-validated verification evidence"),
+    inputOnly("decide", "verification.decide", "Decide an in-review verification record (owner only)"),
+    inputOnly("list", "verification.list", "List verification records"),
+    inputOnly("get", "verification.get", "Get a verification record with evidence and checks")
+  ])
+)
+
 // ---------------------------------------------------------------------------
 // Root command & runners
 // ---------------------------------------------------------------------------
@@ -2440,7 +2451,8 @@ export const mvryksCli = Command.make("mvryks").pipe(
     memoryCmd,
     reviewTableCmd,
     threadCmd,
-    workspaceSessionCmd
+    workspaceSessionCmd,
+    verificationCmd
   ]),
   Command.withGlobalFlags(allCliGlobalFlags)
 )

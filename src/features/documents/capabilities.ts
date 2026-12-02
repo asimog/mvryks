@@ -4,10 +4,18 @@ import { defineExecutable, requireActor } from "../../capabilities/catalogue-cor
 import type { CapabilityEntry } from "../../capabilities/catalogue-core.ts"
 import { ValidationFailed } from "../../domain/errors.ts"
 import {
+  documentAnchorCreateContract,
+  documentAnchorListContract,
+  documentAnchorReplyContract,
+  documentAnchorResolveContract,
+  documentApplyMergeContract,
   documentApproveContract,
+  documentDiffContract,
   documentExportPdfContract,
+  documentForkContract,
   documentHistoryContract,
   documentListContract,
+  documentProposeMergeContract,
   documentRegisterContract,
   documentResolvePathContract,
   documentSaveBytesContract,
@@ -94,6 +102,80 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       s.exportDocumentPdf(requireActor(actor, "document.exportPdf"), {
         documentId: input.documentId,
         ...(input.targetRelativePath !== undefined ? { targetRelativePath: input.targetRelativePath } : {})
+      })
+    )
+  ),
+  defineExecutable(documentAnchorCreateContract, ({ input, actor }) =>
+    DocumentService.use((s) =>
+      s.createAnchor(requireActor(actor, "document.anchor.create"), {
+        documentId: input.documentId,
+        locator: input.locator,
+        ...(input.kind !== undefined ? { kind: input.kind } : {}),
+        ...(input.quote !== undefined ? { quote: input.quote } : {}),
+        ...(input.title !== undefined ? { title: input.title } : {}),
+        ...(input.body !== undefined ? { body: input.body } : {}),
+        ...(input.expectedSha256 !== undefined ? { expectedSha256: input.expectedSha256 } : {})
+      })
+    )
+  ),
+  defineExecutable(documentAnchorListContract, ({ input, actor }) =>
+    DocumentService.use((s) => s.listAnchors(requireActor(actor, "document.anchor.list"), input.documentId))
+  ),
+  defineExecutable(documentAnchorReplyContract, ({ input, actor }) =>
+    DocumentService.use((s) =>
+      s.replyToAnchor(requireActor(actor, "document.anchor.reply"), {
+        anchorId: input.anchorId,
+        body: input.body
+      })
+    )
+  ),
+  defineExecutable(documentAnchorResolveContract, ({ input, actor }) =>
+    DocumentService.use((s) =>
+      s.resolveAnchor(requireActor(actor, "document.anchor.resolve"), {
+        anchorId: input.anchorId,
+        ...(input.resolved !== undefined ? { resolved: input.resolved } : {})
+      })
+    )
+  ),
+  defineExecutable(documentDiffContract, ({ input, actor }) =>
+    DocumentService.use((s) =>
+      s.diffDocuments(requireActor(actor, "document.diff"), {
+        documentId: input.documentId,
+        ...(input.baseVersionNo !== undefined ? { baseVersionNo: input.baseVersionNo } : {}),
+        ...(input.targetVersionNo !== undefined ? { targetVersionNo: input.targetVersionNo } : {}),
+        ...(input.targetDocumentId !== undefined ? { targetDocumentId: input.targetDocumentId } : {})
+      })
+    )
+  ),
+  defineExecutable(documentForkContract, ({ input, actor, assignment }) =>
+    DocumentService.use((s) =>
+      s.forkDocument(requireActor(actor, "document.fork"), {
+        documentId: input.documentId,
+        relativePath: input.relativePath,
+        ...(input.title !== undefined ? { title: input.title } : {}),
+        ...(input.versionNo !== undefined ? { versionNo: input.versionNo } : {}),
+        ...(input.docType !== undefined ? { docType: input.docType } : {}),
+        ...(assignment !== undefined ? { assignment } : {})
+      })
+    )
+  ),
+  defineExecutable(documentProposeMergeContract, ({ input, actor }) =>
+    DocumentService.use((s) =>
+      s.proposeMerge(requireActor(actor, "document.proposeMerge"), {
+        sourceDocumentId: input.sourceDocumentId,
+        targetDocumentId: input.targetDocumentId,
+        ...(input.summary !== undefined ? { summary: input.summary } : {}),
+        ...(input.expectedTargetSha256 !== undefined ? { expectedTargetSha256: input.expectedTargetSha256 } : {})
+      })
+    )
+  ),
+  defineExecutable(documentApplyMergeContract, ({ input, actor, assignment }) =>
+    DocumentService.use((s) =>
+      s.applyMerge(requireActor(actor, "document.applyMerge"), {
+        mergeId: input.mergeId,
+        expectedTargetSha256: input.expectedTargetSha256,
+        ...(input.approvalId !== undefined ? { approvalId: input.approvalId } : {}),
+        ...(assignment !== undefined ? { assignment } : {})
       })
     )
   )

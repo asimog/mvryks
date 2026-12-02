@@ -1,6 +1,8 @@
 import * as Tool from "effect/ai/Tool"
 import { Schema } from "effect"
 import {
+  AnchorKind,
+  AnchorLocator,
   Approval,
   ApprovalDecision,
   ApprovalStatus,
@@ -10,7 +12,10 @@ import {
   ContactKind,
   CodemodeRunOutcome,
   Document,
+  DocumentAnchor,
+  DocumentAnchorReply,
   DocumentLifecycleState,
+  DocumentMerge,
   DocumentVersion,
   ExecutionChannel,
   Hearing,
@@ -22,6 +27,11 @@ import {
   Task,
   TaskStatus,
   User,
+  VerificationDecision,
+  VerificationDetail,
+  VerificationEvidenceSourceKind,
+  VerificationRecord,
+  VerificationStatus,
   Workspace
 } from "../domain/models.ts"
 
@@ -287,6 +297,81 @@ export const DocumentWithVersionsOutputSchema = Schema.Struct({
 
 export const DocumentListOutputSchema = Schema.Array(Document)
 
+export const DocumentAnchorCreateInputSchema = Schema.Struct({
+  documentId: Schema.String,
+  kind: Schema.optional(AnchorKind),
+  locator: AnchorLocator,
+  quote: Schema.optional(Schema.String),
+  title: Schema.optional(Schema.String),
+  body: Schema.optional(Schema.String),
+  expectedSha256: Schema.optional(Schema.String)
+})
+
+export const DocumentAnchorReplyInputSchema = Schema.Struct({
+  anchorId: Schema.String,
+  body: Schema.String
+})
+
+export const DocumentAnchorResolveInputSchema = Schema.Struct({
+  anchorId: Schema.String,
+  resolved: Schema.optional(Schema.Boolean)
+})
+
+export const DocumentAnchorListOutputSchema = Schema.Array(DocumentAnchor)
+
+export const DocumentDiffInputSchema = Schema.Struct({
+  documentId: Schema.String,
+  baseVersionNo: Schema.optional(Schema.Finite),
+  targetVersionNo: Schema.optional(Schema.Finite),
+  targetDocumentId: Schema.optional(Schema.String)
+})
+
+export const DocumentDiffOutputSchema = Schema.Struct({
+  leftDocumentId: Schema.String,
+  leftVersionNo: Schema.Finite,
+  leftSha256: Schema.String,
+  rightDocumentId: Schema.String,
+  rightVersionNo: Schema.Finite,
+  rightSha256: Schema.String,
+  added: Schema.Finite,
+  removed: Schema.Finite,
+  unchanged: Schema.Finite,
+  hunks: Schema.Array(
+    Schema.Struct({
+      kind: Schema.Literals(["equal", "add", "remove"]),
+      line: Schema.String,
+      leftLine: Schema.optional(Schema.Finite),
+      rightLine: Schema.optional(Schema.Finite)
+    })
+  )
+})
+
+export const DocumentForkInputSchema = Schema.Struct({
+  documentId: Schema.String,
+  relativePath: Schema.String,
+  title: Schema.optional(Schema.String),
+  versionNo: Schema.optional(Schema.Finite),
+  docType: Schema.optional(Schema.String)
+})
+
+export const DocumentProposeMergeInputSchema = Schema.Struct({
+  sourceDocumentId: Schema.String,
+  targetDocumentId: Schema.String,
+  summary: Schema.optional(Schema.String),
+  expectedTargetSha256: Schema.optional(Schema.String)
+})
+
+export const DocumentApplyMergeInputSchema = Schema.Struct({
+  mergeId: Schema.String,
+  expectedTargetSha256: Schema.String,
+  approvalId: Schema.optional(Schema.String)
+})
+
+export const DocumentApplyMergeOutputSchema = Schema.Struct({
+  merge: DocumentMerge,
+  version: DocumentVersion
+})
+
 // ---------------------------------------------------------------------------
 // Audit
 // ---------------------------------------------------------------------------
@@ -438,7 +523,9 @@ export const JobResultBundleOutputSchema = Schema.Struct({
 // Editor
 // ---------------------------------------------------------------------------
 
-export const EditorDocKindSchema = Schema.Literals(["word", "cell", "pdf"])
+export const EditorDocKindSchema = Schema.Literals(["word", "cell", "pdf", "text"])
+
+export const EditorModeSchema = Schema.Literals(["view", "edit", "annotate", "compare"])
 
 export const EditorOpenInputSchema = Schema.Struct({
   documentId: Schema.String,
@@ -452,7 +539,9 @@ export const EditorOpenOutputSchema = Schema.Struct({
   kind: EditorDocKindSchema,
   fileType: Schema.String,
   readOnly: Schema.Boolean,
-  baseSha256: Schema.String
+  baseSha256: Schema.String,
+  adapterId: Schema.optional(Schema.String),
+  supportedModes: Schema.optional(Schema.Array(EditorModeSchema))
 })
 
 export const EditorSaveInputSchema = Schema.Struct({
@@ -480,8 +569,71 @@ export const EditorSessionInfoOutputSchema = Schema.Struct({
   readOnly: Schema.Boolean,
   actorHandle: Schema.String,
   actorName: Schema.String,
-  baseSha256: Schema.String
+  baseSha256: Schema.String,
+  adapterId: Schema.optional(Schema.String),
+  supportedModes: Schema.optional(Schema.Array(EditorModeSchema))
 })
+
+export const EditorAdaptersInputSchema = Schema.Struct({
+  format: Schema.optional(Schema.String)
+})
+
+export const EditorAdapterDescriptorSchema = Schema.Struct({
+  id: Schema.String,
+  label: Schema.String,
+  formats: Schema.Array(Schema.String),
+  modes: Schema.Array(EditorModeSchema),
+  host: Schema.Literals(["embedded", "external-app", "addin", "headless"]),
+  requiresConsent: Schema.Boolean,
+  permissions: Schema.Array(Schema.String),
+  selected: Schema.Boolean
+})
+
+export const EditorAdaptersOutputSchema = Schema.Array(EditorAdapterDescriptorSchema)
+
+// ---------------------------------------------------------------------------
+// Verification (Workload #2)
+// ---------------------------------------------------------------------------
+
+export const VerificationRequestInputSchema = Schema.Struct({
+  matterId: Schema.String,
+  subjectKind: Schema.String,
+  subjectId: Schema.String,
+  title: Schema.String,
+  claim: Schema.optional(Schema.String),
+  targetSha256: Schema.optional(Schema.String),
+  targetVersionNo: Schema.optional(Schema.Finite)
+})
+
+export const VerificationSubmitEvidenceInputSchema = Schema.Struct({
+  verificationId: Schema.String,
+  sourceKind: VerificationEvidenceSourceKind,
+  documentId: Schema.optional(Schema.String),
+  versionNo: Schema.optional(Schema.Finite),
+  anchorId: Schema.optional(Schema.String),
+  sha256: Schema.String,
+  excerpt: Schema.optional(Schema.String),
+  provenance: Schema.optional(Schema.Record(Schema.String, Schema.Unknown))
+})
+
+export const VerificationDecideInputSchema = Schema.Struct({
+  verificationId: Schema.String,
+  decision: VerificationDecision,
+  rationale: Schema.optional(Schema.String)
+})
+
+export const VerificationListInputSchema = Schema.Struct({
+  matterId: Schema.optional(Schema.String),
+  status: Schema.optional(VerificationStatus)
+})
+
+export const VerificationGetInputSchema = Schema.Struct({
+  verificationId: Schema.String
+})
+
+export const VerificationListOutputSchema = Schema.Array(VerificationRecord)
+export const VerificationDetailOutputSchema = VerificationDetail
+export { DocumentAnchor, DocumentAnchorReply, DocumentMerge, VerificationRecord }
 
 // ---------------------------------------------------------------------------
 // System / Service / Agent / Capabilities Metadata Schemas

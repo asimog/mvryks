@@ -1,11 +1,16 @@
 import { defineCommand, defineEmptyCommand } from "@mvryks/client-framework"
 import { AGENT_CHANNELS, capabilityChannel } from "../../shared/channels"
 import type {
+  ApprovalItem,
   CalendarItem,
   ClientItem,
   DashboardSummary,
   DocItem,
   DocVersionItem,
+  DocumentAnchorItem,
+  DocumentAnchorReplyItem,
+  EditorAdapterItem,
+  EditorRefItem,
   LegalContext,
   MatterInfo,
   MemoryItem,
@@ -18,6 +23,8 @@ import type {
   TaskItem,
   ThreadItem,
   UserInfo,
+  VerificationDetailItem,
+  VerificationItem,
   WorkspaceInfo,
   WorkspaceSessionItem
 } from "../../shared/ipc"
@@ -103,6 +110,7 @@ export interface DesktopClient {
       readonly selectedView?: string
       readonly activeTab?: string
       readonly browserState?: { readonly url: string }
+      readonly editorRefs?: ReadonlyArray<EditorRefItem>
     }) => Promise<unknown>
   }
   readonly reviewTable: {
@@ -149,8 +157,73 @@ export interface DesktopClient {
       readonly documentId: string
     }) => Promise<{ readonly document: DocItem; readonly versions: ReadonlyArray<DocVersionItem> }>
     readonly exportPdf: (input: { readonly actor: string; readonly documentId: string }) => Promise<unknown>
+    readonly anchorCreate: (input: {
+      readonly actor: string
+      readonly documentId: string
+      readonly kind?: "text_range" | "structural" | "page_region" | "cell_range"
+      readonly locator: Record<string, unknown>
+      readonly quote?: string
+      readonly title?: string
+      readonly body?: string
+    }) => Promise<DocumentAnchorItem>
+    readonly anchorList: (input: { readonly actor: string; readonly documentId: string }) => Promise<ReadonlyArray<DocumentAnchorItem>>
+    readonly anchorReply: (input: {
+      readonly actor: string
+      readonly anchorId: string
+      readonly body: string
+    }) => Promise<DocumentAnchorReplyItem>
+    readonly anchorResolve: (input: {
+      readonly actor: string
+      readonly anchorId: string
+      readonly resolved?: boolean
+    }) => Promise<DocumentAnchorItem>
     readonly openOs: (input: { readonly actor: string; readonly documentId: string }) => Promise<unknown>
     readonly pickFile: () => Promise<PickedDocumentBytes | null>
+  }
+  readonly approval: {
+    readonly list: (input: {
+      readonly actor: string
+      readonly status?: string
+      readonly matterId?: string
+    }) => Promise<ReadonlyArray<ApprovalItem>>
+    readonly decide: (input: {
+      readonly actor: string
+      readonly approvalId: string
+      readonly decision: "approved" | "rejected"
+      readonly rationale?: string
+    }) => Promise<ApprovalItem>
+  }
+  readonly verification: {
+    readonly list: (input: {
+      readonly actor: string
+      readonly matterId?: string
+      readonly status?: string
+    }) => Promise<ReadonlyArray<VerificationItem>>
+    readonly get: (input: { readonly actor: string; readonly verificationId: string }) => Promise<VerificationDetailItem>
+    readonly request: (input: {
+      readonly actor: string
+      readonly matterId: string
+      readonly subjectKind: string
+      readonly subjectId: string
+      readonly title: string
+      readonly claim?: string
+      readonly targetSha256?: string
+    }) => Promise<VerificationItem>
+    readonly submitEvidence: (input: {
+      readonly actor: string
+      readonly verificationId: string
+      readonly sourceKind: "document" | "anchor" | "citation" | "external_hash"
+      readonly documentId?: string
+      readonly sha256: string
+      readonly excerpt?: string
+      readonly provenance?: Record<string, unknown>
+    }) => Promise<VerificationDetailItem>
+    readonly decide: (input: {
+      readonly actor: string
+      readonly verificationId: string
+      readonly decision: "verified" | "rejected" | "needs_more_evidence"
+      readonly rationale?: string
+    }) => Promise<VerificationDetailItem>
   }
   readonly knowledge: {
     readonly status: (input: { readonly actor: string; readonly matterId: string }) => Promise<unknown>
@@ -191,6 +264,7 @@ export interface DesktopClient {
       readonly bytes: Uint8Array
     }) => Promise<DocVersionItem>
     readonly close: (input: { readonly token: string }) => Promise<void>
+    readonly adapters: (input: { readonly actor: string; readonly format?: string }) => Promise<ReadonlyArray<EditorAdapterItem>>
   }
   readonly events: {
     readonly onAguiEvent: (listener: (event: unknown) => void) => () => void
@@ -260,8 +334,23 @@ export function createDesktopClient(bridge: MvryksBridge): DesktopClient {
       register: defineCommand(bridge, capabilityChannel("document.register")),
       history: defineCommand(bridge, capabilityChannel("document.history")),
       exportPdf: defineCommand(bridge, capabilityChannel("document.exportPdf")),
+      anchorCreate: defineCommand(bridge, capabilityChannel("document.anchor.create")),
+      anchorList: defineCommand(bridge, capabilityChannel("document.anchor.list")),
+      anchorReply: defineCommand(bridge, capabilityChannel("document.anchor.reply")),
+      anchorResolve: defineCommand(bridge, capabilityChannel("document.anchor.resolve")),
       openOs: (input) => bridge.openDocumentInOs(input),
       pickFile: () => bridge.pickDocumentFile()
+    },
+    approval: {
+      list: defineCommand(bridge, capabilityChannel("approval.list")),
+      decide: defineCommand(bridge, capabilityChannel("approval.decide"))
+    },
+    verification: {
+      list: defineCommand(bridge, capabilityChannel("verification.list")),
+      get: defineCommand(bridge, capabilityChannel("verification.get")),
+      request: defineCommand(bridge, capabilityChannel("verification.request")),
+      submitEvidence: defineCommand(bridge, capabilityChannel("verification.submitEvidence")),
+      decide: defineCommand(bridge, capabilityChannel("verification.decide"))
     },
     knowledge: {
       status: defineCommand(bridge, capabilityChannel("knowledge.status"))
@@ -278,7 +367,8 @@ export function createDesktopClient(bridge: MvryksBridge): DesktopClient {
     editor: {
       open: (input) => bridge.openEditor(input),
       save: (input) => bridge.saveEditor(input),
-      close: (input) => bridge.closeEditor(input)
+      close: (input) => bridge.closeEditor(input),
+      adapters: defineCommand(bridge, capabilityChannel("editor.adapters"))
     },
     events: {
       onAguiEvent: (listener) => bridge.onAguiEvent(listener)

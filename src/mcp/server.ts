@@ -143,12 +143,14 @@ export interface MvryksMcpRegistrationOptions {
   readonly requireWorkerToken?: boolean | undefined
   readonly restrictUnscopedByDefault?: boolean | undefined
   readonly onApprovalRequired?: ((info: {
+    readonly assignment: TrustedAssignmentContext
     readonly assignmentId: string
     readonly capability: string
+    readonly payload: unknown
     readonly action: string
     readonly subjectKind: string
     readonly subjectId: string
-  }) => void) | undefined
+  }) => Effect.Effect<void, never, AppServices> | void) | undefined
 }
 
 const constantTimeEqual = (a: string, b: string): boolean => {
@@ -347,19 +349,23 @@ export const makeMvryksMcpRegistrations = (
           ...(approvalId !== undefined ? { approvalId } : {})
         }).pipe(
           Effect.provideContext(appContext),
-          Effect.tapError((err) =>
-            Effect.sync(() => {
-              if (err._tag === "ApprovalRequired" && caller.assignment && options?.onApprovalRequired) {
-                options.onApprovalRequired({
-                  assignmentId: caller.assignment.assignmentId,
-                  capability,
-                  action: err.action,
-                  subjectKind: err.subjectKind,
-                  subjectId: err.subjectId
-                })
+          Effect.tapError((err) => {
+            if (err._tag === "ApprovalRequired" && caller.assignment && options?.onApprovalRequired) {
+              const out = options.onApprovalRequired({
+                assignment: caller.assignment,
+                assignmentId: caller.assignment.assignmentId,
+                capability,
+                payload,
+                action: err.action,
+                subjectKind: err.subjectKind,
+                subjectId: err.subjectId
+              })
+              if (Effect.isEffect(out)) {
+                return out.pipe(Effect.provideContext(appContext), Effect.ignore)
               }
-            })
-          ),
+            }
+            return Effect.void
+          }),
           Effect.mapError(formatDomainError)
         )
       }

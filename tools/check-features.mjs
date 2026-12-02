@@ -21,8 +21,10 @@ const SCAN_ROOTS = ["src", "tests", "apps/desktop", "packages/maverick-runtime"]
 
 export const PILOT_FEATURES = {
   documents: ["document."],
+  editor: ["editor."],
   matters: ["matter."],
-  "review-tables": ["reviewTable."]
+  "review-tables": ["reviewTable."],
+  verification: ["verification."]
 }
 const PILOT_FILES = ["contract.ts", "service.ts", "capabilities.ts", "public.ts"]
 
@@ -143,12 +145,34 @@ export function findFeatureViolations(root) {
           !isPublicSurface(target) &&
           !COMPOSITION_MODULES.has(file.rel)
         ) {
+          const rule =
+            ownFeature === "editor" && targetFeature === "documents"
+              ? "editor-only-documents-public"
+              : "no-feature-internal-import"
           push(
             file.rel,
             lineOf(file.content, imported.index),
-            "no-feature-internal-import",
+            rule,
             imported.source,
             `${file.rel} imports ${target}; cross-feature imports must target src/features/${targetFeature}/public.ts`
+          )
+        }
+      }
+
+      if (ownFeature === "editor") {
+        const referencesDocInternal =
+          (target !== null &&
+            target.startsWith("src/features/documents/") &&
+            target !== "src/features/documents/public.ts") ||
+          /(^|\/)services\/DocumentService(\.(ts|tsx|mts|cts|js|mjs|cjs))?$/.test(target ?? imported.source) ||
+          /(^|\/)services\/FileBrokerService(\.(ts|tsx|mts|cts|js|mjs|cjs))?$/.test(target ?? imported.source)
+        if (referencesDocInternal) {
+          push(
+            file.rel,
+            lineOf(file.content, imported.index),
+            "editor-only-documents-public",
+            imported.source,
+            `${file.rel} must import documents only through src/features/documents/public.ts`
           )
         }
       }

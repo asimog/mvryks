@@ -134,6 +134,62 @@ const mapContribution = (row: ContributionRow): ExtensionContributionRecord => (
 const PROVIDER_ROUTING_EXTENSION = "mvryks.core"
 const PROVIDER_ROUTING_COLLECTION = "providerRouting"
 
+const BUILTIN_CONTRIBUTIONS: ReadonlyArray<ExtensionContributionRecord> = [
+  {
+    extensionId: "mvryks.core.editor",
+    version: "1.0.0",
+    contract: "editor.engine",
+    contributionId: "mvryks.editor.euro-office",
+    priority: 100,
+    payload: {
+      id: "mvryks.editor.euro-office",
+      label: "Euro-Office 9.3.8",
+      formats: ["docx", "xlsx", "doc", "odt", "rtf", "xls", "ods"]
+    },
+    active: true
+  },
+  {
+    extensionId: "mvryks.core.editor",
+    version: "1.0.0",
+    contract: "editor.engine.word",
+    contributionId: "mvryks.editor.euro-office",
+    priority: 100,
+    payload: { id: "mvryks.editor.euro-office", label: "Euro-Office 9.3.8 (Word)" },
+    active: true
+  },
+  {
+    extensionId: "mvryks.core.editor",
+    version: "1.0.0",
+    contract: "editor.engine.cell",
+    contributionId: "mvryks.editor.euro-office",
+    priority: 100,
+    payload: { id: "mvryks.editor.euro-office", label: "Euro-Office 9.3.8 (Spreadsheet)" },
+    active: true
+  },
+  {
+    extensionId: "mvryks.core.editor",
+    version: "1.0.0",
+    contract: "editor.engine.pdf",
+    contributionId: "mvryks.editor.pdfjs",
+    priority: 100,
+    payload: { id: "mvryks.editor.pdfjs", label: "PDF.js Embedded Viewer", formats: ["pdf"] },
+    active: true
+  },
+  {
+    extensionId: "mvryks.core.editor",
+    version: "1.0.0",
+    contract: "editor.engine.text",
+    contributionId: "mvryks.editor.plain-text",
+    priority: 100,
+    payload: {
+      id: "mvryks.editor.plain-text",
+      label: "Plain Text / Markdown Editor",
+      formats: ["txt", "md", "json", "xml", "yaml", "yml", "log", "html", "htm"]
+    },
+    active: true
+  }
+]
+
 export interface InstallVersionInput {
   readonly actor: ActorContext
   readonly manifest: ExtensionManifest
@@ -646,7 +702,15 @@ export class ExtensionRegistryService extends Context.Service<
             AND (${contract ?? null} IS NULL OR ec.contract = ${contract ?? null})
           ORDER BY ec.priority DESC, ec.contribution_id ASC
         `.pipe(Effect.mapError(toStorageError("ExtensionRegistry.contributions")))
-        return rows.map(mapContribution)
+        const installed = rows.map(mapContribution)
+        const builtins = BUILTIN_CONTRIBUTIONS.filter(
+          (entry) => contract === undefined || entry.contract === contract
+        )
+        const seen = new Set(installed.map((entry) => `${entry.contract}:${entry.contributionId}`))
+        return [
+          ...installed,
+          ...builtins.filter((entry) => !seen.has(`${entry.contract}:${entry.contributionId}`))
+        ]
       })
 
       const readRouting = (contract: string) =>

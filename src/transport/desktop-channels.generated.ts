@@ -28,6 +28,11 @@ export const CAPABILITY_CHANNEL_MAP = {
     actorRequired: true,
     emptyPayload: false
   },
+  "mvryks:approval:decide": {
+    capability: "approval.decide",
+    actorRequired: true,
+    emptyPayload: false
+  },
   "mvryks:approval:list": {
     capability: "approval.list",
     actorRequired: true,
@@ -58,8 +63,43 @@ export const CAPABILITY_CHANNEL_MAP = {
     actorRequired: true,
     emptyPayload: true
   },
+  "mvryks:document:anchorCreate": {
+    capability: "document.anchor.create",
+    actorRequired: true,
+    emptyPayload: false
+  },
+  "mvryks:document:anchorList": {
+    capability: "document.anchor.list",
+    actorRequired: true,
+    emptyPayload: false
+  },
+  "mvryks:document:anchorReply": {
+    capability: "document.anchor.reply",
+    actorRequired: true,
+    emptyPayload: false
+  },
+  "mvryks:document:anchorResolve": {
+    capability: "document.anchor.resolve",
+    actorRequired: true,
+    emptyPayload: false
+  },
+  "mvryks:document:applyMerge": {
+    capability: "document.applyMerge",
+    actorRequired: true,
+    emptyPayload: false
+  },
+  "mvryks:document:diff": {
+    capability: "document.diff",
+    actorRequired: true,
+    emptyPayload: false
+  },
   "mvryks:document:exportPdf": {
     capability: "document.exportPdf",
+    actorRequired: true,
+    emptyPayload: false
+  },
+  "mvryks:document:fork": {
+    capability: "document.fork",
     actorRequired: true,
     emptyPayload: false
   },
@@ -70,6 +110,11 @@ export const CAPABILITY_CHANNEL_MAP = {
   },
   "mvryks:document:list": {
     capability: "document.list",
+    actorRequired: true,
+    emptyPayload: false
+  },
+  "mvryks:document:proposeMerge": {
+    capability: "document.proposeMerge",
     actorRequired: true,
     emptyPayload: false
   },
@@ -90,6 +135,11 @@ export const CAPABILITY_CHANNEL_MAP = {
   },
   "mvryks:document:sync": {
     capability: "document.sync",
+    actorRequired: true,
+    emptyPayload: false
+  },
+  "mvryks:editor:adapters": {
+    capability: "editor.adapters",
     actorRequired: true,
     emptyPayload: false
   },
@@ -298,6 +348,31 @@ export const CAPABILITY_CHANNEL_MAP = {
     actorRequired: true,
     emptyPayload: true
   },
+  "mvryks:verification:decide": {
+    capability: "verification.decide",
+    actorRequired: true,
+    emptyPayload: false
+  },
+  "mvryks:verification:get": {
+    capability: "verification.get",
+    actorRequired: true,
+    emptyPayload: false
+  },
+  "mvryks:verification:list": {
+    capability: "verification.list",
+    actorRequired: true,
+    emptyPayload: false
+  },
+  "mvryks:verification:request": {
+    capability: "verification.request",
+    actorRequired: true,
+    emptyPayload: false
+  },
+  "mvryks:verification:submitEvidence": {
+    capability: "verification.submitEvidence",
+    actorRequired: true,
+    emptyPayload: false
+  },
   "mvryks:workspace:init": {
     capability: "workspace.init",
     actorRequired: false,
@@ -336,19 +411,29 @@ export const CAPABILITY_DESKTOP_CHANNELS = [
   "mvryks:agent:assignments",
   "mvryks:agent:profiles",
   "mvryks:agent:workerStop",
+  "mvryks:approval:decide",
   "mvryks:approval:list",
   "mvryks:client:create",
   "mvryks:client:list",
   "mvryks:customField:list",
   "mvryks:customField:values",
   "mvryks:dashboard:summary",
+  "mvryks:document:anchorCreate",
+  "mvryks:document:anchorList",
+  "mvryks:document:anchorReply",
+  "mvryks:document:anchorResolve",
+  "mvryks:document:applyMerge",
+  "mvryks:document:diff",
   "mvryks:document:exportPdf",
+  "mvryks:document:fork",
   "mvryks:document:history",
   "mvryks:document:list",
+  "mvryks:document:proposeMerge",
   "mvryks:document:register",
   "mvryks:document:resolvePath",
   "mvryks:document:saveBytes",
   "mvryks:document:sync",
+  "mvryks:editor:adapters",
   "mvryks:extension:list",
   "mvryks:hearing:list",
   "mvryks:hearing:upsert",
@@ -390,6 +475,11 @@ export const CAPABILITY_DESKTOP_CHANNELS = [
   "mvryks:thread:list",
   "mvryks:thread:updateSummary",
   "mvryks:today:queue",
+  "mvryks:verification:decide",
+  "mvryks:verification:get",
+  "mvryks:verification:list",
+  "mvryks:verification:request",
+  "mvryks:verification:submitEvidence",
   "mvryks:workspace:init",
   "mvryks:workspace:status",
   "mvryks:workspaceSession:create",

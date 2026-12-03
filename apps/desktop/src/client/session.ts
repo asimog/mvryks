@@ -15,7 +15,7 @@ import type {
 } from "../../shared/ipc"
 import { asRecord, errorMessage } from "../shared/forms"
 import { deriveChatKey, caseManagerThreadForMatter } from "./chatKey"
-import type { DesktopClient } from "./commands"
+import type { DesktopClient } from "./desktop-client"
 
 export interface CoreRefreshPayload {
   readonly actor: string

@@ -1,6 +1,6 @@
 import { createStore, type Store } from "@mvryks/client-framework"
 import type { VerificationDetailItem, VerificationItem } from "../../../shared/ipc"
-import type { DesktopClient } from "../../client/commands"
+import type { DesktopClient } from "../../client/desktop-client"
 import type { SessionModel } from "../../client/session"
 
 export interface VerificationState {

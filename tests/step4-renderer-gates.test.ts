@@ -101,6 +101,8 @@ describe("Step 4: renderer architecture and boundary gates", () => {
           'import { useEffect } from "react"\nexport function Bad() { useEffect(() => {}, []); return null }\n',
         "apps/desktop/src/features/bad-channel.tsx":
           'export async function bad() { return window.mvryks.invoke("mvryks:matter:list", {}) }\n',
+        "apps/desktop/src/shell/bad-feature-import.tsx":
+          'import { DocumentsPanel } from "../features/documents/DocumentsPanel"\nexport const badFeature = DocumentsPanel\n',
         "apps/desktop/electron/bad-main.ts":
           'import { AppShell } from "../src/shell/AppShell"\nexport const y = AppShell\n',
         "apps/desktop/src/shell/cycle-a.ts": 'import { b } from "./cycle-b"\nexport const a = () => b\n',
@@ -114,6 +116,7 @@ describe("Step 4: renderer architecture and boundary gates", () => {
         expect(rules.has("no-renderer-node")).toBe(true)
         expect(rules.has("no-useeffect")).toBe(true)
         expect(rules.has("no-raw-channel-in-renderer")).toBe(true)
+        expect(rules.has("no-shell-feature-import")).toBe(true)
         expect(rules.has("no-main-renderer")).toBe(true)
         expect(rules.has("no-cycles")).toBe(true)
       }

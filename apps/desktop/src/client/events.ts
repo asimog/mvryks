@@ -1,5 +1,5 @@
 import { useEffect } from "react"
-import type { DesktopClient } from "./commands"
+import type { DesktopClient } from "./desktop-client"
 import type { SessionModel } from "./session"
 
 /**

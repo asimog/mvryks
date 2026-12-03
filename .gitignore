@@ -26,6 +26,8 @@ resources/euro-office/
 # Test / coverage / logs
 coverage/
 .vitest/
+test-results/
+playwright-report/
 *.log
 
 # OS junk

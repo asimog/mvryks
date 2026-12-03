@@ -1,5 +1,5 @@
 import { createCardRegistry, type ConversationCard } from "@mvryks/client-framework"
-import { ApprovalCard } from "../features/approvals/ApprovalCard"
+import { CARDS } from "../generated/desktop-cards.generated"
 import { asRecord } from "./forms"
 import { panel } from "./Section"
 
@@ -30,33 +30,13 @@ function SafeFallbackCard(props: { readonly card: unknown }) {
   )
 }
 
-function DocumentPreviewCard(props: { readonly card: ConversationCard }) {
-  const payload = asRecord(props.card.payload)
-  const title = typeof payload.title === "string" ? payload.title : "Document"
-  const sha = typeof payload.sha256 === "string" ? payload.sha256.slice(0, 12) : ""
-  return (
-    <div style={{ ...panel, marginTop: 6, padding: 8, fontSize: 12 }}>
-      <strong>{title}</strong>
-      {sha && <span style={{ color: "#8b949e", marginLeft: 6 }}>SHA {sha}</span>}
-    </div>
-  )
-}
-
-function VerificationSummaryCard(props: { readonly card: ConversationCard }) {
-  const payload = asRecord(props.card.payload)
-  const title = typeof payload.title === "string" ? payload.title : "Verification"
-  const status = typeof payload.status === "string" ? payload.status : "unverified"
-  return (
-    <div style={{ ...panel, marginTop: 6, padding: 8, fontSize: 12 }}>
-      <strong>{title}</strong> · <span style={{ color: "#8b949e" }}>{status}</span>
-    </div>
-  )
-}
-
 const registry = createCardRegistry()
-registry.register("approval", (card) => <ApprovalCard card={card} />)
-registry.register("document-preview", (card) => <DocumentPreviewCard card={card} />)
-registry.register("verification", (card) => <VerificationSummaryCard card={card} />)
+for (const card of CARDS) {
+  registry.register(card.kind, (value) => {
+    const CardComponent = card.component
+    return <CardComponent card={value} />
+  })
+}
 
 export const cardRegistry = registry
 

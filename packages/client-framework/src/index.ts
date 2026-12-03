@@ -26,3 +26,14 @@ export {
   type ConversationCard,
   type ConversationCardAction
 } from "./cards.ts"
+
+export {
+  type DesktopCardContribution,
+  type DesktopFeatureContribution,
+  type DesktopNavItemContribution,
+  type DesktopTabContribution,
+  type FeatureCardComponent,
+  type FeatureCardProps,
+  type FeatureTabComponent,
+  type FeatureTabProps
+} from "./contributions.ts"

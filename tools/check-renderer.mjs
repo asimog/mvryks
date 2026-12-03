@@ -213,6 +213,23 @@ export function findRendererViolations(root) {
           )
         }
       }
+
+      const shellFeatureBoundary =
+        file.rel.startsWith("apps/desktop/src/shell/") ||
+        file.rel === "apps/desktop/src/shared/ConversationCardHost.tsx"
+      if (
+        shellFeatureBoundary &&
+        ((target !== null && target.startsWith("apps/desktop/src/features/")) ||
+          /(^|\/)features\/[^/]+(\/|$)/.test(src))
+      ) {
+        push(
+          file.rel,
+          lineOf(file.content, imported.index),
+          "no-shell-feature-import",
+          src,
+          `Shell/card host must consume generated desktop contributions, not feature module "${src}"`
+        )
+      }
     }
 
     if ((isRenderer || isFramework || isShared) && !USE_EFFECT_ALLOWLIST.has(file.rel)) {

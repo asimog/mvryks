@@ -6,7 +6,7 @@ import type {
   DocumentDiffItem,
   DocumentMergeItem
 } from "../../../shared/ipc"
-import type { DesktopClient } from "../../client/commands"
+import type { DesktopClient } from "../../client/desktop-client"
 import type { SessionModel } from "../../client/session"
 
 export interface DocumentHistoryView {

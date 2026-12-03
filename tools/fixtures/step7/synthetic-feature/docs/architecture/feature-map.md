@@ -1,0 +1,4 @@
+# Synthetic Feature Map
+
+<!-- BEGIN GENERATED FEATURE MAP -->
+<!-- END GENERATED FEATURE MAP -->

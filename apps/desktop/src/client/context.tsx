@@ -11,7 +11,7 @@ import { createSettingsModel, type SettingsModel } from "../features/settings/st
 import { createTasksModel, type TasksModel } from "../features/tasks/store"
 import { createThreadsModel, type ThreadsModel } from "../features/threads/store"
 import { createVerificationModel, type VerificationModel } from "../features/verification/store"
-import { createDesktopClient, type DesktopClient } from "./commands"
+import { createDesktopClient, type DesktopClient } from "./desktop-client"
 import { createSessionModel, type SessionModel } from "./session"
 
 export interface DesktopRuntime {

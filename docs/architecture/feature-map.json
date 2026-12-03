@@ -10,7 +10,11 @@
     "Requires extension",
     "Architectural conflict"
   ],
-  "statusValues": ["current", "target", "deferred"],
+  "statusValues": [
+    "current",
+    "target",
+    "deferred"
+  ],
   "items": [
     {
       "id": "FM-00.1",
@@ -20,7 +24,11 @@
       "readiness": "Implemented",
       "status": "current",
       "prerequisites": [],
-      "owner": ["matters", "review-tables", "documents"],
+      "owner": [
+        "matters",
+        "review-tables",
+        "documents"
+      ],
       "publicContract": [
         "matter.setLegalContext (owner-only)",
         "matter.proposeLegalContext (agent proposal)",
@@ -33,7 +41,12 @@
         "documents owns document lifecycle",
         "editor owns sessions only"
       ],
-      "surfaces": ["CLI", "MCP", "desktop", "agent denial paths"],
+      "surfaces": [
+        "CLI",
+        "MCP",
+        "desktop",
+        "agent denial paths"
+      ],
       "verification": [
         "agent legal-context write denied",
         "human owner legal-context write succeeds and audits",
@@ -42,8 +55,16 @@
         "human staff with matter access may accept/reject rows",
         "npm run check green"
       ],
-      "decisions": ["D-10", "D-20", "D-28", "D-45"],
-      "conditionalDecisions": ["D-46", "D-47"],
+      "decisions": [
+        "D-10",
+        "D-20",
+        "D-28",
+        "D-45"
+      ],
+      "conditionalDecisions": [
+        "D-46",
+        "D-47"
+      ],
       "architectureSections": [
         "#2-invariants",
         "#71-capability",
@@ -55,7 +76,8 @@
       ],
       "spec": "docs/specs/FM-00.1.md",
       "intent": "Close the three authority inversions before any other feature work.",
-      "harveySignal": "Agents / Facts & Chronologies - human authority over legal classification and fact acceptance."
+      "harveySignal": "Agents / Facts & Chronologies - human authority over legal classification and fact acceptance.",
+      "group": "Foundational Corrections"
     },
     {
       "id": "FM-00.2",
@@ -64,8 +86,14 @@
       "tier": "Foundational correction",
       "readiness": "Implemented",
       "status": "current",
-      "prerequisites": ["FM-00.1"],
-      "owner": ["documents", "review-tables", "knowledge"],
+      "prerequisites": [
+        "FM-00.1"
+      ],
+      "owner": [
+        "documents",
+        "review-tables",
+        "knowledge"
+      ],
       "publicContract": [
         "document.applyMerge with pinned source version/hash",
         "reviewTable.create atomic",
@@ -77,14 +105,27 @@
         "review-tables owns table and rows atomically",
         "knowledge owns index and status"
       ],
-      "surfaces": ["tests", "CLI", "MCP", "desktop"],
+      "surfaces": [
+        "tests",
+        "CLI",
+        "MCP",
+        "desktop"
+      ],
       "verification": [
         "pinned merge applies v1 bytes after source advances",
         "drift fails FileConflict",
         "staff status count excludes unassigned matters",
         "integration tests and npm run check green"
       ],
-      "decisions": ["D-10", "D-16", "D-28", "D-38", "D-41", "D-45", "D-54"],
+      "decisions": [
+        "D-10",
+        "D-16",
+        "D-28",
+        "D-38",
+        "D-41",
+        "D-45",
+        "D-54"
+      ],
       "architectureSections": [
         "#2-invariants",
         "#102-document",
@@ -95,7 +136,8 @@
       ],
       "spec": "docs/specs/FM-00.2.md",
       "intent": "Make merge, table creation, and knowledge counts reproducible before scope migration.",
-      "harveySignal": "Vault / Review Tables - reproducible artifacts instead of opaque latest-write behavior."
+      "harveySignal": "Vault / Review Tables - reproducible artifacts instead of opaque latest-write behavior.",
+      "group": "Foundational Corrections"
     },
     {
       "id": "FM-00.3",
@@ -104,8 +146,14 @@
       "tier": "Foundational correction",
       "readiness": "Implemented",
       "status": "current",
-      "prerequisites": ["FM-00.1", "FM-00.2"],
-      "owner": ["extensions", "practice"],
+      "prerequisites": [
+        "FM-00.1",
+        "FM-00.2"
+      ],
+      "owner": [
+        "extensions",
+        "practice"
+      ],
       "publicContract": [
         "provider.list and provider.route (owner-only route)",
         "canonical provider keys",
@@ -116,7 +164,12 @@
         "extensions owns registry and extension records",
         "practice owns provider routing"
       ],
-      "surfaces": ["CLI", "MCP", "desktop", "owner route"],
+      "surfaces": [
+        "CLI",
+        "MCP",
+        "desktop",
+        "owner route"
+      ],
       "verification": [
         "india-legal court.adapter and citation.resolver selectable after install",
         "knowledge-rag knowledge.retrieval selectable",
@@ -124,7 +177,16 @@
         "practice plan recognizes a new jurisdiction from manifest metadata",
         "check:contracts and check:generated green"
       ],
-      "decisions": ["D-04", "D-05", "D-06", "D-12", "D-13", "D-14", "D-45", "D-52"],
+      "decisions": [
+        "D-04",
+        "D-05",
+        "D-06",
+        "D-12",
+        "D-13",
+        "D-14",
+        "D-45",
+        "D-52"
+      ],
       "architectureSections": [
         "#8-extension-model",
         "#94-consumers",
@@ -133,7 +195,8 @@
       ],
       "spec": "docs/specs/FM-00.3.md",
       "intent": "Make installed providers real before the feature platform exposes them.",
-      "harveySignal": "Ecosystem / Knowledge - open provider routing instead of closed vendor integrations."
+      "harveySignal": "Ecosystem / Knowledge - open provider routing instead of closed vendor integrations.",
+      "group": "Foundational Corrections"
     },
     {
       "id": "FM-00.4",
@@ -142,8 +205,18 @@
       "tier": "Foundational correction",
       "readiness": "Implemented",
       "status": "current",
-      "prerequisites": ["FM-00.1", "FM-00.2"],
-      "owner": ["threads", "workspace-sessions", "agents", "ApprovalService", "Server.ts", "desktop session.ts"],
+      "prerequisites": [
+        "FM-00.1",
+        "FM-00.2"
+      ],
+      "owner": [
+        "threads",
+        "workspace-sessions",
+        "agents",
+        "ApprovalService",
+        "Server.ts",
+        "desktop session.ts"
+      ],
       "publicContract": [
         "thread.*",
         "matter.caseManager",
@@ -155,7 +228,10 @@
         "agents owns sessions and runs",
         "kernel owns approvals and interrupts"
       ],
-      "surfaces": ["desktop", "agent"],
+      "surfaces": [
+        "desktop",
+        "agent"
+      ],
       "verification": [
         "matter opens with a case-manager thread",
         "chat stays on thread:<threadId> across reload",
@@ -163,7 +239,14 @@
         "approval interrupt/resume restart recovery passes with coordinator",
         "npm run check and thread E2E green"
       ],
-      "decisions": ["D-29", "D-32", "D-36", "D-39", "D-43", "D-45"],
+      "decisions": [
+        "D-29",
+        "D-32",
+        "D-36",
+        "D-39",
+        "D-43",
+        "D-45"
+      ],
       "architectureSections": [
         "#31-processes",
         "#74-approval",
@@ -173,32 +256,60 @@
       ],
       "spec": "docs/specs/FM-00.4.md",
       "intent": "Bind conversation to durable matter continuity and move interrupt orchestration out of transport.",
-      "harveySignal": "Memory / Agents - durable matter continuity without making chat transcript authoritative."
+      "harveySignal": "Memory / Agents - durable matter continuity without making chat transcript authoritative.",
+      "group": "Foundational Corrections"
     },
     {
       "id": "FM-01.1",
       "sequence": 5,
       "name": "Feature platform, generator, feature map, generated UI",
       "tier": "Slice 7A",
-      "readiness": "Requires extension",
-      "status": "target",
-      "prerequisites": ["FM-00.1", "FM-00.2", "FM-00.3", "FM-00.4"],
-      "owner": ["tools/generate-capabilities.mjs", "tools/check-features.mjs", "tools/check-renderer.mjs", "src/features/*", "apps/desktop/src/features/*", "packages/client-framework"],
+      "readiness": "Implemented",
+      "status": "current",
+      "prerequisites": [
+        "FM-00.1",
+        "FM-00.2",
+        "FM-00.3",
+        "FM-00.4"
+      ],
+      "owner": [
+        "tools/generate-capabilities.mjs",
+        "tools/check-features.mjs",
+        "tools/check-renderer.mjs",
+        "src/features/*",
+        "apps/desktop/src/features/*",
+        "packages/client-framework"
+      ],
       "publicContract": [
         "feature manifest for desktop contributions",
         "generated commands.ts and contribution registry",
         "generated feature map",
         "test:e2e harness"
       ],
-      "stateOwnership": ["composition only", "no feature state"],
-      "surfaces": ["desktop shell", "generated CLI/MCP/desktop projections"],
+      "stateOwnership": [
+        "composition only",
+        "no feature state"
+      ],
+      "surfaces": [
+        "desktop shell",
+        "generated CLI/MCP/desktop projections"
+      ],
       "verification": [
         "synthetic procedures feature adds CLI/MCP/desktop/feature-map without shared-root edits",
         "check:features catches cross-feature internal import and missing anatomy",
         "test:e2e boots and screenshots",
         "npm run check green"
       ],
-      "decisions": ["D-20", "D-39", "D-40", "D-44", "D-46", "D-47", "D-56", "D-57"],
+      "decisions": [
+        "D-20",
+        "D-39",
+        "D-40",
+        "D-44",
+        "D-46",
+        "D-47",
+        "D-56",
+        "D-57"
+      ],
       "architectureSections": [
         "#6-feature-conventions",
         "#187-checks",
@@ -207,7 +318,8 @@
       ],
       "spec": "docs/specs/FM-01.1.md",
       "intent": "Make a new feature additive: folder plus generator, never a shared-root branch.",
-      "harveySignal": "Ecosystem / developer simplicity - coding agents add isolated features safely."
+      "harveySignal": "Ecosystem / developer simplicity - coding agents add isolated features safely.",
+      "group": "Slice 7"
     },
     {
       "id": "FM-01.2",
@@ -216,8 +328,12 @@
       "tier": "Slice 7B",
       "readiness": "Requires extension",
       "status": "target",
-      "prerequisites": ["FM-01.1"],
-      "owner": ["src/features/*"],
+      "prerequisites": [
+        "FM-01.1"
+      ],
+      "owner": [
+        "src/features/*"
+      ],
       "publicContract": [
         "preserve all 183 capability names, schemas, permissions, aliases, MCP exposure",
         "each feature exposes public.ts"
@@ -226,14 +342,30 @@
         "migrate 127 legacy capabilities from 22 files into owning features",
         "no feature imports another feature internal"
       ],
-      "surfaces": ["all surfaces unchanged"],
+      "surfaces": [
+        "all surfaces unchanged"
+      ],
       "verification": [
         "contract fingerprint unchanged",
         "src/capabilities/domains empty",
         "check:features covers every feature",
         "npm run check green"
       ],
-      "decisions": ["D-01", "D-20", "D-28", "D-46", "D-47", "D-49", "D-50", "D-51", "D-52", "D-53", "D-54", "D-56", "D-57"],
+      "decisions": [
+        "D-01",
+        "D-20",
+        "D-28",
+        "D-46",
+        "D-47",
+        "D-49",
+        "D-50",
+        "D-51",
+        "D-52",
+        "D-53",
+        "D-54",
+        "D-56",
+        "D-57"
+      ],
       "architectureSections": [
         "#4-dune-doctrine",
         "#5-ownership-map",
@@ -244,7 +376,8 @@
       ],
       "spec": "docs/specs/FM-01.2.md",
       "intent": "Finish the half-migration so ownership is structural.",
-      "harveySignal": "Overview / Spaces - one coherent workspace ownership model."
+      "harveySignal": "Overview / Spaces - one coherent workspace ownership model.",
+      "group": "Slice 7"
     },
     {
       "id": "FM-01.3",
@@ -253,8 +386,17 @@
       "tier": "Slice 7C",
       "readiness": "Requires extension",
       "status": "target",
-      "prerequisites": ["FM-01.2"],
-      "owner": ["src/service/Server.ts", "src/cli", "src/transport", "desktop client", "documents", "agents"],
+      "prerequisites": [
+        "FM-01.2"
+      ],
+      "owner": [
+        "src/service/Server.ts",
+        "src/cli",
+        "src/transport",
+        "desktop client",
+        "documents",
+        "agents"
+      ],
       "publicContract": [
         "one typed MvryksApi plus /events",
         "remove legacy /capability and /agent/* aliases",
@@ -266,14 +408,27 @@
         "documents owns file-broker behavior",
         "agents and runtime own supervision"
       ],
-      "surfaces": ["CLI", "MCP", "desktop one API"],
+      "surfaces": [
+        "CLI",
+        "MCP",
+        "desktop one API"
+      ],
       "verification": [
         "no duplicate route in Server.ts",
         "FileBroker capability behavior unchanged",
         "supervisor restart/reconnect tests pass",
         "npm run check green"
       ],
-      "decisions": ["D-37", "D-38", "D-39", "D-40", "D-41", "D-42", "D-55", "D-57"],
+      "decisions": [
+        "D-37",
+        "D-38",
+        "D-39",
+        "D-40",
+        "D-41",
+        "D-42",
+        "D-55",
+        "D-57"
+      ],
       "architectureSections": [
         "#33-dependency-direction",
         "#6-feature-conventions",
@@ -282,7 +437,8 @@
       ],
       "spec": "docs/specs/FM-01.3.md",
       "intent": "Delete duplicate authority paths instead of leaving both alive.",
-      "harveySignal": "Overview - one transparent surface instead of duplicated APIs."
+      "harveySignal": "Overview - one transparent surface instead of duplicated APIs.",
+      "group": "Slice 7"
     },
     {
       "id": "FM-02.0",
@@ -291,8 +447,15 @@
       "tier": "Legal foundation",
       "readiness": "Architectural conflict",
       "status": "target",
-      "prerequisites": ["FM-01.2"],
-      "owner": ["documents", "knowledge", "review-tables", "matters"],
+      "prerequisites": [
+        "FM-01.2"
+      ],
+      "owner": [
+        "documents",
+        "knowledge",
+        "review-tables",
+        "matters"
+      ],
       "publicContract": [
         "document.* scoped operations",
         "knowledge.* scoped operations",
@@ -305,7 +468,12 @@
         "verification remains matter-only",
         "approvals matter optional"
       ],
-      "surfaces": ["UI", "CLI", "MCP", "agent read"],
+      "surfaces": [
+        "UI",
+        "CLI",
+        "MCP",
+        "agent read"
+      ],
       "verification": [
         "personal document register/read/search owner-only",
         "firm document readable by staff, not cross-firm",
@@ -314,7 +482,14 @@
         "no cross-scope query",
         "npm run check green"
       ],
-      "decisions": ["D-10", "D-15", "D-16", "D-28", "D-43", "D-54"],
+      "decisions": [
+        "D-10",
+        "D-15",
+        "D-16",
+        "D-28",
+        "D-43",
+        "D-54"
+      ],
       "architectureSections": [
         "#102-document",
         "#103-scope-rules",
@@ -324,7 +499,8 @@
       ],
       "spec": "docs/specs/FM-02.0.md",
       "intent": "Remove the matter_id NOT NULL assumption blocking personal, firm, and legal-source libraries.",
-      "harveySignal": "Vault / Spaces / Knowledge - local libraries with explicit provenance."
+      "harveySignal": "Vault / Spaces / Knowledge - local libraries with explicit provenance.",
+      "group": "Legal and Scope Foundations"
     },
     {
       "id": "FM-03.0",
@@ -333,8 +509,12 @@
       "tier": "Legal foundation",
       "readiness": "Requires extension",
       "status": "target",
-      "prerequisites": ["FM-02.0"],
-      "owner": ["legal-sources"],
+      "prerequisites": [
+        "FM-02.0"
+      ],
+      "owner": [
+        "legal-sources"
+      ],
       "publicContract": [
         "legalSource.register",
         "legalSource.sign",
@@ -347,7 +527,13 @@
         "legal-sources owns sources, sections, rules, versions, diffs",
         "documents owns legal-source bytes"
       ],
-      "surfaces": ["UI source library", "CLI", "MCP", "agent read", "owner-only write/sign"],
+      "surfaces": [
+        "UI source library",
+        "CLI",
+        "MCP",
+        "agent read",
+        "owner-only write/sign"
+      ],
       "verification": [
         "one rulebook yields jurisdiction, procedure, pleading, presentation, limitation rules",
         "two consumers use same ruleId/sourceSha256",
@@ -355,7 +541,14 @@
         "source update diff retains old version",
         "npm run check green"
       ],
-      "decisions": ["D-11", "D-12", "D-13", "D-17", "D-18", "D-19"],
+      "decisions": [
+        "D-11",
+        "D-12",
+        "D-13",
+        "D-17",
+        "D-18",
+        "D-19"
+      ],
       "architectureSections": [
         "#9-legal-knowledge-model",
         "#108-citationref",
@@ -363,7 +556,8 @@
       ],
       "spec": "docs/specs/FM-03.0.md",
       "intent": "Replace flat legal_authorities with signed, effective-dated, multi-consumer sources.",
-      "harveySignal": "Knowledge / Horizon Scanning - inspectable signed law instead of opaque retrieval."
+      "harveySignal": "Knowledge / Horizon Scanning - inspectable signed law instead of opaque retrieval.",
+      "group": "Legal and Scope Foundations"
     },
     {
       "id": "FM-04.0",
@@ -372,8 +566,14 @@
       "tier": "Legal foundation",
       "readiness": "Requires extension",
       "status": "target",
-      "prerequisites": ["FM-02.0", "FM-03.0"],
-      "owner": ["matters", "context"],
+      "prerequisites": [
+        "FM-02.0",
+        "FM-03.0"
+      ],
+      "owner": [
+        "matters",
+        "context"
+      ],
       "publicContract": [
         "proceeding.create/update/list",
         "matter.resolveContext",
@@ -384,7 +584,12 @@
         "matters owns proceedings and matter legal context",
         "context owns resolution and assemblies"
       ],
-      "surfaces": ["UI proceeding tabs/selector", "CLI", "MCP", "agent read"],
+      "surfaces": [
+        "UI proceeding tabs/selector",
+        "CLI",
+        "MCP",
+        "agent read"
+      ],
       "verification": [
         "writ scenario with two proceedings and different courts/rules",
         "unresolved fields produce clarification prompts",
@@ -392,7 +597,13 @@
         "matter.resolveContext returns rule IDs, not prompt text",
         "npm run check green"
       ],
-      "decisions": ["D-07", "D-08", "D-19", "D-34", "D-51"],
+      "decisions": [
+        "D-07",
+        "D-08",
+        "D-19",
+        "D-34",
+        "D-51"
+      ],
       "architectureSections": [
         "#101-matter-and-proceeding",
         "#111-legalcontextresolver",
@@ -400,7 +611,8 @@
       ],
       "spec": "docs/specs/FM-04.0.md",
       "intent": "Model multi-forum matters without hardcoding a court hierarchy.",
-      "harveySignal": "Knowledge / Legal Work - per-proceeding resolution for real litigation."
+      "harveySignal": "Knowledge / Legal Work - per-proceeding resolution for real litigation.",
+      "group": "Legal and Scope Foundations"
     },
     {
       "id": "FM-05.0",
@@ -409,14 +621,28 @@
       "tier": "Context foundation",
       "readiness": "Requires extension",
       "status": "target",
-      "prerequisites": ["FM-03.0", "FM-04.0"],
-      "owner": ["context"],
-      "publicContract": ["context.assemble", "context.explain", "context.citations"],
+      "prerequisites": [
+        "FM-03.0",
+        "FM-04.0"
+      ],
+      "owner": [
+        "context"
+      ],
+      "publicContract": [
+        "context.assemble",
+        "context.explain",
+        "context.citations"
+      ],
       "stateOwnership": [
         "context owns context assemblies and profile configuration",
         "context reads providers through public contracts"
       ],
-      "surfaces": ["UI", "CLI", "MCP", "agent runtime"],
+      "surfaces": [
+        "UI",
+        "CLI",
+        "MCP",
+        "agent runtime"
+      ],
       "verification": [
         "drafting prompt includes accepted facts and citations",
         "full corpus not loaded",
@@ -424,7 +650,14 @@
         "context hash reproducible",
         "npm run check green"
       ],
-      "decisions": ["D-11", "D-31", "D-33", "D-34", "D-35", "D-53"],
+      "decisions": [
+        "D-11",
+        "D-31",
+        "D-33",
+        "D-34",
+        "D-35",
+        "D-53"
+      ],
       "architectureSections": [
         "#108-citationref",
         "#11-context-and-memory-architecture",
@@ -432,7 +665,8 @@
       ],
       "spec": "docs/specs/FM-05.0.md",
       "intent": "Make context bounded, cited, reproducible, and provider-composed.",
-      "harveySignal": "Vault / Memory - bounded cited context instead of an opaque long prompt."
+      "harveySignal": "Vault / Memory - bounded cited context instead of an opaque long prompt.",
+      "group": "Legal and Scope Foundations"
     },
     {
       "id": "FM-06.0",
@@ -441,22 +675,47 @@
       "tier": "Context foundation",
       "readiness": "Partially implemented",
       "status": "target",
-      "prerequisites": ["FM-05.0"],
-      "owner": ["memory"],
-      "publicContract": ["memory.propose", "memory.list", "memory.promote", "memory.supersede"],
-      "stateOwnership": ["memory owns entries, promotion, supersession"],
-      "surfaces": ["UI memory review/promote/supersede", "CLI", "MCP", "agent"],
+      "prerequisites": [
+        "FM-05.0"
+      ],
+      "owner": [
+        "memory"
+      ],
+      "publicContract": [
+        "memory.propose",
+        "memory.list",
+        "memory.promote",
+        "memory.supersede"
+      ],
+      "stateOwnership": [
+        "memory owns entries, promotion, supersession"
+      ],
+      "surfaces": [
+        "UI memory review/promote/supersede",
+        "CLI",
+        "MCP",
+        "agent"
+      ],
       "verification": [
         "corrected fact supersedes old and old remains auditable",
         "unverified suggestion not injected as fact",
         "agent promotion requires approval",
         "npm run check green"
       ],
-      "decisions": ["D-31", "D-32", "D-33", "D-35"],
-      "architectureSections": ["#107-memory", "#113-state-tiers"],
+      "decisions": [
+        "D-31",
+        "D-32",
+        "D-33",
+        "D-35"
+      ],
+      "architectureSections": [
+        "#107-memory",
+        "#113-state-tiers"
+      ],
       "spec": "docs/specs/FM-06.0.md",
       "intent": "Make memory epistemic state explicit, not implicit model recall.",
-      "harveySignal": "Memory / Facts - explicit tiers, supersession, and provenance."
+      "harveySignal": "Memory / Facts - explicit tiers, supersession, and provenance.",
+      "group": "Legal and Scope Foundations"
     },
     {
       "id": "FM-07.0",
@@ -465,8 +724,14 @@
       "tier": "Knowledge foundation",
       "readiness": "Partially implemented",
       "status": "target",
-      "prerequisites": ["FM-02.0", "FM-05.0"],
-      "owner": ["documents", "knowledge"],
+      "prerequisites": [
+        "FM-02.0",
+        "FM-05.0"
+      ],
+      "owner": [
+        "documents",
+        "knowledge"
+      ],
       "publicContract": [
         "document.processor port",
         "knowledge.retrieval adapter",
@@ -476,7 +741,12 @@
         "documents owns processors and index hooks",
         "knowledge owns index and chunks"
       ],
-      "surfaces": ["UI knowledge search", "CLI", "MCP", "agent"],
+      "surfaces": [
+        "UI knowledge search",
+        "CLI",
+        "MCP",
+        "agent"
+      ],
       "verification": [
         "index 300 docs and query returns cited top-K",
         "OCR provider replaceable",
@@ -485,7 +755,13 @@
         "scope isolation holds",
         "npm run check and search E2E green"
       ],
-      "decisions": ["D-02", "D-03", "D-16", "D-35", "D-54"],
+      "decisions": [
+        "D-02",
+        "D-03",
+        "D-16",
+        "D-35",
+        "D-54"
+      ],
       "architectureSections": [
         "#131-documentprocessor",
         "#132-knowledgeretrieval",
@@ -494,7 +770,8 @@
       ],
       "spec": "docs/specs/FM-07.0.md",
       "intent": "Make indexing rebuildable, scoped, and provider-backed.",
-      "harveySignal": "Vault / Knowledge - rebuildable local indexes and replaceable OCR/retrieval."
+      "harveySignal": "Vault / Knowledge - rebuildable local indexes and replaceable OCR/retrieval.",
+      "group": "Legal and Scope Foundations"
     },
     {
       "id": "FM-08.0",
@@ -503,11 +780,29 @@
       "tier": "Extension foundation",
       "readiness": "Partially implemented",
       "status": "target",
-      "prerequisites": ["FM-01.1"],
-      "owner": ["skills", "runtime"],
-      "publicContract": ["skill.list", "skill.describe", "skill.read", "skill.audit"],
-      "stateOwnership": ["skills owns catalogue metadata/path/hash/permissions", "skills hold no business state"],
-      "surfaces": ["UI skill browser", "CLI", "MCP", "agent"],
+      "prerequisites": [
+        "FM-01.1"
+      ],
+      "owner": [
+        "skills",
+        "runtime"
+      ],
+      "publicContract": [
+        "skill.list",
+        "skill.describe",
+        "skill.read",
+        "skill.audit"
+      ],
+      "stateOwnership": [
+        "skills owns catalogue metadata/path/hash/permissions",
+        "skills hold no business state"
+      ],
+      "surfaces": [
+        "UI skill browser",
+        "CLI",
+        "MCP",
+        "agent"
+      ],
       "verification": [
         "installed plugin SKILL.md readable",
         "path escape blocked",
@@ -515,11 +810,22 @@
         "agent cannot read outside validated roots",
         "npm run check green"
       ],
-      "decisions": ["D-02", "D-03", "D-21", "D-22", "D-27"],
-      "architectureSections": ["#125-skills", "#8-extension-model", "#181-process-isolation"],
+      "decisions": [
+        "D-02",
+        "D-03",
+        "D-21",
+        "D-22",
+        "D-27"
+      ],
+      "architectureSections": [
+        "#125-skills",
+        "#8-extension-model",
+        "#181-process-isolation"
+      ],
       "spec": "docs/specs/FM-08.0.md",
       "intent": "Make portable skills real without giving them authority or state.",
-      "harveySignal": "Ecosystem / Agents - portable skills, not vendor prompt packs."
+      "harveySignal": "Ecosystem / Agents - portable skills, not vendor prompt packs.",
+      "group": "Legal and Scope Foundations"
     },
     {
       "id": "FM-09.0",
@@ -528,11 +834,32 @@
       "tier": "Orchestration foundation",
       "readiness": "Requires extension",
       "status": "target",
-      "prerequisites": ["FM-01.2", "FM-08.0"],
-      "owner": ["workflows"],
-      "publicContract": ["workflow.define", "workflow.publish", "workflow.start", "workflow.advance", "workflow.complete", "workflow.cancel", "workflow.get", "workflow.list"],
-      "stateOwnership": ["workflows owns definitions, instances, events, transitions"],
-      "surfaces": ["UI start/status/actions", "CLI", "MCP", "agent step execution"],
+      "prerequisites": [
+        "FM-01.2",
+        "FM-08.0"
+      ],
+      "owner": [
+        "workflows"
+      ],
+      "publicContract": [
+        "workflow.define",
+        "workflow.publish",
+        "workflow.start",
+        "workflow.advance",
+        "workflow.complete",
+        "workflow.cancel",
+        "workflow.get",
+        "workflow.list"
+      ],
+      "stateOwnership": [
+        "workflows owns definitions, instances, events, transitions"
+      ],
+      "surfaces": [
+        "UI start/status/actions",
+        "CLI",
+        "MCP",
+        "agent step execution"
+      ],
       "verification": [
         "intake workflow end-to-end",
         "restart resumes",
@@ -540,11 +867,21 @@
         "approval and verification steps create authoritative records",
         "npm run check and E2E green"
       ],
-      "decisions": ["D-22", "D-23", "D-27", "D-39"],
-      "architectureSections": ["#126-workflow", "#74-approval", "#105-verification"],
+      "decisions": [
+        "D-22",
+        "D-23",
+        "D-27",
+        "D-39"
+      ],
+      "architectureSections": [
+        "#126-workflow",
+        "#74-approval",
+        "#105-verification"
+      ],
       "spec": "docs/specs/FM-09.0.md",
       "intent": "Provide one durable engine for editable workflows and locked procedures.",
-      "harveySignal": "Legal Work Orchestration - durable execution and audit."
+      "harveySignal": "Legal Work Orchestration - durable execution and audit.",
+      "group": "Orchestration"
     },
     {
       "id": "FM-10.0",
@@ -553,15 +890,34 @@
       "tier": "Legal orchestration",
       "readiness": "Requires extension",
       "status": "target",
-      "prerequisites": ["FM-03.0", "FM-04.0", "FM-09.0"],
-      "owner": ["procedures", "editor"],
-      "publicContract": ["procedure.define", "procedure.import", "procedure.list", "procedure.get", "presentation.get", "presentation.apply"],
+      "prerequisites": [
+        "FM-03.0",
+        "FM-04.0",
+        "FM-09.0"
+      ],
+      "owner": [
+        "procedures",
+        "editor"
+      ],
+      "publicContract": [
+        "procedure.define",
+        "procedure.import",
+        "procedure.list",
+        "procedure.get",
+        "presentation.get",
+        "presentation.apply"
+      ],
       "stateOwnership": [
         "procedures owns locked definitions, sign-off, version",
         "workflows owns instance state",
         "editor applies presentation"
       ],
-      "surfaces": ["UI checklist/deadlines and formatting preview", "CLI", "MCP", "agent"],
+      "surfaces": [
+        "UI checklist/deadlines and formatting preview",
+        "CLI",
+        "MCP",
+        "agent"
+      ],
       "verification": [
         "SLP counter-affidavit procedure includes filing, deadline, annexure, verification requirements",
         "presentation applies paper/margins/font/spacing",
@@ -569,7 +925,12 @@
         "rule version pinned",
         "npm run check green"
       ],
-      "decisions": ["D-18", "D-19", "D-25", "D-27"],
+      "decisions": [
+        "D-18",
+        "D-19",
+        "D-25",
+        "D-27"
+      ],
       "architectureSections": [
         "#93-legalrule",
         "#95-precedence",
@@ -578,7 +939,8 @@
       ],
       "spec": "docs/specs/FM-10.0.md",
       "intent": "Compile signed rules into locked procedural definitions instead of a second engine.",
-      "harveySignal": "Legal Work Orchestration / Contract Intelligence - signed procedure."
+      "harveySignal": "Legal Work Orchestration / Contract Intelligence - signed procedure.",
+      "group": "Orchestration"
     },
     {
       "id": "FM-11.0",
@@ -587,11 +949,29 @@
       "tier": "Workbench",
       "readiness": "Requires extension",
       "status": "target",
-      "prerequisites": ["FM-00.4", "FM-09.0"],
-      "owner": ["review-inbox"],
-      "publicContract": ["inbox.list", "inbox.count", "inbox.dismiss", "inbox.snooze"],
-      "stateOwnership": ["per-user readAt, dismissedAt, snoozedUntil only", "no record copies"],
-      "surfaces": ["UI inbox with deep links", "CLI", "MCP", "agent"],
+      "prerequisites": [
+        "FM-00.4",
+        "FM-09.0"
+      ],
+      "owner": [
+        "review-inbox"
+      ],
+      "publicContract": [
+        "inbox.list",
+        "inbox.count",
+        "inbox.dismiss",
+        "inbox.snooze"
+      ],
+      "stateOwnership": [
+        "per-user readAt, dismissedAt, snoozedUntil only",
+        "no record copies"
+      ],
+      "surfaces": [
+        "UI inbox with deep links",
+        "CLI",
+        "MCP",
+        "agent"
+      ],
       "verification": [
         "items dedupe across providers",
         "ACL correct for staff/owner",
@@ -599,11 +979,20 @@
         "dismiss/snooze persists",
         "npm run check and E2E green"
       ],
-      "decisions": ["D-28", "D-43", "D-54"],
-      "architectureSections": ["#15-review-inbox", "#16-security-and-authority", "#113-state-tiers"],
+      "decisions": [
+        "D-28",
+        "D-43",
+        "D-54"
+      ],
+      "architectureSections": [
+        "#15-review-inbox",
+        "#16-security-and-authority",
+        "#113-state-tiers"
+      ],
       "spec": "docs/specs/FM-11.0.md",
       "intent": "One human triage surface that projects source records without copying them.",
-      "harveySignal": "Legal Work Orchestration / Overview - unified human triage."
+      "harveySignal": "Legal Work Orchestration / Overview - unified human triage.",
+      "group": "Orchestration"
     },
     {
       "id": "FM-12.0",
@@ -612,14 +1001,29 @@
       "tier": "Intelligence",
       "readiness": "Requires extension",
       "status": "target",
-      "prerequisites": ["FM-07.0", "FM-08.0", "FM-09.0"],
-      "owner": ["agents", "jobs"],
-      "publicContract": ["agent.delegate", "delegation state", "durable job kind"],
+      "prerequisites": [
+        "FM-07.0",
+        "FM-08.0",
+        "FM-09.0"
+      ],
+      "owner": [
+        "agents",
+        "jobs"
+      ],
+      "publicContract": [
+        "agent.delegate",
+        "delegation state",
+        "durable job kind"
+      ],
       "stateOwnership": [
         "agents owns assignments, delegations, sessions",
         "jobs owns durable work definitions and results"
       ],
-      "surfaces": ["UI delegation cards", "agent", "MCP"],
+      "surfaces": [
+        "UI delegation cards",
+        "agent",
+        "MCP"
+      ],
       "verification": [
         "300-document chronology fan-out returns structured rows",
         "child cannot approve or write evidence",
@@ -627,7 +1031,13 @@
         "parent context remains bounded",
         "npm run check and E2E green"
       ],
-      "decisions": ["D-22", "D-23", "D-29", "D-30", "D-35"],
+      "decisions": [
+        "D-22",
+        "D-23",
+        "D-29",
+        "D-30",
+        "D-35"
+      ],
       "architectureSections": [
         "#121-agent",
         "#124-delegation",
@@ -636,7 +1046,8 @@
       ],
       "spec": "docs/specs/FM-12.0.md",
       "intent": "Context-isolated fan-out with structured cited results, not a second runtime.",
-      "harveySignal": "Agents / Vault - source-cited structured delegation."
+      "harveySignal": "Agents / Vault - source-cited structured delegation.",
+      "group": "Intelligence and Extensibility"
     },
     {
       "id": "FM-13.0",
@@ -645,15 +1056,32 @@
       "tier": "Knowledge",
       "readiness": "Requires extension",
       "status": "target",
-      "prerequisites": ["FM-03.0", "FM-05.0"],
-      "owner": ["research", "connectors", "plugin-host"],
-      "publicContract": ["research.search", "research.fetch", "provider.list", "provider.route"],
+      "prerequisites": [
+        "FM-03.0",
+        "FM-05.0"
+      ],
+      "owner": [
+        "research",
+        "connectors",
+        "plugin-host"
+      ],
+      "publicContract": [
+        "research.search",
+        "research.fetch",
+        "provider.list",
+        "provider.route"
+      ],
       "stateOwnership": [
         "research owns provider orchestration and result routing",
         "memory stores research findings",
         "extensions owns provider records"
       ],
-      "surfaces": ["UI research pane/provider status", "CLI", "MCP", "agent"],
+      "surfaces": [
+        "UI research pane/provider status",
+        "CLI",
+        "MCP",
+        "agent"
+      ],
       "verification": [
         "swap provider without changing consumers",
         "offline fallback works",
@@ -661,7 +1089,14 @@
         "citations retained",
         "npm run check green"
       ],
-      "decisions": ["D-02", "D-03", "D-11", "D-12", "D-13", "D-33"],
+      "decisions": [
+        "D-02",
+        "D-03",
+        "D-11",
+        "D-12",
+        "D-13",
+        "D-33"
+      ],
       "architectureSections": [
         "#8-extension-model",
         "#133-researchprovider",
@@ -670,7 +1105,8 @@
       ],
       "spec": "docs/specs/FM-13.0.md",
       "intent": "Bring any legal database or offline corpus without vendor lock-in.",
-      "harveySignal": "Partnerships / Knowledge - replaceable research connectors."
+      "harveySignal": "Partnerships / Knowledge - replaceable research connectors.",
+      "group": "Intelligence and Extensibility"
     },
     {
       "id": "FM-14.0",
@@ -679,22 +1115,41 @@
       "tier": "Knowledge",
       "readiness": "Architectural conflict",
       "status": "target",
-      "prerequisites": ["FM-02.0", "FM-07.0"],
-      "owner": ["documents", "knowledge"],
-      "publicContract": ["personal-scope document operations", "personal-scope knowledge operations", "share-to-matter"],
+      "prerequisites": [
+        "FM-02.0",
+        "FM-07.0"
+      ],
+      "owner": [
+        "documents",
+        "knowledge"
+      ],
+      "publicContract": [
+        "personal-scope document operations",
+        "personal-scope knowledge operations",
+        "share-to-matter"
+      ],
       "stateOwnership": [
         "documents owns personal bytes and scope",
         "knowledge owns personal index",
         "matters owns any matter copy/reference"
       ],
-      "surfaces": ["UI personal library browser/share", "CLI", "MCP", "agent"],
+      "surfaces": [
+        "UI personal library browser/share",
+        "CLI",
+        "MCP",
+        "agent"
+      ],
       "verification": [
         "another user cannot read personal items",
         "share creates matter copy/reference with provenance",
         "drafting cites personal material but does not treat it as authority",
         "npm run check green"
       ],
-      "decisions": ["D-15", "D-16", "D-43"],
+      "decisions": [
+        "D-15",
+        "D-16",
+        "D-43"
+      ],
       "architectureSections": [
         "#102-document",
         "#103-scope-rules",
@@ -703,7 +1158,8 @@
       ],
       "spec": "docs/specs/FM-14.0.md",
       "intent": "Lawyer-owned know-how without confidentiality leakage or a second storage system.",
-      "harveySignal": "Knowledge / Memory - private personal know-how with non-binding provenance."
+      "harveySignal": "Knowledge / Memory - private personal know-how with non-binding provenance.",
+      "group": "Intelligence and Extensibility"
     },
     {
       "id": "FM-15.0",
@@ -712,26 +1168,50 @@
       "tier": "Knowledge",
       "readiness": "Requires extension",
       "status": "target",
-      "prerequisites": ["FM-02.0", "FM-07.0"],
-      "owner": ["documents", "knowledge", "context"],
-      "publicContract": ["firm-scope document operations", "firm-scope knowledge operations"],
+      "prerequisites": [
+        "FM-02.0",
+        "FM-07.0"
+      ],
+      "owner": [
+        "documents",
+        "knowledge",
+        "context"
+      ],
+      "publicContract": [
+        "firm-scope document operations",
+        "firm-scope knowledge operations"
+      ],
       "stateOwnership": [
         "documents owns firm bytes and scope",
         "knowledge owns firm index",
         "context owns firm policy records"
       ],
-      "surfaces": ["UI firm library", "CLI", "MCP", "agent"],
+      "surfaces": [
+        "UI firm library",
+        "CLI",
+        "MCP",
+        "agent"
+      ],
       "verification": [
         "staff access follows policy and owner curation",
         "matter copy retains firm provenance",
         "version history visible",
         "npm run check green"
       ],
-      "decisions": ["D-15", "D-16", "D-43"],
-      "architectureSections": ["#103-scope-rules", "#97-personalfirmmatter-libraries", "#16-security-and-authority"],
+      "decisions": [
+        "D-15",
+        "D-16",
+        "D-43"
+      ],
+      "architectureSections": [
+        "#103-scope-rules",
+        "#97-personalfirmmatter-libraries",
+        "#16-security-and-authority"
+      ],
       "spec": "docs/specs/FM-15.0.md",
       "intent": "A firm-owned local precedent bank with provenance.",
-      "harveySignal": "Knowledge / Spaces - firm-owned local precedent with versioning."
+      "harveySignal": "Knowledge / Spaces - firm-owned local precedent with versioning.",
+      "group": "Intelligence and Extensibility"
     },
     {
       "id": "FM-16.0",
@@ -740,15 +1220,32 @@
       "tier": "Legal knowledge",
       "readiness": "Requires extension",
       "status": "target",
-      "prerequisites": ["FM-03.0", "FM-11.0"],
-      "owner": ["legal-sources", "review-inbox"],
-      "publicContract": ["legalSource.sync", "legalSource.diff", "legalSource.impact", "legalSource.signOff", "inbox.*"],
+      "prerequisites": [
+        "FM-03.0",
+        "FM-11.0"
+      ],
+      "owner": [
+        "legal-sources",
+        "review-inbox"
+      ],
+      "publicContract": [
+        "legalSource.sync",
+        "legalSource.diff",
+        "legalSource.impact",
+        "legalSource.signOff",
+        "inbox.*"
+      ],
       "stateOwnership": [
         "legal-sources owns versions, diffs, impact",
         "review-inbox owns per-user state",
         "running instances pin old versions"
       ],
-      "surfaces": ["UI change feed/affected matters", "CLI", "MCP", "agent"],
+      "surfaces": [
+        "UI change feed/affected matters",
+        "CLI",
+        "MCP",
+        "agent"
+      ],
       "verification": [
         "rule update affects matching matter",
         "inbox item created and owner signs off",
@@ -756,11 +1253,20 @@
         "audit records change",
         "npm run check green"
       ],
-      "decisions": ["D-17", "D-19", "D-43"],
-      "architectureSections": ["#96-versioning-and-horizon-scanning", "#95-precedence", "#15-review-inbox"],
+      "decisions": [
+        "D-17",
+        "D-19",
+        "D-43"
+      ],
+      "architectureSections": [
+        "#96-versioning-and-horizon-scanning",
+        "#95-precedence",
+        "#15-review-inbox"
+      ],
       "spec": "docs/specs/FM-16.0.md",
       "intent": "Source-verified, versioned impact instead of opaque alerts.",
-      "harveySignal": "Horizon Scanning - source diff, rule impact, inbox, owner sign-off."
+      "harveySignal": "Horizon Scanning - source diff, rule impact, inbox, owner sign-off.",
+      "group": "Intelligence and Extensibility"
     },
     {
       "id": "FM-17.0",
@@ -769,18 +1275,51 @@
       "tier": "Intelligence",
       "readiness": "Requires extension",
       "status": "target",
-      "prerequisites": ["FM-05.0", "FM-06.0", "FM-07.0", "FM-08.0", "FM-09.0", "FM-10.0", "FM-11.0", "FM-12.0"],
-      "owner": ["workflows", "memory", "review-tables", "documents", "procedures", "verification"],
-      "publicContract": ["workflow capabilities", "no new engine", "owned feature contracts per step"],
-      "stateOwnership": ["each owner keeps its state", "workflow instance state is durable in workflows"],
-      "surfaces": ["UI", "agent"],
+      "prerequisites": [
+        "FM-05.0",
+        "FM-06.0",
+        "FM-07.0",
+        "FM-08.0",
+        "FM-09.0",
+        "FM-10.0",
+        "FM-11.0",
+        "FM-12.0"
+      ],
+      "owner": [
+        "workflows",
+        "memory",
+        "review-tables",
+        "documents",
+        "procedures",
+        "verification"
+      ],
+      "publicContract": [
+        "workflow capabilities",
+        "no new engine",
+        "owned feature contracts per step"
+      ],
+      "stateOwnership": [
+        "each owner keeps its state",
+        "workflow instance state is durable in workflows"
+      ],
+      "surfaces": [
+        "UI",
+        "agent"
+      ],
       "verification": [
         "scenario I end-to-end",
         "all artifacts cited and pinned",
         "restart/recovery works",
         "npm run check and E2E green"
       ],
-      "decisions": ["D-23", "D-24", "D-25", "D-26", "D-30", "D-35"],
+      "decisions": [
+        "D-23",
+        "D-24",
+        "D-25",
+        "D-26",
+        "D-30",
+        "D-35"
+      ],
       "architectureSections": [
         "#128-intelligence-composition",
         "#94-consumers",
@@ -789,9 +1328,14 @@
         "#14-documents-and-editor"
       ],
       "spec": "docs/specs/FM-17.0.md",
-      "specSections": ["FM-17.1 Matter intelligence", "FM-17.2 Procedural intelligence", "FM-17.3 Drafting intelligence"],
+      "specSections": [
+        "FM-17.1 Matter intelligence",
+        "FM-17.2 Procedural intelligence",
+        "FM-17.3 Drafting intelligence"
+      ],
       "intent": "Compose intelligence from owned features, not a god agent or new engine.",
-      "harveySignal": "Facts & Chronologies / Agents / Legal Work Orchestration - source-pinned truth."
+      "harveySignal": "Facts & Chronologies / Agents / Legal Work Orchestration - source-pinned truth.",
+      "group": "Intelligence and Extensibility"
     },
     {
       "id": "FM-17.4",
@@ -800,8 +1344,16 @@
       "tier": "Intelligence",
       "readiness": "Requires extension",
       "status": "target",
-      "prerequisites": ["FM-10.0", "FM-17.0"],
-      "owner": ["workflows", "review-tables", "documents", "practice"],
+      "prerequisites": [
+        "FM-10.0",
+        "FM-17.0"
+      ],
+      "owner": [
+        "workflows",
+        "review-tables",
+        "documents",
+        "practice"
+      ],
       "publicContract": [
         "contract review/drafting capabilities",
         "reviewTable.schema",
@@ -814,7 +1366,10 @@
         "workflows owns instance",
         "practice contributes pack metadata"
       ],
-      "surfaces": ["UI", "agent"],
+      "surfaces": [
+        "UI",
+        "agent"
+      ],
       "verification": [
         "review contract against playbook produces cited rows",
         "draft/redline with approved clauses",
@@ -822,7 +1377,12 @@
         "export",
         "npm run check and contract-workflow E2E green"
       ],
-      "decisions": ["D-14", "D-24", "D-26", "D-27"],
+      "decisions": [
+        "D-14",
+        "D-24",
+        "D-26",
+        "D-27"
+      ],
       "architectureSections": [
         "#128-intelligence-composition",
         "#82-provides-vs-contributions",
@@ -831,7 +1391,8 @@
       ],
       "spec": "docs/specs/FM-17.4.md",
       "intent": "Prove the practice-pack model on contract review without a proprietary agent builder.",
-      "harveySignal": "Contract Intelligence - open practice pack + local review table + document authority."
+      "harveySignal": "Contract Intelligence - open practice pack + local review table + document authority.",
+      "group": "Intelligence and Extensibility"
     },
     {
       "id": "FM-18.0",
@@ -840,11 +1401,26 @@
       "tier": "Workbench",
       "readiness": "Partially implemented",
       "status": "target",
-      "prerequisites": ["FM-07.0", "FM-12.0"],
-      "owner": ["review-tables"],
-      "publicContract": ["reviewTable.*", "reviewTable.schema"],
-      "stateOwnership": ["review-tables owns tables, rows, provenance, row status"],
-      "surfaces": ["UI table builder/bulk review/provenance", "CLI", "MCP", "agent"],
+      "prerequisites": [
+        "FM-07.0",
+        "FM-12.0"
+      ],
+      "owner": [
+        "review-tables"
+      ],
+      "publicContract": [
+        "reviewTable.*",
+        "reviewTable.schema"
+      ],
+      "stateOwnership": [
+        "review-tables owns tables, rows, provenance, row status"
+      ],
+      "surfaces": [
+        "UI table builder/bulk review/provenance",
+        "CLI",
+        "MCP",
+        "agent"
+      ],
       "verification": [
         "300-document table generated by delegation",
         "agent rows stay unreviewed",
@@ -852,11 +1428,21 @@
         "firm/portfolio table works",
         "npm run check and E2E green"
       ],
-      "decisions": ["D-10", "D-28", "D-35", "D-43"],
-      "architectureSections": ["#104-review-tables", "#124-delegation", "#16-security-and-authority"],
+      "decisions": [
+        "D-10",
+        "D-28",
+        "D-35",
+        "D-43"
+      ],
+      "architectureSections": [
+        "#104-review-tables",
+        "#124-delegation",
+        "#16-security-and-authority"
+      ],
       "spec": "docs/specs/FM-18.0.md",
       "intent": "Open schema, per-row provenance, human acceptance at scale.",
-      "harveySignal": "Review Tables / Contract Intelligence - per-row provenance and human acceptance."
+      "harveySignal": "Review Tables / Contract Intelligence - per-row provenance and human acceptance.",
+      "group": "Intelligence and Extensibility"
     },
     {
       "id": "FM-19.0",
@@ -865,22 +1451,51 @@
       "tier": "Extensibility",
       "readiness": "Partially implemented",
       "status": "target",
-      "prerequisites": ["FM-01.1", "FM-02.0"],
-      "owner": ["editor", "documents", "Electron host"],
-      "publicContract": ["editor.*", "EditorAdapterRegistry", "rendererKind/hostProtocol/availability"],
-      "stateOwnership": ["editor owns sessions/adapters/read-only", "documents owns bytes/versions"],
-      "surfaces": ["UI adapter picker/status", "CLI", "MCP", "agent"],
+      "prerequisites": [
+        "FM-01.1",
+        "FM-02.0"
+      ],
+      "owner": [
+        "editor",
+        "documents",
+        "Electron host"
+      ],
+      "publicContract": [
+        "editor.*",
+        "EditorAdapterRegistry",
+        "rendererKind/hostProtocol/availability"
+      ],
+      "stateOwnership": [
+        "editor owns sessions/adapters/read-only",
+        "documents owns bytes/versions"
+      ],
+      "surfaces": [
+        "UI adapter picker/status",
+        "CLI",
+        "MCP",
+        "agent"
+      ],
       "verification": [
         "plugin editor works",
         "missing Euro-Office degrades to viewer/fork",
         "no document/editor coupling",
         "npm run check and E2E green"
       ],
-      "decisions": ["D-02", "D-03", "D-37", "D-38"],
-      "architectureSections": ["#14-documents-and-editor", "#85-built-ins", "#181-process-isolation"],
+      "decisions": [
+        "D-02",
+        "D-03",
+        "D-37",
+        "D-38"
+      ],
+      "architectureSections": [
+        "#14-documents-and-editor",
+        "#85-built-ins",
+        "#181-process-isolation"
+      ],
       "spec": "docs/specs/FM-19.0.md",
       "intent": "Replaceable local editors without format lock-in or document mutation.",
-      "harveySignal": "Partnerships / Ecosystem - user-chosen editors with document authority preserved."
+      "harveySignal": "Partnerships / Ecosystem - user-chosen editors with document authority preserved.",
+      "group": "Intelligence and Extensibility"
     },
     {
       "id": "FM-20.0",
@@ -889,9 +1504,22 @@
       "tier": "Workbench",
       "readiness": "Architecture supported",
       "status": "target",
-      "prerequisites": ["FM-02.0", "FM-09.0", "FM-11.0"],
-      "owner": ["intake", "clients", "parties", "matters", "review-inbox"],
-      "publicContract": ["intake.*", "conflict-check read contract"],
+      "prerequisites": [
+        "FM-02.0",
+        "FM-09.0",
+        "FM-11.0"
+      ],
+      "owner": [
+        "intake",
+        "clients",
+        "parties",
+        "matters",
+        "review-inbox"
+      ],
+      "publicContract": [
+        "intake.*",
+        "conflict-check read contract"
+      ],
       "stateOwnership": [
         "intake owns workflow/projection",
         "contacts owns identity",
@@ -899,14 +1527,23 @@
         "matters owns matter/assignment",
         "review-inbox owns per-user state"
       ],
-      "surfaces": ["UI intake form/conflict results/approval", "CLI", "MCP", "agent"],
+      "surfaces": [
+        "UI intake form/conflict results/approval",
+        "CLI",
+        "MCP",
+        "agent"
+      ],
       "verification": [
         "conflict detected and blocked until owner decision",
         "matter created with classification/proceeding",
         "audit records decision",
         "npm run check and E2E green"
       ],
-      "decisions": ["D-09", "D-24", "D-49"],
+      "decisions": [
+        "D-09",
+        "D-24",
+        "D-49"
+      ],
       "architectureSections": [
         "#109-contact-client-party",
         "#95-precedence",
@@ -915,7 +1552,8 @@
       ],
       "spec": "docs/specs/FM-20.0.md",
       "intent": "Local CRM/conflict check with auditable owner approval.",
-      "harveySignal": "Intake - guided intake + conflict check + owner approval."
+      "harveySignal": "Intake - guided intake + conflict check + owner approval.",
+      "group": "Intelligence and Extensibility"
     },
     {
       "id": "FM-21.0",
@@ -924,22 +1562,42 @@
       "tier": "Knowledge",
       "readiness": "Partially implemented",
       "status": "target",
-      "prerequisites": ["FM-02.0", "FM-05.0"],
-      "owner": ["research", "documents", "desktop browser"],
-      "publicContract": ["document.register", "citation capture", "CitationRef"],
+      "prerequisites": [
+        "FM-02.0",
+        "FM-05.0"
+      ],
+      "owner": [
+        "research",
+        "documents",
+        "desktop browser"
+      ],
+      "publicContract": [
+        "document.register",
+        "citation capture",
+        "CitationRef"
+      ],
       "stateOwnership": [
         "documents owns captured bytes/hash",
         "research owns capture orchestration",
         "browser session scope is explicit"
       ],
-      "surfaces": ["UI capture action", "CLI", "agent"],
+      "surfaces": [
+        "UI capture action",
+        "CLI",
+        "agent"
+      ],
       "verification": [
         "capture court order into matter evidence with hash",
         "URL citation works",
         "no cross-matter browser leakage",
         "npm run check green"
       ],
-      "decisions": ["D-11", "D-16", "D-36", "D-43"],
+      "decisions": [
+        "D-11",
+        "D-16",
+        "D-36",
+        "D-43"
+      ],
       "architectureSections": [
         "#134-browser-research",
         "#102-document",
@@ -948,7 +1606,8 @@
       ],
       "spec": "docs/specs/FM-21.0.md",
       "intent": "Capture research into hash-bound records without making the browser an authority.",
-      "harveySignal": "Vault / Knowledge - seamless local capture into hash-bound records."
+      "harveySignal": "Vault / Knowledge - seamless local capture into hash-bound records.",
+      "group": "Intelligence and Extensibility"
     },
     {
       "id": "FM-22.0",
@@ -957,28 +1616,58 @@
       "tier": "Surfaces",
       "readiness": "Partially implemented",
       "status": "target",
-      "prerequisites": ["FM-01.2"],
-      "owner": ["src/mcp", "src/cli", "src/transport", "desktop client"],
+      "prerequisites": [
+        "FM-01.2"
+      ],
+      "owner": [
+        "src/mcp",
+        "src/cli",
+        "src/transport",
+        "desktop client"
+      ],
       "publicContract": [
         "generated MCP safe tools",
         "capability_search/describe/execute",
         "CLI aliases or mvryks call",
         "expandTools loadout audit"
       ],
-      "stateOwnership": ["none", "projections only"],
-      "surfaces": ["MCP", "CLI", "desktop", "agent"],
+      "stateOwnership": [
+        "none",
+        "projections only"
+      ],
+      "surfaces": [
+        "MCP",
+        "CLI",
+        "desktop",
+        "agent"
+      ],
       "verification": [
         "contract parity holds",
         "agent denied outside allowlist",
         "CLI/MCP/desktop invoke same capability",
         "npm run check green"
       ],
-      "decisions": ["D-20", "D-21", "D-39", "D-48", "D-55"],
-      "architectureSections": ["#71-capability", "#123-tool-loadout", "#187-checks"],
+      "decisions": [
+        "D-20",
+        "D-21",
+        "D-39",
+        "D-48",
+        "D-55"
+      ],
+      "architectureSections": [
+        "#71-capability",
+        "#123-tool-loadout",
+        "#187-checks"
+      ],
       "spec": "docs/specs/FM-22.0.md",
-      "specSections": ["FM-22.1 MCP projection", "FM-22.2 CLI projection", "FM-22.3 tool-loadout visibility"],
+      "specSections": [
+        "FM-22.1 MCP projection",
+        "FM-22.2 CLI projection",
+        "FM-22.3 tool-loadout visibility"
+      ],
       "intent": "Make the capability surface transparent and bounded on every interface.",
-      "harveySignal": "Agents / Ecosystem - transparent capability surface, no bypass tools."
+      "harveySignal": "Agents / Ecosystem - transparent capability surface, no bypass tools.",
+      "group": "Intelligence and Extensibility"
     },
     {
       "id": "FM-23.0",
@@ -987,17 +1676,41 @@
       "tier": "Quality",
       "readiness": "Requires extension",
       "status": "deferred",
-      "prerequisites": ["FM-17.0", "FM-17.4"],
-      "owner": ["evals"],
-      "publicContract": ["eval.* (target)", "datasets and scoring"],
-      "stateOwnership": ["no authoritative product state", "eval artifacts only"],
-      "surfaces": ["CLI", "CI"],
-      "verification": ["eval suite runs and records baseline", "regressions block release"],
-      "decisions": ["D-44", "D-48"],
-      "architectureSections": ["#19-testing-strategy", "#187-checks"],
+      "prerequisites": [
+        "FM-17.0",
+        "FM-17.4"
+      ],
+      "owner": [
+        "evals"
+      ],
+      "publicContract": [
+        "eval.* (target)",
+        "datasets and scoring"
+      ],
+      "stateOwnership": [
+        "no authoritative product state",
+        "eval artifacts only"
+      ],
+      "surfaces": [
+        "CLI",
+        "CI"
+      ],
+      "verification": [
+        "eval suite runs and records baseline",
+        "regressions block release"
+      ],
+      "decisions": [
+        "D-44",
+        "D-48"
+      ],
+      "architectureSections": [
+        "#19-testing-strategy",
+        "#187-checks"
+      ],
       "spec": "docs/specs/FM-23.0.md",
       "intent": "Local, inspectable evaluation of legal-work quality.",
-      "harveySignal": "Agents / Contract Intelligence - inspectable quality gate."
+      "harveySignal": "Agents / Contract Intelligence - inspectable quality gate.",
+      "group": "Quality and Release"
     },
     {
       "id": "FM-24.0",
@@ -1006,21 +1719,41 @@
       "tier": "Release",
       "readiness": "Requires extension",
       "status": "deferred",
-      "prerequisites": ["FM-23.0"],
-      "owner": ["release/packaging"],
-      "publicContract": ["packaging/install and upgrade commands"],
-      "stateOwnership": ["release artifacts only", "workspace/DB remain user-owned"],
-      "surfaces": ["CLI"],
+      "prerequisites": [
+        "FM-23.0"
+      ],
+      "owner": [
+        "release/packaging"
+      ],
+      "publicContract": [
+        "packaging/install and upgrade commands"
+      ],
+      "stateOwnership": [
+        "release artifacts only",
+        "workspace/DB remain user-owned"
+      ],
+      "surfaces": [
+        "CLI"
+      ],
       "verification": [
         "packaged app runs on clean machine",
         "upgrade preserves workspace/DB",
         "npm run check and packaged smoke green"
       ],
-      "decisions": ["D-01", "D-36", "D-44"],
-      "architectureSections": ["#31-processes", "#17-persistence-and-migrations", "#19-testing-strategy"],
+      "decisions": [
+        "D-01",
+        "D-36",
+        "D-44"
+      ],
+      "architectureSections": [
+        "#31-processes",
+        "#17-persistence-and-migrations",
+        "#19-testing-strategy"
+      ],
       "spec": "docs/specs/FM-24.0.md",
       "intent": "Local install without a cloud dependency.",
-      "harveySignal": "Overview - local install, no cloud tenant."
+      "harveySignal": "Overview - local install, no cloud tenant.",
+      "group": "Quality and Release"
     },
     {
       "id": "FM-25.0",
@@ -1029,17 +1762,34 @@
       "tier": "Release",
       "readiness": "Requires extension",
       "status": "deferred",
-      "prerequisites": ["FM-24.0"],
-      "owner": ["release/transport"],
-      "publicContract": ["LAN access and SMB document access configuration"],
-      "stateOwnership": ["SQLite stays owner-local", "transport configuration is release-owned"],
-      "surfaces": ["UI", "CLI"],
+      "prerequisites": [
+        "FM-24.0"
+      ],
+      "owner": [
+        "release/transport"
+      ],
+      "publicContract": [
+        "LAN access and SMB document access configuration"
+      ],
+      "stateOwnership": [
+        "SQLite stays owner-local",
+        "transport configuration is release-owned"
+      ],
+      "surfaces": [
+        "UI",
+        "CLI"
+      ],
       "verification": [
         "staff PC reads matter records and SMB docs",
         "SQLite remains owner-local",
         "auth/ACL tests pass"
       ],
-      "decisions": ["D-01", "D-28", "D-36", "D-43"],
+      "decisions": [
+        "D-01",
+        "D-28",
+        "D-36",
+        "D-43"
+      ],
       "architectureSections": [
         "#2-invariants",
         "#31-processes",
@@ -1048,7 +1798,8 @@
       ],
       "spec": "docs/specs/FM-25.0.md",
       "intent": "Firm LAN access without cloud hosting or a second database.",
-      "harveySignal": "Spaces - firm LAN access with local SQLite locality."
+      "harveySignal": "Spaces - firm LAN access with local SQLite locality.",
+      "group": "Quality and Release"
     },
     {
       "id": "FM-26.0",
@@ -1057,21 +1808,43 @@
       "tier": "Extensibility",
       "readiness": "Requires extension",
       "status": "deferred",
-      "prerequisites": ["FM-19.0"],
-      "owner": ["editor"],
-      "publicContract": ["external adapter contract", "consent and save-back with hash/approval"],
-      "stateOwnership": ["editor owns sessions", "documents owns versions/hashes"],
-      "surfaces": ["UI", "CLI"],
+      "prerequisites": [
+        "FM-19.0"
+      ],
+      "owner": [
+        "editor"
+      ],
+      "publicContract": [
+        "external adapter contract",
+        "consent and save-back with hash/approval"
+      ],
+      "stateOwnership": [
+        "editor owns sessions",
+        "documents owns versions/hashes"
+      ],
+      "surfaces": [
+        "UI",
+        "CLI"
+      ],
       "verification": [
         "round-trip edit produces version/hash",
         "approved document stays read-only without approval",
         "npm run check green"
       ],
-      "decisions": ["D-04", "D-37", "D-38", "D-55"],
-      "architectureSections": ["#14-documents-and-editor", "#84-runtime-isolation"],
+      "decisions": [
+        "D-04",
+        "D-37",
+        "D-38",
+        "D-55"
+      ],
+      "architectureSections": [
+        "#14-documents-and-editor",
+        "#84-runtime-isolation"
+      ],
       "spec": "docs/specs/FM-26.0.md",
       "intent": "User-chosen office tools with document authority preserved.",
-      "harveySignal": "Partnerships - external editors without format lock-in."
+      "harveySignal": "Partnerships - external editors without format lock-in.",
+      "group": "Quality and Release"
     },
     {
       "id": "FM-27.0",
@@ -1080,22 +1853,48 @@
       "tier": "Release",
       "readiness": "Requires extension",
       "status": "target",
-      "prerequisites": ["FM-24.0", "FM-25.0", "FM-26.0"],
-      "owner": ["CI/release"],
-      "publicContract": ["npm run check", "npm run test:e2e", "packaged run"],
-      "stateOwnership": ["none", "release evidence only"],
-      "surfaces": ["CI"],
+      "prerequisites": [
+        "FM-24.0",
+        "FM-25.0",
+        "FM-26.0"
+      ],
+      "owner": [
+        "CI/release"
+      ],
+      "publicContract": [
+        "npm run check",
+        "npm run test:e2e",
+        "packaged run"
+      ],
+      "stateOwnership": [
+        "none",
+        "release evidence only"
+      ],
+      "surfaces": [
+        "CI"
+      ],
       "verification": [
         "CI green from clean checkout",
         "E2E artifacts attached",
         "release blocked on failure"
       ],
-      "decisions": ["D-44", "D-48", "D-56"],
-      "architectureSections": ["#187-checks", "#19-testing-strategy"],
+      "decisions": [
+        "D-44",
+        "D-48",
+        "D-56"
+      ],
+      "architectureSections": [
+        "#187-checks",
+        "#19-testing-strategy"
+      ],
       "spec": "docs/specs/FM-27.0.md",
-      "specSections": ["FM-27.1 CI gates", "FM-27.2 release evidence"],
+      "specSections": [
+        "FM-27.1 CI gates",
+        "FM-27.2 release evidence"
+      ],
       "intent": "Make quality a gate, not a review opinion.",
-      "harveySignal": "Overview / Ecosystem - executable quality gate for agent-written code."
+      "harveySignal": "Overview / Ecosystem - executable quality gate for agent-written code.",
+      "group": "Quality and Release"
     },
     {
       "id": "FM-28.0",
@@ -1104,25 +1903,182 @@
       "tier": "Deferred integration",
       "readiness": "Requires extension",
       "status": "deferred",
-      "prerequisites": ["FM-02.0", "FM-11.0", "FM-15.0"],
-      "owner": ["spaces"],
+      "prerequisites": [
+        "FM-02.0",
+        "FM-11.0",
+        "FM-15.0"
+      ],
+      "owner": [
+        "spaces"
+      ],
       "publicContract": [
         "space.create/list/get/addMember/removeMember (when built)",
         "reads documents/threads/review-tables through public contracts"
       ],
-      "stateOwnership": ["spaces owns space records/memberships", "never copies matter records"],
-      "surfaces": ["UI", "CLI", "MCP", "agent (future)"],
+      "stateOwnership": [
+        "spaces owns space records/memberships",
+        "never copies matter records"
+      ],
+      "surfaces": [
+        "UI",
+        "CLI",
+        "MCP",
+        "agent (future)"
+      ],
       "verification": [
         "firm space shares precedent/template with staff",
         "matter space cannot leak into another matter/firm space",
         "membership changes audited",
         "npm run check and space E2E green when built"
       ],
-      "decisions": ["D-15", "D-16", "D-43"],
-      "architectureSections": ["#231-shared-spaces-and-collaboration-very-end", "#103-scope-rules"],
+      "decisions": [
+        "D-15",
+        "D-16",
+        "D-43"
+      ],
+      "architectureSections": [
+        "#231-shared-spaces-and-collaboration-very-end",
+        "#103-scope-rules"
+      ],
       "spec": "docs/specs/FM-28.0.md",
       "intent": "Reserve the boundary without adding a network model now.",
-      "harveySignal": "Spaces - explicit local shared workspace with scoped membership."
+      "harveySignal": "Spaces - explicit local shared workspace with scoped membership.",
+      "group": "Quality and Release"
+    }
+  ],
+  "runtimeFeatures": [
+    {
+      "id": "documents",
+      "capabilities": [
+        "document.anchor.create",
+        "document.anchor.list",
+        "document.anchor.reply",
+        "document.anchor.resolve",
+        "document.applyMerge",
+        "document.approve",
+        "document.diff",
+        "document.exportPdf",
+        "document.fork",
+        "document.history",
+        "document.list",
+        "document.merge.list",
+        "document.merge.reject",
+        "document.proposeMerge",
+        "document.register",
+        "document.resolvePath",
+        "document.saveBytes",
+        "document.sync"
+      ],
+      "desktop": {
+        "tabs": [
+          "documents"
+        ],
+        "cards": [
+          "document-preview"
+        ],
+        "navItems": [],
+        "commands": [
+          "document.history",
+          "document.list"
+        ]
+      }
+    },
+    {
+      "id": "editor",
+      "capabilities": [
+        "editor.adapters",
+        "editor.close",
+        "editor.getInfo",
+        "editor.open",
+        "editor.saveBytes"
+      ],
+      "desktop": {
+        "tabs": [
+          "editor",
+          "viewer"
+        ],
+        "cards": [],
+        "navItems": [],
+        "commands": []
+      }
+    },
+    {
+      "id": "matters",
+      "capabilities": [
+        "matter.archive",
+        "matter.assign",
+        "matter.assignments",
+        "matter.caseManager",
+        "matter.close",
+        "matter.context",
+        "matter.create_draft",
+        "matter.edit_own_draft",
+        "matter.extract_text",
+        "matter.folder",
+        "matter.get",
+        "matter.legalContext.get",
+        "matter.list",
+        "matter.list_assigned_files",
+        "matter.open",
+        "matter.propose_document_change",
+        "matter.proposeLegalContext",
+        "matter.read_document",
+        "matter.read_evidence",
+        "matter.resolveContext",
+        "matter.setLegalContext",
+        "matter.submit_for_approval",
+        "matter.summarize",
+        "matter.unassign"
+      ],
+      "desktop": {
+        "tabs": [
+          "knowledge",
+          "overview",
+          "settings"
+        ],
+        "cards": [],
+        "navItems": [],
+        "commands": []
+      }
+    },
+    {
+      "id": "review-tables",
+      "capabilities": [
+        "reviewTable.addRow",
+        "reviewTable.approve",
+        "reviewTable.create",
+        "reviewTable.get",
+        "reviewTable.list",
+        "reviewTable.updateRow"
+      ],
+      "desktop": {
+        "tabs": [
+          "reviewTables"
+        ],
+        "cards": [],
+        "navItems": [],
+        "commands": []
+      }
+    },
+    {
+      "id": "verification",
+      "capabilities": [
+        "verification.decide",
+        "verification.get",
+        "verification.list",
+        "verification.request",
+        "verification.submitEvidence"
+      ],
+      "desktop": {
+        "tabs": [
+          "verification"
+        ],
+        "cards": [
+          "verification"
+        ],
+        "navItems": [],
+        "commands": []
+      }
     }
   ]
 }

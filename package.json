@@ -24,9 +24,11 @@
     "check:renderer": "node tools/check-renderer.mjs",
     "check:contracts": "node tools/check-contracts.mjs",
     "check:generated": "node tools/generate-capabilities.mjs --check",
+    "check:feature-map": "node tools/check-feature-map.mjs",
     "check:docs": "node tools/check-docs.mjs",
     "generate:capabilities": "node tools/generate-capabilities.mjs",
-    "check": "npm run typecheck && npm run lint && npm run check:arch && npm run check:features && npm run check:renderer && npm run check:contracts && npm run check:generated && npm run check:docs && npm test",
+    "check": "npm run typecheck && npm run lint && npm run check:arch && npm run check:features && npm run check:renderer && npm run check:contracts && npm run check:generated && npm run check:feature-map && npm run check:docs && npm test",
+    "test:e2e": "npm run build --workspace=mvryks-desktop && playwright test",
     "desktop": "npm run build --workspace=mvryks-desktop && npm run start --workspace=mvryks-desktop",
     "maverick:rpc": "node packages/maverick/dist/rpc-entry.js",
     "prepare": "effect-tsgo patch --typescript --oxlint"
@@ -44,6 +46,7 @@
   "devDependencies": {
     "@effect/tsgo": "0.74.1",
     "@effect/vitest": "^4.1.7",
+    "@playwright/test": "^1.65.2",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^26.6.11",
     "jsdom": "^31.0.1",

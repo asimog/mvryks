@@ -6,7 +6,7 @@
 
 1. **[`architecture.md`](architecture.md)** — the only normative architecture: Dune doctrine, ownership, contracts, legal knowledge, agents, workflows, memory, documents, security, enforcement, testing.
 2. **[`feature-map.md`](feature-map.md)** — the human index: sequence, tier, readiness, prerequisites, owner, public contract, state ownership, surfaces, verification, decision tags, architecture links, spec link.
-3. **[`feature-map.json`](feature-map.json)** — the machine index for Plan Mode and coding agents.
+3. **[`feature-map.json`](feature-map.json)** — the generated machine index for Plan Mode and coding agents; canonical items live in [`feature-map.source.json`](feature-map.source.json).
 4. **[`exceptions.md`](exceptions.md)** — the only valid mechanism for a controlled deviation from an invariant or accepted decision.
 5. **[`../tech-stack.md`](../tech-stack.md)** — technology stack and Effect TS v4 conventions.
 

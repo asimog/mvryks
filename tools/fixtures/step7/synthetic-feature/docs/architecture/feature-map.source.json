@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "architecture": "docs/architecture/architecture.md",
+  "humanIndex": "docs/architecture/feature-map.md",
+  "specDirectory": "docs/specs",
+  "readinessValues": [
+    "Implemented",
+    "Partially implemented",
+    "Architecture supported",
+    "Requires extension",
+    "Architectural conflict"
+  ],
+  "statusValues": ["current", "target", "deferred"],
+  "items": []
+}

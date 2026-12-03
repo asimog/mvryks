@@ -19,14 +19,7 @@ const SKIP_DIRS = new Set(["node_modules", "dist", "dist-electron", "out", ".git
 const SOURCE_EXTENSIONS = new Set([".ts", ".tsx", ".mts", ".cts", ".js", ".mjs", ".cjs"])
 const SCAN_ROOTS = ["src", "tests", "apps/desktop", "packages/maverick-runtime"]
 
-export const PILOT_FEATURES = {
-  documents: ["document."],
-  editor: ["editor."],
-  matters: ["matter."],
-  "review-tables": ["reviewTable."],
-  verification: ["verification."]
-}
-const PILOT_FILES = ["contract.ts", "service.ts", "capabilities.ts", "public.ts"]
+const FEATURE_FILES = ["contract.ts", "service.ts", "capabilities.ts", "public.ts"]
 
 /** The generated composition root is the one place allowed to import feature capability handlers. */
 const COMPOSITION_MODULES = new Set(["src/contracts/index.generated.ts"])
@@ -260,23 +253,26 @@ export function findFeatureViolations(root) {
     if ((state.get(node) ?? 0) === 0) visit(node)
   }
 
-  // Feature anatomy and capability ownership.
-  const enforcePilotAnatomy = existsSync(path.join(root, "src/capabilities"))
-  for (const [feature, prefixes] of Object.entries(PILOT_FEATURES)) {
-    if (!enforcePilotAnatomy) break
-    const featureDir = path.join(root, "src/features", feature)
-    if (!existsSync(featureDir)) {
-      push(`src/features/${feature}`, 0, "feature-anatomy", feature, `Missing pilot feature directory ${feature}`)
-      continue
-    }
-    for (const file of PILOT_FILES) {
+  // Feature anatomy and capability ownership for every feature folder.
+  const featuresDir = path.join(root, "src/features")
+  const featureDirs = existsSync(featuresDir)
+    ? readdirSync(featuresDir, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => entry.name)
+        .sort()
+    : []
+  const featureNamespaces = new Map()
+  const ownedNames = new Map()
+  for (const feature of featureDirs) {
+    const featureDir = path.join(featuresDir, feature)
+    for (const file of FEATURE_FILES) {
       if (!existsSync(path.join(featureDir, file))) {
         push(
           `src/features/${feature}/${file}`,
           0,
           "feature-anatomy",
           file,
-          `Pilot feature ${feature} must expose ${file}`
+          `Feature ${feature} must expose ${file}`
         )
       }
     }
@@ -284,20 +280,35 @@ export function findFeatureViolations(root) {
     if (!existsSync(contractPath)) continue
     const contractRel = normalizePath(path.relative(root, contractPath))
     const contractContent = readFileSync(contractPath, "utf8")
-    for (const name of capabilityNamesIn(contractContent)) {
-      if (!prefixes.some((prefix) => name.startsWith(prefix))) {
+    const names = capabilityNamesIn(contractContent)
+    const namespaces = new Set(names.map((name) => name.split(".")[0]))
+    if (namespaces.size > 1) {
+      push(
+        contractRel,
+        0,
+        "feature-capability-ownership",
+        feature,
+        `Feature ${feature} mixes capability namespaces: ${[...namespaces].sort((left, right) => left.localeCompare(right)).join(", ")}`
+      )
+    }
+    const namespace = [...namespaces][0]
+    if (namespace !== undefined) featureNamespaces.set(feature, namespace)
+    for (const name of names) {
+      const previous = ownedNames.get(name)
+      if (previous !== undefined && previous !== feature) {
         push(
           contractRel,
           lineOf(contractContent, contractContent.indexOf(`"${name}"`)),
-          "feature-capability-ownership",
+          "feature-capability-duplicate",
           name,
-          `Capability ${name} does not belong to ${feature}`
+          `Capability ${name} is owned by both ${previous} and ${feature}`
         )
       }
+      ownedNames.set(name, feature)
     }
   }
 
-  const pilotPrefixes = Object.values(PILOT_FEATURES).flat()
+  const ownedNamespaces = new Set(featureNamespaces.values())
   const legacyDir = path.join(root, "src/capabilities/domains")
   if (existsSync(legacyDir)) {
     const legacyFiles = readdirSync(legacyDir)
@@ -307,35 +318,17 @@ export function findFeatureViolations(root) {
       const relative = `src/capabilities/domains/${file}`
       const content = readFileSync(path.join(legacyDir, file), "utf8")
       for (const name of capabilityNamesIn(content)) {
-        if (pilotPrefixes.some((prefix) => name.startsWith(prefix))) {
+        const namespace = name.split(".")[0]
+        if (ownedNamespaces.has(namespace)) {
           push(
             relative,
             lineOf(content, content.indexOf(`"${name}"`)),
             "feature-capability-ownership",
             name,
-            `Capability ${name} must live in its pilot feature, not a legacy module`
+            `Capability ${name} must live in the owning feature folder, not a legacy module`
           )
         }
       }
-    }
-  }
-
-  const featureNames = new Map()
-  for (const feature of Object.keys(PILOT_FEATURES)) {
-    const contractPath = path.join(root, "src/features", feature, "contract.ts")
-    if (!existsSync(contractPath)) continue
-    for (const name of capabilityNamesIn(readFileSync(contractPath, "utf8"))) {
-      const previous = featureNames.get(name)
-      if (previous !== undefined && previous !== feature) {
-        push(
-          `src/features/${feature}/contract.ts`,
-          0,
-          "feature-capability-duplicate",
-          name,
-          `Capability ${name} is owned by both ${previous} and ${feature}`
-        )
-      }
-      featureNames.set(name, feature)
     }
   }
 

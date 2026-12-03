@@ -184,7 +184,7 @@ describe("Step 2: generated composition", () => {
       const content = fs.readFileSync(catalogIndex, "utf8")
       fs.writeFileSync(catalogIndex, content.replace('"capabilityCount": 187', '"capabilityCount": 1'), "utf8")
 
-      const result = runGenerator(["--check", "--out", fixture])
+      const result = runGenerator(["--check", "--out", fixture, "--only=capabilities"])
       expect(result.status).toBe(1)
       expect(result.stdout).toContain("STALE catalog/index.json")
     } finally {
@@ -200,7 +200,7 @@ describe("Step 2: generated composition", () => {
       const content = fs.readFileSync(target, "utf8").replace(/\r?\n/g, "\r\n")
       fs.writeFileSync(target, content, "utf8")
 
-      const result = runGenerator(["--check", "--out", fixture])
+      const result = runGenerator(["--check", "--out", fixture, "--only=capabilities"])
       expect(result.status).toBe(0)
       expect(result.stdout).toContain("check:generated: OK")
     } finally {

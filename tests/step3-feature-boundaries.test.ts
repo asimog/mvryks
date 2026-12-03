@@ -155,6 +155,18 @@ describe("Step 3: import boundaries and cycles", () => {
     expect(report.ok).toBe(false)
     expect(report.violations.map((violation) => violation.rule)).toContain("no-cycles")
   })
+
+  it("catches a feature folder missing its anatomy", () => {
+    const report = runChecker(path.join(repoRoot, "tools/fixtures/step7/missing-anatomy"))
+    expect(report.ok).toBe(false)
+    expect(report.violations.map((violation) => violation.rule)).toContain("feature-anatomy")
+  })
+
+  it("catches a capability owned by two feature folders", () => {
+    const report = runChecker(path.join(repoRoot, "tools/fixtures/step7/duplicate-namespace"))
+    expect(report.ok).toBe(false)
+    expect(report.violations.map((violation) => violation.rule)).toContain("feature-capability-duplicate")
+  })
 })
 
 describe("Step 3: generated composition", () => {

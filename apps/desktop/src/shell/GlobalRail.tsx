@@ -2,15 +2,7 @@ import { useStore } from "@mvryks/client-framework"
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react"
 import type { Area } from "../../shared/ipc"
 import { useDesktopRuntime } from "../client/context"
-
-const AREAS: ReadonlyArray<{ readonly id: Area; readonly label: string; readonly short: string }> = [
-  { id: "home", label: "Home", short: "H" },
-  { id: "firm", label: "Firm", short: "F" },
-  { id: "tasks", label: "Tasks", short: "T" },
-  { id: "threads", label: "Recent threads", short: "R" },
-  { id: "options", label: "Global options", short: "O" },
-  { id: "settings", label: "Settings", short: "S" }
-]
+import { NAV_ITEMS } from "../generated/desktop-features.generated"
 
 export function GlobalRail() {
   const { session } = useDesktopRuntime()
@@ -63,14 +55,14 @@ export function GlobalRail() {
       ) : null}
 
       <nav className="flex w-full flex-col gap-1">
-        {AREAS.map((item) => {
-          const active = state.area === item.id
+        {NAV_ITEMS.map((item) => {
+          const active = state.area === item.area
           return (
             <button
               key={item.id}
               type="button"
               title={item.label}
-              onClick={() => session.setArea(item.id)}
+              onClick={() => session.setArea(item.area as Area)}
               className={`rounded px-2 py-1.5 text-left text-xs transition-colors ${
                 state.navCollapsed ? "text-center font-semibold" : ""
               } ${

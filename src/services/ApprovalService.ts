@@ -36,6 +36,7 @@ export interface RequestApprovalInput {
   readonly capability?: string | null
   readonly payloadJson?: string | null
   readonly channel?: "direct" | "codemode" | null
+  readonly threadId?: string | null
 }
 
 export interface ApprovalInterruptContext {
@@ -46,6 +47,7 @@ export interface ApprovalInterruptContext {
   readonly capability: string
   readonly payload: unknown
   readonly channel: "direct" | "codemode"
+  readonly threadId: string | null
 }
 
 export interface DecideApprovalInput {
@@ -98,6 +100,7 @@ interface ApprovalRow {
   readonly capability: string | null
   readonly payload_json: string | null
   readonly channel: "direct" | "codemode" | null
+  readonly thread_id: string | null
   readonly created_at: string
   readonly updated_at: string
 }
@@ -124,6 +127,7 @@ const mapApproval = (row: ApprovalRow): Approval => ({
   runId: row.run_id,
   capability: row.capability,
   channel: row.channel,
+  threadId: row.thread_id,
   createdAt: row.created_at,
   updatedAt: row.updated_at
 })
@@ -182,7 +186,7 @@ export class ApprovalService extends Context.Service<
           SELECT id, actor_id, assignment_id, worker_id, matter_id, resource, operation,
                  target_doc_id, target_version, content_hash, policy_version, status,
                  decided_by, decided_at, decision, rationale, expires_at,
-                 interrupt_id, run_id, capability, payload_json, channel,
+                 interrupt_id, run_id, capability, payload_json, channel, thread_id,
                  created_at, updated_at
           FROM approvals
           WHERE id = ${id}
@@ -220,6 +224,7 @@ export class ApprovalService extends Context.Service<
         const capability = input.capability ?? null
         const payloadJson = input.payloadJson ?? null
         const channel = input.channel ?? null
+        const threadId = input.threadId ?? null
 
         yield* sql
           .withTransaction(
@@ -229,13 +234,13 @@ export class ApprovalService extends Context.Service<
                   id, actor_id, assignment_id, worker_id, matter_id, resource, operation,
                   target_doc_id, target_version, content_hash, policy_version, status,
                   decided_by, decided_at, decision, rationale, expires_at,
-                  interrupt_id, run_id, capability, payload_json, channel,
+                  interrupt_id, run_id, capability, payload_json, channel, thread_id,
                   created_at, updated_at
                 ) VALUES (
                   ${id}, ${actor.userId}, ${assignmentId}, ${workerId}, ${matterId}, ${resource}, ${operation},
                   ${targetDocId}, ${targetVersion}, ${contentHash}, ${policyVersion}, 'pending',
                   ${null}, ${null}, ${null}, ${null}, ${expiresAt},
-                  ${interruptId}, ${runId}, ${capability}, ${payloadJson}, ${channel},
+                  ${interruptId}, ${runId}, ${capability}, ${payloadJson}, ${channel}, ${threadId},
                   ${now}, ${now}
                 )
               `
@@ -250,7 +255,7 @@ export class ApprovalService extends Context.Service<
                 assignmentId,
                 workerId,
                 policyVersion,
-                detail: { resource, operation, targetDocId, targetVersion, contentHash, interruptId, capability }
+                detail: { resource, operation, targetDocId, targetVersion, contentHash, interruptId, capability, threadId }
               })
             })
           )
@@ -283,6 +288,7 @@ export class ApprovalService extends Context.Service<
           capability,
           payload_json: payloadJson,
           channel,
+          thread_id: threadId,
           created_at: now,
           updated_at: now
         })
@@ -471,7 +477,7 @@ export class ApprovalService extends Context.Service<
           SELECT id, actor_id, assignment_id, worker_id, matter_id, resource, operation,
                  target_doc_id, target_version, content_hash, policy_version, status,
                  decided_by, decided_at, decision, rationale, expires_at,
-                 interrupt_id, run_id, capability, payload_json, channel,
+                 interrupt_id, run_id, capability, payload_json, channel, thread_id,
                  created_at, updated_at
           FROM approvals
           WHERE (${statusFilter} IS NULL OR status = ${statusFilter})
@@ -667,7 +673,8 @@ export class ApprovalService extends Context.Service<
           assignmentId: row.assignment_id,
           capability: row.capability,
           payload: parseInterruptPayload(row.payload_json),
-          channel: row.channel === "codemode" ? "codemode" : "direct"
+          channel: row.channel === "codemode" ? "codemode" : "direct",
+          threadId: row.thread_id
         } satisfies ApprovalInterruptContext
       })
 

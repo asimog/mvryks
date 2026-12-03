@@ -262,7 +262,8 @@ export class MaverickSupervisor extends Context.Service<
     readonly pauseActiveRunForAssignment: (assignmentId: string) => Effect.Effect<string | null>
     readonly resumeAssignmentRun: (
       assignmentId: string,
-      continuationPrompt: string
+      continuationPrompt: string,
+      sessionId?: string
     ) => Effect.Effect<{ readonly resumed: boolean; readonly runId: string | null }>
     readonly abortRun: (runId: string) => Effect.Effect<AgentRunRecord, NotFound | StorageError>
     readonly steer: (message: string, sessionId?: string) => Effect.Effect<{ readonly disposition: string }, StorageError>
@@ -1148,7 +1149,8 @@ export class MaverickSupervisor extends Context.Service<
 
         const resumeAssignmentRun = Effect.fn("MaverickSupervisor.resumeAssignmentRun")(function*(
           assignmentId: string,
-          continuationPrompt: string
+          continuationPrompt: string,
+          sessionId?: string
         ) {
           if (!workers.has(assignmentId)) {
             return { resumed: false, runId: null }
@@ -1157,6 +1159,7 @@ export class MaverickSupervisor extends Context.Service<
             submitRun({
               assignmentId,
               prompt: continuationPrompt,
+              ...(sessionId !== undefined ? { sessionId } : {}),
               streamingBehavior: "followUp",
               wait: false
             })

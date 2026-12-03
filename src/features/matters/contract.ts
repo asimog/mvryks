@@ -70,8 +70,25 @@ export const matterOpenContract: CapabilityContract<typeof OpenMatterInputSchema
   mcpExposedByDefault: true
 }
 
-export const matterGetContract: CapabilityContract<typeof MatterIdInputSchema, typeof Matter> = {
-  name: "matter.get",
+export const matterCaseManagerContract: CapabilityContract<
+  typeof MatterIdInputSchema,
+  typeof GenericRecordOutputSchema
+> = {
+  name: "matter.caseManager",
+  category: "matter",
+  description: "Get or create the primary planning thread for an authorized Matter",
+  inputSchema: MatterIdInputSchema,
+  outputSchema: GenericRecordOutputSchema,
+  errorTags: ["Unauthorized", "NotFound", "ValidationFailed", "StorageError"],
+  permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
+  executionType: "sync",
+  supportsCancellation: false,
+  cliAlias: "mvryks call matter.caseManager",
+  desktopChannel: "mvryks:matter:caseManager",
+  mcpExposedByDefault: true
+}
+
+export const matterGetContract: CapabilityContract<typeof MatterIdInputSchema, typeof Matter> = {  name: "matter.get",
   category: "matter",
   description: "Get an authorized Matter by ID or slug",
   inputSchema: MatterIdInputSchema,

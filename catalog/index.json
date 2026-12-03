@@ -1,9 +1,9 @@
 {
   "version": 1,
   "generatedBy": "tools/generate-capabilities.mjs",
-  "capabilityCount": 186,
-  "namesSha256": "6ca2f79d0ff347b1144a93bed485dfb73af0c77d09982d271313917d680eeaee",
-  "schemasSha256": "e76fc8ec9ee062ad0089af4d4e169acc78ab4054092ef57751e5c4e836e41b18",
+  "capabilityCount": 187,
+  "namesSha256": "ff28fb6772b8301ff3592ddb9ba5b7059ee10eb1c95271b1a121434896c98f83",
+  "schemasSha256": "cb5a719d4d0173556c8639c5e151a461955ea7f26cda61b41c6a67ddcbf1087b",
   "capabilities": [
     {
       "name": "actor.createStaff",
@@ -313,13 +313,14 @@
         "prompt",
         "assignmentId",
         "sessionId",
+        "threadId",
         "streamingBehavior",
         "wait",
         "matterId",
         "workspaceCwd",
         "agentDir"
       ],
-      "contractSha256": "dcb1ef144cd451ab97466bc59df54afb7f4388b671ca0eb8efccd4bf1549cd03"
+      "contractSha256": "85b323436b9f13f54d59a30e5f3fcd2462984862a251f67a29b455e44b8344af"
     },
     {
       "name": "agent.run.abort",
@@ -503,13 +504,14 @@
         "profileId",
         "purpose",
         "threadId",
+        "sessionId",
         "enforceOsIsolation",
         "dbPath",
         "agentDir",
         "noExtensions",
         "noSession"
       ],
-      "contractSha256": "467a786f5cb63d807338c00ace5631486a090d48fd5cea22913821ecc3d8b127"
+      "contractSha256": "ae0636c9452cbd2aaa483efeca632c59db0c8bed0bef5d83c2a640550082ca73"
     },
     {
       "name": "agent.status",
@@ -634,7 +636,7 @@
         "decision",
         "rationale"
       ],
-      "contractSha256": "214e7b8b28cac89a8f57c85f0f062ca2cdea4f6a4aeedd0ea044ed8553f6ec89"
+      "contractSha256": "112d7531c4718aa5412d49523449a781af56b41cc8c50432fc4968f7c3b95cb9"
     },
     {
       "name": "approval.list",
@@ -661,7 +663,7 @@
         "matterId",
         "limit"
       ],
-      "contractSha256": "d0a23df7a758bc904b15d9013ee43aa652ddf89fed846300a126faef47144ca6"
+      "contractSha256": "9ac5ea75cc4f012a3149fc90fcc4864ccd49028571794223de3a1fde3e5f58df"
     },
     {
       "name": "approval.request",
@@ -690,9 +692,10 @@
         "targetDocId",
         "targetVersion",
         "contentHash",
-        "expiresAt"
+        "expiresAt",
+        "threadId"
       ],
-      "contractSha256": "50f7485e02a4b8105d49887b3598289089dacbb978a2148593e17510f3fdb968"
+      "contractSha256": "c5d121ee3ee5eb6e83db44ec0735c595b8c9a95a765bf0fd39fe39064cd6dcb7"
     },
     {
       "name": "approval.revoke",
@@ -719,7 +722,7 @@
         "approvalId",
         "rationale"
       ],
-      "contractSha256": "d6dc53fce1490a3e2ce23fac4475b135113fcae0f7a78410c95875d6e54a6464"
+      "contractSha256": "351aa5d9750506cc1a1e4dca0b4312f3d586fbbfa35555bba5af1632e867b610"
     },
     {
       "name": "audit.listRecent",
@@ -2854,6 +2857,33 @@
       "contractSha256": "2fc87f5060e5b7e415c7c007b428ca811733180a37e8e8e8d68f2231621f3a7c"
     },
     {
+      "name": "matter.caseManager",
+      "category": "matter",
+      "description": "Get or create the primary planning thread for an authorized Matter",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks call matter.caseManager",
+      "desktopChannel": "mvryks:matter:caseManager",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "matterId"
+      ],
+      "contractSha256": "38548f554bc64c8d00cd3fbd0f26abb9f654f4578ae5fe1c403dc88a14c69e4c"
+    },
+    {
       "name": "matter.close",
       "category": "matter",
       "description": "Close a Matter with optional disposition (owner only)",
@@ -3211,7 +3241,7 @@
         "practiceAreaIds",
         "rationale"
       ],
-      "contractSha256": "1e8df0e25cea8ddb3ab15083a05c56753b6b7c6c450141eca2e50f9913063e9a"
+      "contractSha256": "ad5e3ba18a7507d6051b6502d1d5251cb413ccf2cbbabdf13a8d9da2ac852a0b"
     },
     {
       "name": "matter.read_document",
@@ -3356,7 +3386,7 @@
         "targetDocId",
         "expiresAt"
       ],
-      "contractSha256": "d9e0e48870e1eaf72405af83108419b8c253745c8977749d4dcf34ff75e9e6c6"
+      "contractSha256": "804b3ff1cb2f695f7e08ff21fa4a9b0c80a01163ba939bc7653e39b9bbefad85"
     },
     {
       "name": "matter.summarize",

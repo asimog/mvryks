@@ -15,6 +15,7 @@ import type {
   EditorRefItem,
   LegalContext,
   MatterInfo,
+  MatterCaseManagerItem,
   MemoryItem,
   MvryksBridge,
   OpenEditorSession,
@@ -50,6 +51,10 @@ export interface DesktopClient {
   readonly matter: {
     readonly list: (input: { readonly actor: string }) => Promise<ReadonlyArray<MatterInfo>>
     readonly open: (input: { readonly actor: string; readonly title: string }) => Promise<MatterInfo>
+    readonly caseManager: (input: {
+      readonly actor: string
+      readonly matterId: string
+    }) => Promise<MatterCaseManagerItem>
     readonly legalContext: (input: { readonly actor: string; readonly matterId: string }) => Promise<LegalContext>
   }
   readonly task: {
@@ -104,11 +109,13 @@ export interface DesktopClient {
     readonly create: (input: {
       readonly actor: string
       readonly matterId: string
+      readonly activeThreadId?: string
       readonly selectedView: string
     }) => Promise<WorkspaceSessionItem>
     readonly update: (input: {
       readonly actor: string
       readonly sessionId: string
+      readonly activeThreadId?: string | null
       readonly selectedView?: string
       readonly activeTab?: string
       readonly browserState?: { readonly url: string }
@@ -280,10 +287,14 @@ export interface DesktopClient {
       readonly matterIds: ReadonlyArray<string>
       readonly profileId: string
       readonly purpose: "general" | "research" | "drafting" | "review" | "planning" | "other"
+      readonly threadId?: string
+      readonly sessionId?: string
     }) => Promise<Record<string, unknown>>
     readonly submitRun: (input: {
       readonly prompt: string
       readonly assignmentId: string
+      readonly threadId?: string
+      readonly sessionId?: string
       readonly wait: boolean
     }) => Promise<unknown>
   }
@@ -333,6 +344,7 @@ export function createDesktopClient(bridge: MvryksBridge): DesktopClient {
     matter: {
       list: defineCommand(bridge, capabilityChannel("matter.list")),
       open: defineCommand(bridge, capabilityChannel("matter.open")),
+      caseManager: defineCommand(bridge, capabilityChannel("matter.caseManager")),
       legalContext: defineCommand(bridge, capabilityChannel("matter.legalContext.get"))
     },
     task: {

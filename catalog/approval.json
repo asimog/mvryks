@@ -299,6 +299,19 @@
                   }
                 ]
               },
+              "threadId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "createdAt": {
                 "type": "string"
               },
@@ -518,6 +531,19 @@
                 ]
               },
               "channel": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "threadId": {
                 "anyOf": [
                   {
                     "type": "string"
@@ -889,6 +915,19 @@
                     }
                   ]
                 },
+                "threadId": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "createdAt": {
                   "type": "string"
                 },
@@ -1123,6 +1162,19 @@
                     }
                   ]
                 },
+                "threadId": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "createdAt": {
                   "type": "string"
                 },
@@ -1185,7 +1237,8 @@
         "targetDocId",
         "targetVersion",
         "contentHash",
-        "expiresAt"
+        "expiresAt",
+        "threadId"
       ],
       "inputJsonSchema": {
         "draft2020_12": {
@@ -1233,6 +1286,16 @@
                 "type": "string"
               },
               "expiresAt": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "threadId": {
                 "anyOf": [
                   {
                     "type": "string"
@@ -1297,6 +1360,16 @@
                 "type": "string"
               },
               "expiresAt": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "threadId": {
                 "anyOf": [
                   {
                     "type": "string"
@@ -1505,6 +1578,19 @@
                 ]
               },
               "channel": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "threadId": {
                 "anyOf": [
                   {
                     "type": "string"
@@ -1736,6 +1822,19 @@
                 ]
               },
               "channel": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "threadId": {
                 "anyOf": [
                   {
                     "type": "string"
@@ -2061,6 +2160,19 @@
                   }
                 ]
               },
+              "threadId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "createdAt": {
                 "type": "string"
               },
@@ -2280,6 +2392,19 @@
                 ]
               },
               "channel": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "threadId": {
                 "anyOf": [
                   {
                     "type": "string"

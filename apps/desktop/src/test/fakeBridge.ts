@@ -24,7 +24,28 @@ export function createFakeBridge(options?: {
     { id: "tsk_1", title: "File motion", status: "open", dueAt: null, matterId: "mat_1", scope: "matter", priority: "high" }
   ]
   const threads = [
-    { id: "thr_1", title: "research thread", purpose: "research", scope: "single_matter", matterIds: ["mat_1"], summary: "", active: true }
+    {
+      id: "thr_case",
+      title: "Case manager",
+      purpose: "planning",
+      scope: "single_matter",
+      matterIds: ["mat_1"],
+      agentProfile: "maverick-legal",
+      sessionId: "ses_1",
+      summary: "",
+      active: true
+    },
+    {
+      id: "thr_1",
+      title: "research thread",
+      purpose: "research",
+      scope: "single_matter",
+      matterIds: ["mat_1"],
+      agentProfile: null,
+      sessionId: null,
+      summary: "",
+      active: true
+    }
   ]
   const docs = [
     { id: "doc_1", relativePath: "Drafts/motion.docx", title: "Motion.docx", docType: "pleading", status: "draft" }
@@ -61,6 +82,18 @@ export function createFakeBridge(options?: {
           return matters
         case "matter.open":
           return { id: "mat_2", title: "Gamma Matter", slug: "gamma", status: "active", summary: "" }
+        case "matter.caseManager": {
+          const matterId =
+            (payload as { readonly matterId?: string } | undefined)?.matterId ?? "mat_1"
+          return {
+            matterId,
+            threadId: matterId === "mat_1" ? "thr_case" : "thr_case_2",
+            sessionId: matterId === "mat_1" ? "ses_1" : null,
+            title: "Case manager",
+            purpose: "planning",
+            active: true
+          }
+        }
         case "matter.legalContext.get":
           return {
             matterId: "mat_1",
@@ -93,7 +126,7 @@ export function createFakeBridge(options?: {
         case "thread.list":
           return threads
         case "thread.create":
-          return { id: "thr_2", title: "drafting thread", purpose: "drafting", scope: "single_matter", matterIds: ["mat_1"], summary: "", active: true }
+          return { id: "thr_2", title: "drafting thread", purpose: "drafting", scope: "single_matter", matterIds: ["mat_1"], agentProfile: null, sessionId: null, summary: "", active: true }
         case "thread.updateSummary":
           return { ...threads[0]!, summary: "Updated summary" }
         case "workspaceSession.list":
@@ -101,6 +134,7 @@ export function createFakeBridge(options?: {
             {
               id: "ws_1",
               matterId: "mat_1",
+              activeThreadId: "thr_case",
               selectedView: "overview",
               rightPaneTabs: ["context"],
               activeTab: "context",
@@ -112,6 +146,7 @@ export function createFakeBridge(options?: {
           return {
             id: "ws_new",
             matterId: "mat_1",
+            activeThreadId: "thr_case",
             selectedView: "overview",
             rightPaneTabs: ["context"],
             activeTab: "context",
@@ -399,7 +434,7 @@ export function createFakeBridge(options?: {
         case "provider.credentials.remove":
           return { ok: true }
         case AGENT_CHANNELS.start:
-          return { assignment: { assignmentId: "asg_1" } }
+          return { assignment: { assignmentId: "asg_1" }, sessionId: "ses_1", threadId: "thr_case" }
         case AGENT_CHANNELS.submitRun:
           return { runId: "run_1", status: "running" }
         default:

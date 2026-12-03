@@ -483,7 +483,8 @@ export const ApprovalRequestInputSchema = Schema.Struct({
   targetDocId: Schema.optional(Schema.String),
   targetVersion: Schema.optional(Schema.Finite),
   contentHash: Schema.String,
-  expiresAt: Schema.optional(Schema.String)
+  expiresAt: Schema.optional(Schema.String),
+  threadId: Schema.optional(Schema.String)
 })
 
 export const ApprovalListInputSchema = Schema.Struct({
@@ -668,6 +669,7 @@ export const AgentStartInputSchema = Schema.Struct({
   profileId: Schema.optional(Schema.String),
   purpose: Schema.optional(Schema.Literals(["general", "research", "drafting", "review", "planning", "other"])),
   threadId: Schema.optional(Schema.String),
+  sessionId: Schema.optional(Schema.String),
   enforceOsIsolation: Schema.optional(Schema.Boolean),
   dbPath: Schema.optional(Schema.String),
   agentDir: Schema.optional(Schema.String),
@@ -742,6 +744,7 @@ export const AgentRunInputSchema = Schema.Struct({
   prompt: Schema.String,
   assignmentId: Schema.optional(Schema.String),
   sessionId: Schema.optional(Schema.String),
+  threadId: Schema.optional(Schema.String),
   streamingBehavior: Schema.optional(Schema.Literals(["steer", "followUp"])),
   wait: Schema.optional(Schema.Boolean),
   matterId: Schema.optional(Schema.String),

@@ -4,7 +4,9 @@ import type * as Migrator from "effect/sql/Migrator"
 import * as SqlClient from "effect/sql/SqlClient"
 import type { SqlError } from "effect/sql/SqlError"
 import { makeDatabaseLayer } from "../db/Sqlite.ts"
+import { CapabilityExecutorLayer } from "../capabilities/executor.ts"
 import { ActorService } from "./ActorService.ts"
+import { AgentApprovalCoordinator } from "./AgentApprovalCoordinator.ts"
 import { ApprovalService } from "./ApprovalService.ts"
 import { AssignmentProfileService } from "./AssignmentProfileService.ts"
 import { AuditService } from "./AuditService.ts"
@@ -47,6 +49,7 @@ export type AppServices =
   | AuditService
   | WorkspaceService
   | ActorService
+  | AgentApprovalCoordinator
   | ClientService
   | MatterService
   | MatterTypeService
@@ -188,6 +191,20 @@ const makeCoreBaseLayer = (dbFilename: string) => {
   const workspaceSessionLayer = WorkspaceSessionService.layer.pipe(
     Layer.provide(Layer.mergeAll(baseLayer, auditLayer))
   )
+  const approvalCoordinatorLayer = AgentApprovalCoordinator.layer.pipe(
+    Layer.provide(
+      Layer.mergeAll(
+        baseLayer,
+        auditLayer,
+        foundationLayer,
+        approvalLayer,
+        policyLayer,
+        threadLayer,
+        workLayer,
+        CapabilityExecutorLayer
+      )
+    )
+  )
   const dashboardLayer = DashboardService.layer.pipe(
     Layer.provide(Layer.mergeAll(baseLayer, scheduleLayer))
   )
@@ -229,6 +246,7 @@ const makeCoreBaseLayer = (dbFilename: string) => {
     reviewTableLayer,
     threadLayer,
     workspaceSessionLayer,
+    approvalCoordinatorLayer,
     dashboardLayer,
     verificationLayer,
     heavyWorkerLayer,

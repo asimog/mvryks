@@ -7,11 +7,13 @@ import { canonicalJson } from "../../extensions/canonical.ts"
 import { sha256Hex } from "../../extensions/artifact.ts"
 import { ApprovalService } from "../../services/ApprovalService.ts"
 import { AuditService } from "../../services/AuditService.ts"
+import { ThreadService } from "../../services/ThreadService.ts"
 import { FileBrokerService } from "../documents/public.ts"
 import {
   matterArchiveContract,
   matterAssignContract,
   matterAssignmentsContract,
+  matterCaseManagerContract,
   matterCloseContract,
   matterContextContract,
   matterCreateDraftContract,
@@ -39,12 +41,30 @@ import { MatterService } from "./service.ts"
 
 export const entries: ReadonlyArray<CapabilityEntry> = [
   defineExecutable(matterOpenContract, ({ input, actor }) =>
-    MatterService.use((s) =>
-      s.openMatter(requireActor(actor, "matter.open"), {
+    Effect.gen(function*() {
+      const matters = yield* MatterService
+      const threads = yield* ThreadService
+      const opened = yield* matters.openMatter(requireActor(actor, "matter.open"), {
         title: input.title,
         ...(input.clientId !== undefined ? { clientId: input.clientId } : {}),
         ...(input.summary !== undefined ? { summary: input.summary } : {})
       })
+      yield* threads.caseManager(requireActor(actor, "matter.open"), opened.id)
+      return opened
+    })
+  ),
+  defineExecutable(matterCaseManagerContract, ({ input, actor }) =>
+    ThreadService.use((s) =>
+      s.caseManager(requireActor(actor, "matter.caseManager"), input.matterId).pipe(
+        Effect.map((binding) => ({
+          matterId: binding.matterId,
+          threadId: binding.thread.id,
+          sessionId: binding.sessionId,
+          title: binding.thread.title,
+          purpose: binding.thread.purpose,
+          active: binding.thread.active
+        }))
+      )
     )
   ),
   defineExecutable(matterGetContract, ({ input, actor }) =>

@@ -140,7 +140,7 @@
       "sequence": 4,
       "name": "Thread binding, case manager, approval coordinator",
       "tier": "Foundational correction",
-      "readiness": "Partially implemented",
+      "readiness": "Implemented",
       "status": "current",
       "prerequisites": ["FM-00.1", "FM-00.2"],
       "owner": ["threads", "workspace-sessions", "agents", "ApprovalService", "Server.ts", "desktop session.ts"],

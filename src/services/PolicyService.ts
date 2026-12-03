@@ -404,13 +404,14 @@ export class PolicyService extends Context.Service<
           readonly actor_role: Role
           readonly workspace_id: string
           readonly matter_ids_json: string
+          readonly thread_id: string | null
           readonly capabilities_json: string
           readonly policy_version: string
           readonly correlation_id: string
           readonly issued_at: string
         }>`
           SELECT assignment_id, worker_id, profile_id, actor_id, actor_handle, actor_role,
-                 workspace_id, matter_ids_json, capabilities_json, policy_version, correlation_id, issued_at
+                 workspace_id, matter_ids_json, thread_id, capabilities_json, policy_version, correlation_id, issued_at
           FROM assignments
           WHERE assignment_id = ${assignmentId}
           LIMIT 1
@@ -440,6 +441,7 @@ export class PolicyService extends Context.Service<
           profileId: row.profile_id,
           workspaceId: asWorkspaceId(row.workspace_id),
           matterIds: (JSON.parse(row.matter_ids_json) as ReadonlyArray<string>).map(asMatterId),
+          ...(row.thread_id !== null ? { threadId: row.thread_id } : {}),
           capabilities: JSON.parse(row.capabilities_json) as ReadonlyArray<string>,
           policyVersion: row.policy_version,
           correlationId: row.correlation_id,

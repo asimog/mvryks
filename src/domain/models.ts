@@ -280,6 +280,7 @@ export const Approval = Schema.Struct({
   runId: Schema.optional(Schema.NullOr(Schema.String)),
   capability: Schema.optional(Schema.NullOr(Schema.String)),
   channel: Schema.optional(Schema.NullOr(Schema.String)),
+  threadId: Schema.optional(Schema.NullOr(Schema.String)),
   createdAt: Schema.String,
   updatedAt: Schema.String
 })

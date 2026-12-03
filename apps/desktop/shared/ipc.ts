@@ -123,6 +123,7 @@ export interface ApprovalItem {
   readonly interruptId?: string | null
   readonly runId?: string | null
   readonly capability?: string | null
+  readonly threadId?: string | null
 }
 
 export interface DocumentDiffHunkItem {
@@ -261,7 +262,18 @@ export interface ThreadItem {
   readonly purpose: string
   readonly scope: string
   readonly matterIds: ReadonlyArray<string>
+  readonly agentProfile: string | null
+  readonly sessionId: string | null
   readonly summary: string
+  readonly active: boolean
+}
+
+export interface MatterCaseManagerItem {
+  readonly matterId: string
+  readonly threadId: string
+  readonly sessionId: string | null
+  readonly title: string
+  readonly purpose: string
   readonly active: boolean
 }
 
@@ -332,6 +344,7 @@ export interface LegalContext {
 export interface WorkspaceSessionItem {
   readonly id: string
   readonly matterId: string | null
+  readonly activeThreadId: string | null
   readonly selectedView: string
   readonly rightPaneTabs: ReadonlyArray<string>
   readonly activeTab: string | null

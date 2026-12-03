@@ -3,6 +3,8 @@ import { defineExecutable, requireActor } from "../catalogue-core.ts";
 import type { CapabilityEntry } from "../catalogue-core.ts";
 import { ApprovalRequestInputSchema, ApprovalListInputSchema, ApprovalListOutputSchema, ApprovalDecideInputSchema, ApprovalRevokeInputSchema } from "../schemas.ts";
 import { Approval } from "../../domain/models.ts";
+import * as Effect from "effect/Effect";
+import { AgentApprovalCoordinator } from "../../services/AgentApprovalCoordinator.ts";
 import { ApprovalService } from "../../services/ApprovalService.ts";
 
 export const entries: ReadonlyArray<CapabilityEntry> = [
@@ -39,7 +41,8 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
           contentHash: input.contentHash,
           policyVersion: assignment?.policyVersion ?? "v1",
           expiresAt: input.expiresAt ?? null,
-          correlationId: assignment?.correlationId ?? null
+          correlationId: assignment?.correlationId ?? null,
+          threadId: input.threadId ?? assignment?.threadId ?? null
         })
       )
   ),
@@ -83,13 +86,23 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       mcpExposedByDefault: false
     },
     ({ input, actor }) =>
-      ApprovalService.use((s) =>
-        s.decideApproval(requireActor(actor, "approval.decide"), {
+      Effect.gen(function*() {
+        const approvals = yield* ApprovalService
+        const coordinator = yield* AgentApprovalCoordinator
+        const decidedActor = requireActor(actor, "approval.decide")
+        const decided = yield* approvals.decideApproval(decidedActor, {
           approvalId: input.approvalId,
           decision: input.decision,
           ...(input.rationale !== undefined ? { rationale: input.rationale } : {})
         })
-      )
+        yield* coordinator.afterDecision({
+          actor: decidedActor,
+          approvalId: decided.id,
+          decision: input.decision,
+          ...(input.rationale !== undefined ? { rationale: input.rationale } : {})
+        })
+        return decided
+      })
   ),
   defineExecutable(
     {

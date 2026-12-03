@@ -41,6 +41,7 @@ export const TrustedAssignmentContext = Schema.Struct({
   profileId: AssignmentProfileIdSchema,
   workspaceId: WorkspaceId,
   matterIds: Schema.Array(MatterId),
+  threadId: Schema.optional(Schema.String),
   capabilities: Schema.Array(Schema.NonEmptyString),
   policyVersion: Schema.NonEmptyString,
   correlationId: Schema.NonEmptyString,

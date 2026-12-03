@@ -30,6 +30,7 @@ export const MCP_TOOL_CAPABILITIES: Readonly<Record<string, string>> = {
   "editor_adapters": "editor.adapters",
   "hearing_list": "hearing.list",
   "hearing_upsert": "hearing.upsert",
+  "matter_case_manager": "matter.caseManager",
   "matter_create_draft": "matter.create_draft",
   "matter_edit_own_draft": "matter.edit_own_draft",
   "matter_extract_text": "matter.extract_text",

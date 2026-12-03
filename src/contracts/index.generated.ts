@@ -115,6 +115,7 @@ export const MCP_SAFE_TOOLS: ReadonlyArray<McpToolProjection> = [
   { tool: "editor_adapters", capability: "editor.adapters" },
   { tool: "hearing_list", capability: "hearing.list" },
   { tool: "hearing_upsert", capability: "hearing.upsert" },
+  { tool: "matter_case_manager", capability: "matter.caseManager" },
   { tool: "matter_create_draft", capability: "matter.create_draft" },
   { tool: "matter_edit_own_draft", capability: "matter.edit_own_draft" },
   { tool: "matter_extract_text", capability: "matter.extract_text" },

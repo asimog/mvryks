@@ -1,6 +1,6 @@
 {
   "category": "matter",
-  "capabilityCount": 23,
+  "capabilityCount": 24,
   "capabilities": [
     {
       "name": "matter.archive",
@@ -522,6 +522,82 @@
               ],
               "additionalProperties": true
             }
+          },
+          "definitions": {}
+        }
+      }
+    },
+    {
+      "name": "matter.caseManager",
+      "category": "matter",
+      "description": "Get or create the primary planning thread for an authorized Matter",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "Unauthorized",
+        "NotFound",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks call matter.caseManager",
+      "desktopChannel": "mvryks:matter:caseManager",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "matterId"
+      ],
+      "inputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "matterId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "matterId"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "matterId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "matterId"
+            ],
+            "additionalProperties": true
+          },
+          "definitions": {}
+        }
+      },
+      "outputJsonSchema": {
+        "draft2020_12": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object"
+          },
+          "definitions": {}
+        },
+        "draft07": {
+          "dialect": "draft-07",
+          "schema": {
+            "type": "object"
           },
           "definitions": {}
         }
@@ -4780,6 +4856,19 @@
                       }
                     ]
                   },
+                  "threadId": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "createdAt": {
                     "type": "string"
                   },
@@ -5060,6 +5149,19 @@
                     ]
                   },
                   "channel": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "threadId": {
                     "anyOf": [
                       {
                         "type": "string"
@@ -7053,6 +7155,19 @@
                   }
                 ]
               },
+              "threadId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "createdAt": {
                 "type": "string"
               },
@@ -7272,6 +7387,19 @@
                 ]
               },
               "channel": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "threadId": {
                 "anyOf": [
                   {
                     "type": "string"

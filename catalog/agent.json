@@ -885,6 +885,7 @@
         "prompt",
         "assignmentId",
         "sessionId",
+        "threadId",
         "streamingBehavior",
         "wait",
         "matterId",
@@ -911,6 +912,16 @@
                 ]
               },
               "sessionId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "threadId": {
                 "anyOf": [
                   {
                     "type": "string"
@@ -1001,6 +1012,16 @@
                 ]
               },
               "sessionId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "threadId": {
                 "anyOf": [
                   {
                     "type": "string"
@@ -1714,6 +1735,7 @@
         "profileId",
         "purpose",
         "threadId",
+        "sessionId",
         "enforceOsIsolation",
         "dbPath",
         "agentDir",
@@ -1784,6 +1806,16 @@
                 ]
               },
               "threadId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "sessionId": {
                 "anyOf": [
                   {
                     "type": "string"
@@ -1915,6 +1947,16 @@
                 ]
               },
               "threadId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "sessionId": {
                 "anyOf": [
                   {
                     "type": "string"

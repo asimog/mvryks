@@ -57,6 +57,7 @@ export interface AssignmentRecord {
   readonly actorRole: Role
   readonly workspaceId: string
   readonly matterIds: ReadonlyArray<string>
+  readonly threadId: string | null
   readonly capabilities: ReadonlyArray<string>
   readonly policyVersion: string
   readonly correlationId: string
@@ -74,6 +75,7 @@ export interface AssignWorkerInput {
   readonly capabilities?: ReadonlyArray<string>
   readonly purpose?: "general" | "research" | "drafting" | "review" | "planning" | "other"
   readonly threadId?: string
+  readonly sessionId?: string
   readonly dbPath?: string
   readonly maverickDataRoot?: string
   readonly sharedAgentDir?: string
@@ -182,6 +184,7 @@ interface AssignmentDbRow {
   readonly actor_role: string
   readonly workspace_id: string
   readonly matter_ids_json: string
+  readonly thread_id: string | null
   readonly capabilities_json: string
   readonly policy_version: string
   readonly correlation_id: string
@@ -469,6 +472,7 @@ export class AssignmentProfileService extends Context.Service<
           profileId: profile.profileId,
           workspaceId,
           matterIds,
+          ...(input.threadId !== undefined ? { threadId: input.threadId } : {}),
           capabilities: requestedCaps,
           policyVersion: profile.policyRuleset,
           correlationId,
@@ -493,11 +497,12 @@ export class AssignmentProfileService extends Context.Service<
           INSERT INTO assignments (
             assignment_id, worker_id, profile_id, actor_id, actor_handle, actor_role,
             workspace_id, matter_ids_json, capabilities_json, policy_version,
-            correlation_id, workspace_root, status, issued_at, updated_at
+            correlation_id, workspace_root, status, issued_at, updated_at, thread_id
           ) VALUES (
             ${assignmentId}, ${workerId}, ${profile.profileId}, ${actor.userId}, ${actor.handle}, ${actor.role},
             ${workspaceId}, ${JSON.stringify(matterIds)}, ${JSON.stringify(requestedCaps)}, ${profile.policyRuleset},
-            ${correlationId}, ${provisioned.layout.workspaceRoot}, ${input.startWorker === false ? "pending" : "running"}, ${issuedAt}, ${issuedAt}
+            ${correlationId}, ${provisioned.layout.workspaceRoot}, ${input.startWorker === false ? "pending" : "running"},
+            ${issuedAt}, ${issuedAt}, ${input.threadId?.trim() || null}
           )
         `.pipe(Effect.mapError(toStorageError("AssignmentProfileService.assignWorker.insert")))
 
@@ -545,6 +550,7 @@ export class AssignmentProfileService extends Context.Service<
             ...(effectiveMcpUrl !== undefined ? { mcpServerUrl: effectiveMcpUrl } : {}),
             ...(input.mcpServerHeaders !== undefined ? { mcpServerHeaders: input.mcpServerHeaders } : {}),
             ...(input.allowedEgressHosts !== undefined ? { allowedEgressHosts: input.allowedEgressHosts } : {}),
+            ...(input.sessionId !== undefined ? { sessionId: input.sessionId } : {}),
             ...(input.noExtensions !== undefined ? { noExtensions: input.noExtensions } : {})
           })
           worker = startRes
@@ -589,6 +595,7 @@ export class AssignmentProfileService extends Context.Service<
         actorRole: row.actor_role as Role,
         workspaceId: row.workspace_id,
         matterIds: parseStringArray(row.matter_ids_json),
+        threadId: row.thread_id,
         capabilities: parseStringArray(row.capabilities_json),
         policyVersion: row.policy_version,
         correlationId: row.correlation_id,
@@ -605,7 +612,7 @@ export class AssignmentProfileService extends Context.Service<
       }) {
         const rows = yield* sql<AssignmentDbRow>`
           SELECT assignment_id, worker_id, profile_id, actor_id, actor_handle, actor_role,
-                 workspace_id, matter_ids_json, capabilities_json, policy_version,
+                 workspace_id, matter_ids_json, thread_id, capabilities_json, policy_version,
                  correlation_id, workspace_root, status, issued_at, updated_at
           FROM assignments
           ORDER BY issued_at DESC
@@ -625,7 +632,7 @@ export class AssignmentProfileService extends Context.Service<
       const getAssignment = Effect.fn("AssignmentProfileService.getAssignment")(function*(assignmentId: string) {
         const rows = yield* sql<AssignmentDbRow>`
           SELECT assignment_id, worker_id, profile_id, actor_id, actor_handle, actor_role,
-                 workspace_id, matter_ids_json, capabilities_json, policy_version,
+                 workspace_id, matter_ids_json, thread_id, capabilities_json, policy_version,
                  correlation_id, workspace_root, status, issued_at, updated_at
           FROM assignments
           WHERE assignment_id = ${assignmentId}
@@ -655,6 +662,7 @@ export class AssignmentProfileService extends Context.Service<
             profileId: assignment.profileId,
             workspaceId: asWorkspaceId(assignment.workspaceId),
             matterIds: assignment.matterIds.map(asMatterId),
+            ...(assignment.threadId !== null ? { threadId: assignment.threadId } : {}),
             capabilities: assignment.capabilities,
             policyVersion: assignment.policyVersion,
             correlationId: assignment.correlationId,
@@ -663,7 +671,8 @@ export class AssignmentProfileService extends Context.Service<
           return yield* assembler.assemble({
             actorHandle: assignment.actorHandle,
             assignment: context,
-            purpose: "general"
+            purpose: "general",
+            ...(assignment.threadId !== null ? { threadId: assignment.threadId } : {})
           })
         }
       )

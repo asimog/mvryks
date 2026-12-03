@@ -317,6 +317,7 @@ export const makeMvryksTransportClient = (options: MvryksTransportClientOptions)
     readonly profileId?: string
     readonly purpose?: "general" | "research" | "drafting" | "review" | "planning" | "other"
     readonly threadId?: string
+    readonly sessionId?: string
     readonly enforceOsIsolation?: boolean
     readonly dbPath?: string
     readonly agentDir?: string
@@ -333,6 +334,7 @@ export const makeMvryksTransportClient = (options: MvryksTransportClientOptions)
     readonly prompt: string
     readonly assignmentId?: string
     readonly sessionId?: string
+    readonly threadId?: string
     readonly streamingBehavior?: "steer" | "followUp"
     readonly wait?: boolean
     readonly matterId?: string
@@ -599,6 +601,7 @@ export const makeMvryksTransportClient = (options: MvryksTransportClientOptions)
         readonly profileId?: string
         readonly purpose?: "general" | "research" | "drafting" | "review" | "planning" | "other"
         readonly threadId?: string
+        readonly sessionId?: string
         readonly enforceOsIsolation?: boolean
         readonly dbPath?: string
         readonly agentDir?: string
@@ -613,6 +616,7 @@ export const makeMvryksTransportClient = (options: MvryksTransportClientOptions)
         readonly prompt: string
         readonly assignmentId?: string
         readonly sessionId?: string
+        readonly threadId?: string
         readonly streamingBehavior?: "steer" | "followUp"
         readonly wait?: boolean
         readonly matterId?: string

@@ -14,7 +14,7 @@ import type {
   WorkspaceSessionItem
 } from "../../shared/ipc"
 import { asRecord, errorMessage } from "../shared/forms"
-import { deriveChatKey } from "./chatKey"
+import { deriveChatKey, caseManagerThreadForMatter } from "./chatKey"
 import type { DesktopClient } from "./commands"
 
 export interface CoreRefreshPayload {
@@ -58,6 +58,8 @@ export interface SessionState {
   readonly globalRightTab: string
   readonly matters: ReadonlyArray<MatterInfo>
   readonly activeMatterId: string | null
+  readonly threads: ReadonlyArray<ThreadItem>
+  readonly activeThreadId: string | null
   readonly scopeIds: ReadonlyArray<string>
   readonly sessions: ReadonlyArray<WorkspaceSessionItem>
   readonly matterViews: Readonly<Record<string, string>>
@@ -85,6 +87,8 @@ const INITIAL_SESSION_STATE: SessionState = {
   globalRightTab: "overview",
   matters: [],
   activeMatterId: null,
+  threads: [],
+  activeThreadId: null,
   scopeIds: [],
   sessions: [],
   matterViews: {},
@@ -167,12 +171,65 @@ export function createSessionModel(client: DesktopClient): SessionModel {
     store.setState((prev) => ({ ...prev, errorMsg: null }))
   }
 
-  const ensureSession = async (currentActor: string, matterId: string): Promise<WorkspaceSessionItem | null> => {
+  const ensureCaseManager = async (currentActor: string, matterId: string): Promise<string | null> => {
+    const state = store.getSnapshot()
+    const existing = caseManagerThreadForMatter(state.threads, matterId)
+    if (existing) return existing
+    try {
+      const created = await client.matter.caseManager({ actor: currentActor, matterId })
+      const thread: ThreadItem = {
+        id: created.threadId,
+        title: created.title,
+        purpose: created.purpose,
+        scope: "single_matter",
+        matterIds: [created.matterId],
+        agentProfile: "maverick-legal",
+        sessionId: created.sessionId,
+        summary: "",
+        active: created.active
+      }
+      store.setState((prev) => ({
+        ...prev,
+        threads: prev.threads.some((candidate) => candidate.id === thread.id)
+          ? prev.threads
+          : [thread, ...prev.threads]
+      }))
+      return thread.id
+    } catch (err) {
+      setError(err)
+      return null
+    }
+  }
+
+  const ensureSession = async (
+    currentActor: string,
+    matterId: string,
+    threadId?: string | null
+  ): Promise<WorkspaceSessionItem | null> => {
     const state = store.getSnapshot()
     const existingId = state.sessionIds[matterId]
     if (existingId) {
       const found = state.sessions.find((session) => session.id === existingId)
-      if (found) return found
+      if (found) {
+        if (threadId && found.activeThreadId !== threadId) {
+          try {
+            await client.workspaceSession.update({
+              actor: currentActor,
+              sessionId: found.id,
+              activeThreadId: threadId
+            })
+            store.setState((prev) => ({
+              ...prev,
+              sessions: prev.sessions.map((session) =>
+                session.id === found.id ? { ...session, activeThreadId: threadId } : session
+              )
+            }))
+          } catch (err) {
+            setError(err)
+          }
+        }
+        return found
+      }
     }
     const existing = state.sessions.find((session) => session.matterId === matterId)
     if (existing) {
@@ -186,6 +243,7 @@ export function createSessionModel(client: DesktopClient): SessionModel {
       const created = await client.workspaceSession.create({
         actor: currentActor,
         matterId,
+        ...(threadId ? { activeThreadId: threadId } : {}),
         selectedView: "overview"
       })
       const browserUrl = typeof created.browserState.url === "string" ? created.browserState.url : ""
@@ -293,12 +351,43 @@ export function createSessionModel(client: DesktopClient): SessionModel {
       ])
       const currentActive = store.getSnapshot().activeMatterId
       const nextActiveMatterId = currentActive ?? matters[0]?.id ?? null
+      const allThreads: Array<ThreadItem> = [...threads]
+      let nextActiveThreadId = caseManagerThreadForMatter(allThreads, nextActiveMatterId)
+      if (!nextActiveThreadId && nextActiveMatterId) {
+        try {
+          const created = await client.matter.caseManager({
+            actor: currentActor,
+            matterId: nextActiveMatterId
+          })
+          allThreads.unshift({
+            id: created.threadId,
+            title: created.title,
+            purpose: created.purpose,
+            scope: "single_matter",
+            matterIds: [created.matterId],
+            agentProfile: "maverick-legal",
+            sessionId: created.sessionId,
+            summary: "",
+            active: created.active
+          })
+          nextActiveThreadId = created.threadId
+        } catch (err) {
+          setError(err)
+        }
+      }
+      const resolveThreadForMatter = (matterId: string | null): string | null =>
+        caseManagerThreadForMatter(allThreads, matterId)
       store.setState((prev) => {
         const nextChats: Record<string, ReadonlyArray<ChatMessage>> = { ...prev.chats }
         let hasWorkerPending = false
         for (const item of pendingApprovals) {
           if (item.assignmentId) hasWorkerPending = true
-          const chatKey = item.matterId ? `matter:${item.matterId}` : "home"
+          const threadId = item.threadId ?? resolveThreadForMatter(item.matterId ?? null)
+          const chatKey = threadId
+            ? `thread:${threadId}`
+            : item.matterId
+              ? `matter:${item.matterId}`
+              : "home"
           const existingList = nextChats[chatKey] ?? []
           const alreadyRendered = existingList.some((m) =>
             m.cards?.some((c) => asRecord(c.payload).approvalId === item.id)
@@ -349,16 +438,18 @@ export function createSessionModel(client: DesktopClient): SessionModel {
           chats: nextChats,
           agentStatus: hasWorkerPending && prev.agentStatus === "idle" ? "paused" : prev.agentStatus,
           activeMatterId: nextActiveMatterId,
-          activeChatKey: deriveChatKey(prev.area, nextActiveMatterId)
+          threads: allThreads,
+          activeThreadId: nextActiveThreadId,
+          activeChatKey: deriveChatKey(prev.area, nextActiveMatterId, nextActiveThreadId)
         }
       })
       lifecycle.emit({
         type: "coreRefreshed",
-        payload: { actor: currentActor, dashboard, tasks, agenda, threads, sessions, matters }
+        payload: { actor: currentActor, dashboard, tasks, agenda, threads: allThreads, sessions, matters }
       })
       if (nextActiveMatterId) {
         lifecycle.emit({ type: "matterActive", actor: currentActor, matterId: nextActiveMatterId })
-        void ensureSession(currentActor, nextActiveMatterId)
+        void ensureSession(currentActor, nextActiveMatterId, nextActiveThreadId)
       }
     } catch (err) {
       const message = errorMessage(err)
@@ -414,13 +505,15 @@ export function createSessionModel(client: DesktopClient): SessionModel {
           : undefined
     store.setState((prev) => {
       const nextActiveMatterId = clearMatter ? null : prev.activeMatterId
+      const nextActiveThreadId = clearMatter ? null : prev.activeThreadId
       return {
         ...prev,
         area: nextArea,
         rightOpen: true,
         ...(targetRightTab !== undefined ? { globalRightTab: targetRightTab } : {}),
         activeMatterId: nextActiveMatterId,
-        activeChatKey: deriveChatKey(nextArea, nextActiveMatterId)
+        activeThreadId: nextActiveThreadId,
+        activeChatKey: deriveChatKey(nextArea, nextActiveMatterId, nextActiveThreadId)
       }
     })
     const currentActor = store.getSnapshot().actor
@@ -440,15 +533,18 @@ export function createSessionModel(client: DesktopClient): SessionModel {
   const switchMatter = async (matterId: string) => {
     lifecycle.emit({ type: "beforeMatterSwitch" })
     const currentActor = store.getSnapshot().actor
+    const preExisting = caseManagerThreadForMatter(store.getSnapshot().threads, matterId)
+    const threadId = preExisting ?? (await ensureCaseManager(currentActor, matterId))
     store.setState((prev) => ({
       ...prev,
       activeMatterId: matterId,
       area: "matter",
       rightOpen: true,
-      activeChatKey: deriveChatKey("matter", matterId)
+      activeThreadId: threadId,
+      activeChatKey: deriveChatKey("matter", matterId, threadId)
     }))
     lifecycle.emit({ type: "matterActive", actor: currentActor, matterId })
-    const session = await ensureSession(currentActor, matterId)
+    const session = await ensureSession(currentActor, matterId, threadId)
     if (session) {
       const url = typeof session.browserState.url === "string" ? session.browserState.url : ""
       store.setState((prev) => ({
@@ -585,27 +681,51 @@ export function createSessionModel(client: DesktopClient): SessionModel {
       }
     }))
     try {
+      const threadId = options.key.startsWith("thread:")
+        ? options.key.slice("thread:".length)
+        : state.activeThreadId
+      const thread = threadId ? store.getSnapshot().threads.find((item) => item.id === threadId) : undefined
+      const threadPurpose =
+        (thread?.purpose as "general" | "research" | "drafting" | "review" | "planning" | "other" | undefined) ??
+        options.purpose ??
+        "general"
+      const matterIds =
+        options.matterIds.length > 0 ? options.matterIds : (thread?.matterIds ?? state.scopeIds)
       let assignmentId = store.getSnapshot().assignments[options.key]
       if (!assignmentId) {
         const started = await client.agent.start({
           actor: state.actor,
           workspaceCwd: state.workspace?.rootPath ?? ".",
-          matterIds: options.matterIds,
+          matterIds,
           profileId: options.profileId ?? "maverick-legal",
-          purpose: options.purpose ?? "general"
+          purpose: threadPurpose,
+          ...(threadId ? { threadId } : {}),
+          ...(thread?.sessionId ? { sessionId: thread.sessionId } : {})
         })
         const assignment = asRecord(started.assignment)
         const assignedId = typeof assignment.assignmentId === "string" ? assignment.assignmentId : undefined
         if (!assignedId) throw new Error("Agent start did not return an assignment")
+        const startedSessionId = typeof started.sessionId === "string" ? started.sessionId : undefined
         assignmentId = assignedId
         store.setState((prev) => ({
           ...prev,
-          assignments: { ...prev.assignments, [options.key]: assignedId }
+          assignments: { ...prev.assignments, [options.key]: assignedId },
+          threads:
+            threadId && startedSessionId
+              ? prev.threads.map((item) =>
+                  item.id === threadId ? { ...item, sessionId: startedSessionId } : item
+                )
+              : prev.threads
         }))
       }
+      const currentThread = threadId
+        ? store.getSnapshot().threads.find((item) => item.id === threadId)
+        : undefined
       await client.agent.submitRun({
         prompt: text,
         assignmentId,
+        ...(threadId ? { threadId } : {}),
+        ...(currentThread?.sessionId ? { sessionId: currentThread.sessionId } : {}),
         wait: false
       })
       store.setState((prev) => ({ ...prev, agentStatus: "running" }))
@@ -673,10 +793,23 @@ export function createSessionModel(client: DesktopClient): SessionModel {
         updateApprovalCardStatus(approvalId, decision)
       }
       appendToActive({ role: "system", text: `approval ${decision}; ready to resume` }, assignmentId)
-      store.setState((prev) => ({
-        ...prev,
-        agentStatus: decision === "approved" ? "running" : "idle"
-      }))
+      store.setState((prev) => {
+        const sessionId = typeof item.sessionId === "string" ? item.sessionId : undefined
+        const key = assignmentId
+          ? Object.entries(prev.assignments).find(([, id]) => id === assignmentId)?.[0]
+          : undefined
+        const threadId = key?.startsWith("thread:") ? key.slice("thread:".length) : undefined
+        return {
+          ...prev,
+          agentStatus: decision === "approved" ? "running" : "idle",
+          threads:
+            threadId && sessionId
+              ? prev.threads.map((thread) =>
+                  thread.id === threadId ? { ...thread, sessionId } : thread
+                )
+              : prev.threads
+        }
+      })
     }
     if (item.type === "RUN_FINISHED") {
       store.setState((prev) => ({ ...prev, agentStatus: "idle" }))

@@ -15,6 +15,7 @@ import type { AppServices } from "../services/AppLayer.ts"
 import { requireOwner } from "../services/Authorization.ts"
 import { PolicyService } from "../services/PolicyService.ts"
 import { capabilityIndex } from "../contracts/index.generated.ts"
+import { setCapabilityExecutor } from "./executor.ts"
 import { requireActor } from "./catalogue-core.ts"
 import type { CapabilityExecutionOptions, CapabilitySchema } from "./catalogue-core.ts"
 
@@ -141,3 +142,8 @@ export const executeCapability = Effect.fn("CapabilityCatalogue.executeCapabilit
 
   return yield* handler(decodedInput, actor, assignment, capabilityIndex)
 })
+
+setCapabilityExecutor((name, actorHandle, payload, options) =>
+  // oxlint-disable-next-line effecttsgo/unsafe-effect-type-assertion -- execution runs inside the AppServices layer
+  executeCapability(name, actorHandle, payload, options) as Effect.Effect<unknown, DomainError, never>
+)

@@ -178,6 +178,11 @@ export const CAPABILITY_CHANNEL_MAP = {
     actorRequired: true,
     emptyPayload: false
   },
+  "mvryks:matter:caseManager": {
+    capability: "matter.caseManager",
+    actorRequired: true,
+    emptyPayload: false
+  },
   "mvryks:matter:context": {
     capability: "matter.context",
     actorRequired: true,
@@ -461,6 +466,7 @@ export const CAPABILITY_DESKTOP_CHANNELS = [
   "mvryks:hearing:upsert",
   "mvryks:knowledge:status",
   "mvryks:matter:assign",
+  "mvryks:matter:caseManager",
   "mvryks:matter:context",
   "mvryks:matter:legalContext",
   "mvryks:matter:list",

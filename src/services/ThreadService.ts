@@ -29,6 +29,12 @@ export interface ThreadRecord {
   readonly updatedAt: string
 }
 
+export interface CaseManagerBinding {
+  readonly matterId: string
+  readonly thread: ThreadRecord
+  readonly sessionId: string | null
+}
+
 interface ThreadRow {
   readonly id: string
   readonly title: string
@@ -94,6 +100,14 @@ export class ThreadService extends Context.Service<
       actor: ActorContext,
       input: { readonly threadId: string; readonly summary: string; readonly sessionId?: string }
     ) => Effect.Effect<ThreadRecord, NotFound | Unauthorized | StorageError>
+    readonly caseManager: (
+      actor: ActorContext,
+      matterId: string
+    ) => Effect.Effect<CaseManagerBinding, NotFound | Unauthorized | ValidationFailed | StorageError>
+    readonly bindSession: (
+      actor: ActorContext,
+      input: { readonly threadId: string; readonly sessionId: string }
+    ) => Effect.Effect<ThreadRecord, NotFound | Unauthorized | ValidationFailed | StorageError>
     readonly close: (
       actor: ActorContext,
       threadId: string
@@ -343,6 +357,123 @@ export class ThreadService extends Context.Service<
         return { ...mapThread(row), summary: input.summary, sessionId, updatedAt: now }
       })
 
+      const caseManager = Effect.fn("ThreadService.caseManager")(function*(
+        actor: ActorContext,
+        matterId: string
+      ) {
+        yield* requireMatterAccess(sql, actor, matterId, "matter.caseManager")
+        return yield* sql.withTransaction(
+          Effect.gen(function*() {
+            const mappings = yield* sql<{ readonly thread_id: string }>`
+              SELECT thread_id FROM matter_case_manager WHERE matter_id = ${matterId} LIMIT 1
+            `.pipe(Effect.mapError(toStorageError("ThreadService.caseManager.mapping")))
+            const existingThreadId = mappings[0]?.thread_id
+            if (existingThreadId !== undefined) {
+              const existing = yield* sql<ThreadRow>`
+                SELECT id, title, purpose, scope, matter_ids_json, agent_profile, session_id, summary, active,
+                       created_by, created_at, updated_at
+                FROM threads WHERE id = ${existingThreadId} AND active = 1 LIMIT 1
+              `.pipe(Effect.mapError(toStorageError("ThreadService.caseManager.thread")))
+              const row = existing[0]
+              if (row) {
+                return {
+                  matterId,
+                  thread: mapThread(row),
+                  sessionId: row.session_id
+                } satisfies CaseManagerBinding
+              }
+            }
+
+            const threadId = makeId("thr")
+            const now = new Date().toISOString()
+            yield* sql`
+              INSERT INTO threads (
+                id, title, purpose, scope, matter_ids_json, agent_profile, session_id, summary, active,
+                created_by, created_at, updated_at
+              ) VALUES (
+                ${threadId}, 'Case manager', 'planning', 'single_matter', ${JSON.stringify([matterId])},
+                'maverick-legal', ${null}, '', 1, ${actor.userId}, ${now}, ${now}
+              )
+            `.pipe(Effect.mapError(toStorageError("ThreadService.caseManager.create")))
+            yield* sql`
+              INSERT OR IGNORE INTO thread_matters (thread_id, matter_id, created_at)
+              VALUES (${threadId}, ${matterId}, ${now})
+            `.pipe(Effect.mapError(toStorageError("ThreadService.caseManager.link")))
+            if (existingThreadId !== undefined) {
+              yield* sql`
+                UPDATE matter_case_manager SET thread_id = ${threadId}, updated_at = ${now}
+                WHERE matter_id = ${matterId}
+              `.pipe(Effect.mapError(toStorageError("ThreadService.caseManager.rebind")))
+            } else {
+              yield* sql`
+                INSERT INTO matter_case_manager (matter_id, thread_id, created_by, created_at, updated_at)
+                VALUES (${matterId}, ${threadId}, ${actor.userId}, ${now}, ${now})
+              `.pipe(Effect.mapError(toStorageError("ThreadService.caseManager.insert")))
+            }
+            yield* audit.append({
+              actorUserId: actor.userId,
+              performerKind: actor.performerKind,
+              matterId,
+              action: existingThreadId !== undefined ? "matter.case_manager_rebound" : "matter.case_manager_created",
+              subjectKind: "Thread",
+              subjectId: threadId,
+              detail: { matterId, previousThreadId: existingThreadId ?? null, threadId }
+            })
+            return {
+              matterId,
+              thread: {
+                id: threadId,
+                title: "Case manager",
+                purpose: "planning",
+                scope: "single_matter",
+                matterIds: [matterId],
+                agentProfile: "maverick-legal",
+                sessionId: null,
+                summary: "",
+                active: true,
+                createdBy: actor.userId,
+                createdAt: now,
+                updatedAt: now
+              },
+              sessionId: null
+            } satisfies CaseManagerBinding
+          })
+        ).pipe(
+          Effect.mapError((err) =>
+            err instanceof StorageError ? err : toStorageError("ThreadService.caseManager.tx")(err)
+          )
+        )
+      })
+
+      const bindSession = Effect.fn("ThreadService.bindSession")(function*(actor: ActorContext, input: {
+        readonly threadId: string
+        readonly sessionId: string
+      }) {
+        const sessionId = input.sessionId.trim()
+        if (!sessionId) {
+          return yield* new ValidationFailed({ field: "sessionId", reason: "A session id is required" })
+        }
+        const row = yield* load(input.threadId)
+        yield* requireThreadAccess(actor, row, "thread.bindSession")
+        if (row.session_id === sessionId) {
+          return mapThread(row)
+        }
+        const now = new Date().toISOString()
+        yield* sql`
+          UPDATE threads SET session_id = ${sessionId}, updated_at = ${now} WHERE id = ${row.id}
+        `.pipe(Effect.mapError(toStorageError("ThreadService.bindSession")))
+        yield* audit.append({
+          actorUserId: actor.userId,
+          performerKind: actor.performerKind,
+          matterId: row.matter_ids_json === "[]" ? null : (JSON.parse(row.matter_ids_json) as ReadonlyArray<string>)[0] ?? null,
+          action: "thread.session_bound",
+          subjectKind: "Thread",
+          subjectId: row.id,
+          detail: { previousSessionId: row.session_id, sessionId }
+        })
+        return { ...mapThread(row), sessionId, updatedAt: now }
+      })
+
       const close = Effect.fn("ThreadService.close")(function*(actor: ActorContext, threadId: string) {
         const row = yield* load(threadId)
         if (actor.role !== "owner" && row.created_by !== actor.userId) {
@@ -359,7 +490,7 @@ export class ThreadService extends Context.Service<
         return { ...mapThread(row), active: false, updatedAt: now }
       })
 
-      return ThreadService.of({ create, list, get, linkMatter, updateSummary, close })
+      return ThreadService.of({ create, list, get, linkMatter, updateSummary, caseManager, bindSession, close })
     })
   )
 }

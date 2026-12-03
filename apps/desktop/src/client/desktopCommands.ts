@@ -1,6 +1,5 @@
 import type { MvryksBridge } from "../../shared/ipc"
 import {
-  CAPABILITY_COMMANDS,
   capabilityCommand,
   capabilityEmptyCommand,
   type CapabilityCommandName
@@ -20,6 +19,3 @@ export const createDesktopCommands = (bridge: MvryksBridge): DesktopCommands => 
   },
   empty: <Output = unknown>(name: CapabilityCommandName) => capabilityEmptyCommand<Output>(bridge, name)()
 })
-
-export const isCapabilityCommandName = (name: string): name is CapabilityCommandName =>
-  Object.prototype.hasOwnProperty.call(CAPABILITY_COMMANDS, name)

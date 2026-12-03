@@ -10,7 +10,7 @@ A spec pack is the only implementation input for its item. It must be self-conta
 
 ## Required sections
 
-1. **Title, owner, readiness, prerequisites.**
+1. **Title, owner, readiness, prerequisites, and baseline commit/date.**
 2. **Dune boundary and feature ownership.** What this item owns, what it consumes, and which boundary must not move.
 3. **Decision IDs and canonical section links.** Traceability tags only. A spec that needs a rule from the architecture restates the rule locally.
 4. **Capabilities/contracts, permissions, state ownership.** Exact names, owner-only/agent rules, and which feature writes which state.
@@ -22,6 +22,7 @@ A spec pack is the only implementation input for its item. It must be self-conta
 
 ## Rules
 
+- **Record the baseline.** Each spec must name the commit or date it was written against. The implementing session must re-check that baseline before starting; if material files changed, update the spec first.
 - The architecture owns invariants and contracts; the spec owns implementation detail.
 - Do not copy whole architecture sections. Quote only the rule the implementer needs, then link.
 - Do not require the decision history. If a historical fact matters, restate it.

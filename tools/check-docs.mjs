@@ -336,7 +336,7 @@ for (const id of mdCards.keys()) {
   specsPresent += 1
   const spec = read(specPath)
   if (!new RegExp(`^#\\s+${id}\\b`, "m").test(spec)) fail(`docs/specs/${id}.md: missing ${id} title`)
-  for (const field of ["**Owner:**", "**Readiness:**", "**Prerequisites:**"]) {
+  for (const field of ["**Owner:**", "**Readiness:**", "**Prerequisites:**", "**Baseline:**"]) {
     if (!spec.includes(field)) fail(`docs/specs/${id}.md: missing ${field}`)
   }
   for (const section of requiredSpecSections) {

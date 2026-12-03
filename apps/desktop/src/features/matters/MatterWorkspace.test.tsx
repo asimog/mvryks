@@ -37,8 +37,9 @@ describe("Step 4: MatterWorkspace, Documents, Editor and ReviewTables features",
       expect(calls.filter((call) => call.channel === capabilityChannel("document.register"))).toHaveLength(2)
     })
 
-    fireEvent.click(screen.getByRole("button", { name: "PDF" }))
     await waitFor(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Files & Documents" }))
+      fireEvent.click(screen.getByRole("button", { name: "PDF" }))
       expect(calls.some((call) => call.channel === capabilityChannel("document.exportPdf"))).toBe(true)
     })
 

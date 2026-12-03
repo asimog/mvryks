@@ -721,24 +721,8 @@ export const ProviderCredentialRemoveInputSchema = Schema.Struct({
   sharedAgentDir: Schema.optional(Schema.String)
 })
 
-export const LegalContextFieldsSchema = Schema.Struct({
-  jurisdiction: Schema.optional(Schema.NullOr(Schema.String)),
-  governingLaw: Schema.optional(Schema.NullOr(Schema.String)),
-  practiceArea: Schema.optional(Schema.NullOr(Schema.String)),
-  matterType: Schema.optional(Schema.NullOr(Schema.String)),
-  forum: Schema.optional(Schema.NullOr(Schema.String)),
-  skills: Schema.optional(Schema.Array(Schema.String)),
-  toolPrefixes: Schema.optional(Schema.Array(Schema.String))
-})
-
 export const MatterResolveContextInputSchema = Schema.Struct({
-  matterId: Schema.optional(Schema.NullOr(Schema.String)),
-  legalRecords: Schema.optional(LegalContextFieldsSchema),
-  matterConfig: Schema.optional(LegalContextFieldsSchema),
-  firmPolicies: Schema.optional(LegalContextFieldsSchema),
-  lawyerProfile: Schema.optional(LegalContextFieldsSchema),
-  extensionDefaults: Schema.optional(LegalContextFieldsSchema),
-  agentSuggestions: Schema.optional(LegalContextFieldsSchema)
+  matterId: Schema.optional(Schema.NullOr(Schema.String))
 })
 
 export const AgentPromptInputSchema = Schema.Struct({

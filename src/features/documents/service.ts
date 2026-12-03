@@ -512,6 +512,19 @@ export class DocumentService extends Context.Service<
           return { absPath: resolvedFile, relativePath: portable }
         })
 
+      const mergeSnapshotPath = (workspaceRoot: string, mergeId: string) =>
+        Effect.gen(function*() {
+          const mergesDir = path.resolve(workspaceRoot, ".mvryks", "merges")
+          const snapshotPath = path.resolve(mergesDir, `${mergeId}.bin`)
+          if (!snapshotPath.startsWith(`${mergesDir}${path.sep}`)) {
+            return yield* new ValidationFailed({
+              field: "mergeId",
+              reason: "Invalid merge id"
+            })
+          }
+          return { mergesDir, snapshotPath }
+        })
+
       const statAndHash = (absPath: string) =>
         Effect.gen(function*() {
           const exists = yield* fs.exists(absPath).pipe(Effect.mapError(toStorageError("DocumentService.exists")))
@@ -1878,9 +1891,28 @@ export class DocumentService extends Context.Service<
           })
         }
 
+        const sourceSnapshot = yield* readDocumentBytes(actor, source.docRow.id)
+        const sourceBytesSha256 = sha256Hex(sourceSnapshot.bytes)
+        if (sourceBytesSha256 !== sourceLatest.sha256) {
+          return yield* new FileConflict({
+            documentId: source.docRow.id,
+            relativePath: source.docRow.relative_path,
+            expectedSha256: sourceLatest.sha256,
+            actualSha256: sourceBytesSha256
+          })
+        }
+
         const mergeId = makeId("dmg")
         const now = new Date().toISOString()
         const summary = input.summary?.trim() ?? ""
+        const ws = yield* workspace.getWorkspace
+        const { mergesDir, snapshotPath } = yield* mergeSnapshotPath(ws.rootPath, mergeId)
+        yield* fs
+          .makeDirectory(mergesDir, { recursive: true })
+          .pipe(Effect.mapError(toStorageError("DocumentService.proposeMerge.snapshotDir")))
+        yield* fs
+          .writeFile(snapshotPath, sourceSnapshot.bytes)
+          .pipe(Effect.mapError(toStorageError("DocumentService.proposeMerge.snapshot")))
 
         yield* sql
           .withTransaction(
@@ -1917,7 +1949,8 @@ export class DocumentService extends Context.Service<
           .pipe(
             Effect.mapError((err) =>
               err instanceof StorageError ? err : toStorageError("DocumentService.proposeMerge.tx")(err)
-            )
+            ),
+            Effect.onError(() => Effect.ignore(fs.remove(snapshotPath)))
           )
 
         return {
@@ -1962,7 +1995,7 @@ export class DocumentService extends Context.Service<
             reason: `Merge "${row.id}" is already "${row.status}"`
           })
         }
-        const sourceSnap = yield* readDocumentBytes(actor, row.source_document_id)
+        const source = yield* findDocAndLatest(actor, row.source_document_id, "document.applyMerge")
         const targetLatest = target.versionRows[0]
         if (!targetLatest) {
           return yield* new NotFound({ entity: "DocumentVersion", id: row.target_document_id })
@@ -1979,10 +2012,34 @@ export class DocumentService extends Context.Service<
           })
         }
 
+        const ws = yield* workspace.getWorkspace
+        const { snapshotPath } = yield* mergeSnapshotPath(ws.rootPath, row.id)
+        const snapshotExists = yield* fs.exists(snapshotPath).pipe(Effect.orElseSucceed(() => false))
+        if (!snapshotExists) {
+          return yield* new FileConflict({
+            documentId: source.docRow.id,
+            relativePath: source.docRow.relative_path,
+            expectedSha256: row.source_sha256,
+            actualSha256: ""
+          })
+        }
+        const snapshotBytes = yield* fs
+          .readFile(snapshotPath)
+          .pipe(Effect.mapError(toStorageError("DocumentService.applyMerge.snapshot")))
+        const snapshotSha256 = sha256Hex(snapshotBytes)
+        if (snapshotSha256 !== row.source_sha256) {
+          return yield* new FileConflict({
+            documentId: source.docRow.id,
+            relativePath: source.docRow.relative_path,
+            expectedSha256: row.source_sha256,
+            actualSha256: snapshotSha256
+          })
+        }
+
         const version = yield* commitNewVersion(actor, {
           documentId: target.docRow.id,
           expectedSha256: input.expectedTargetSha256,
-          newBytes: sourceSnap.bytes,
+          newBytes: snapshotBytes,
           source: `merge:${row.id}`,
           ...(input.assignment !== undefined ? { assignment: input.assignment } : {}),
           ...(input.approvalId !== undefined ? { approvalId: input.approvalId } : {})
@@ -2023,6 +2080,8 @@ export class DocumentService extends Context.Service<
               err instanceof StorageError ? err : toStorageError("DocumentService.applyMerge.tx")(err)
             )
           )
+
+        yield* Effect.ignore(fs.remove(snapshotPath))
 
         return {
           merge: mapMerge({
@@ -2094,6 +2153,8 @@ export class DocumentService extends Context.Service<
             reason: `Merge "${row.id}" is already "${row.status}"`
           })
         }
+        const ws = yield* workspace.getWorkspace
+        const { snapshotPath } = yield* mergeSnapshotPath(ws.rootPath, row.id)
         const now = new Date().toISOString()
         const reason = input.reason?.trim() ?? ""
         yield* sql
@@ -2126,6 +2187,8 @@ export class DocumentService extends Context.Service<
               err instanceof StorageError ? err : toStorageError("DocumentService.rejectMerge.tx")(err)
             )
           )
+
+        yield* Effect.ignore(fs.remove(snapshotPath))
 
         return mapMerge({
           ...row,

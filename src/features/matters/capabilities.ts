@@ -122,13 +122,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
         .resolveContext({
           actorHandle: requireActor(actor, "matter.resolveContext").handle,
           ...(input.matterId !== undefined ? { matterId: input.matterId } : {}),
-          ...(assignment !== undefined ? { assignment } : {}),
-          ...(input.legalRecords !== undefined ? { legalRecords: input.legalRecords } : {}),
-          ...(input.matterConfig !== undefined ? { matterConfig: input.matterConfig } : {}),
-          ...(input.firmPolicies !== undefined ? { firmPolicies: input.firmPolicies } : {}),
-          ...(input.lawyerProfile !== undefined ? { lawyerProfile: input.lawyerProfile } : {}),
-          ...(input.extensionDefaults !== undefined ? { extensionDefaults: input.extensionDefaults } : {}),
-          ...(input.agentSuggestions !== undefined ? { agentSuggestions: input.agentSuggestions } : {})
+          ...(assignment !== undefined ? { assignment } : {})
         })
         .pipe(Effect.map((out) => ({ ...out })))
     )

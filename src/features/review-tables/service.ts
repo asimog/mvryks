@@ -267,37 +267,48 @@ export class ReviewTableService extends Context.Service<
             })
           }
         }
-        yield* sql`
-          INSERT INTO review_tables (
-            id, matter_id, title, table_kind, schema_json, source_kind, source_ref, status,
-            created_by, created_at, updated_at
-          ) VALUES (
-            ${id}, ${matter.id}, ${title}, ${input.tableKind?.trim() || "general"},
-            ${JSON.stringify(input.schema ?? { columns: [] })}, ${sourceKind}, ${input.sourceRef?.trim() || null},
-            'draft', ${actor.userId}, ${now}, ${now}
+        const rows = yield* sql
+          .withTransaction(
+            Effect.gen(function*() {
+              yield* sql`
+                INSERT INTO review_tables (
+                  id, matter_id, title, table_kind, schema_json, source_kind, source_ref, status,
+                  created_by, created_at, updated_at
+                ) VALUES (
+                  ${id}, ${matter.id}, ${title}, ${input.tableKind?.trim() || "general"},
+                  ${JSON.stringify(input.schema ?? { columns: [] })}, ${sourceKind}, ${input.sourceRef?.trim() || null},
+                  'draft', ${actor.userId}, ${now}, ${now}
+                )
+              `
+              const createdRows: Array<ReviewRowRecord> = []
+              for (const [index, row] of (input.rows ?? []).entries()) {
+                createdRows.push(yield* insertRow({
+                  tableId: id,
+                  rowNo: index + 1,
+                  cells: row.cells,
+                  provenance: row.provenance ?? [],
+                  status: row.status ?? "unreviewed",
+                  confidence: row.confidence ?? null,
+                  actor
+                }))
+              }
+              yield* audit.append({
+                actorUserId: actor.userId,
+                performerKind: actor.performerKind,
+                matterId: matter.id,
+                action: "reviewTable.created",
+                subjectKind: "ReviewTable",
+                subjectId: id,
+                detail: { title, tableKind: input.tableKind ?? "general", rows: createdRows.length, sourceKind }
+              })
+              return createdRows
+            })
           )
-        `.pipe(Effect.mapError(toStorageError("ReviewTableService.create")))
-        const rows: Array<ReviewRowRecord> = []
-        for (const [index, row] of (input.rows ?? []).entries()) {
-          rows.push(yield* insertRow({
-            tableId: id,
-            rowNo: index + 1,
-            cells: row.cells,
-            provenance: row.provenance ?? [],
-            status: row.status ?? "unreviewed",
-            confidence: row.confidence ?? null,
-            actor
-          }))
-        }
-        yield* audit.append({
-          actorUserId: actor.userId,
-          performerKind: actor.performerKind,
-          matterId: matter.id,
-          action: "reviewTable.created",
-          subjectKind: "ReviewTable",
-          subjectId: id,
-          detail: { title, tableKind: input.tableKind ?? "general", rows: rows.length, sourceKind }
-        })
+          .pipe(
+            Effect.mapError((err) =>
+              err instanceof StorageError ? err : toStorageError("ReviewTableService.create.tx")(err)
+            )
+          )
         return {
           id,
           matterId: matter.id,

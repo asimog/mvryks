@@ -84,12 +84,6 @@ export interface AssembleContextInput {
   readonly threadId?: string | null
   readonly purpose?: ContextPurpose
   readonly matterIds?: ReadonlyArray<string>
-  readonly legalRecords?: ContextFields
-  readonly matterConfig?: ContextFields
-  readonly firmPolicies?: ContextFields
-  readonly lawyerProfile?: ContextFields
-  readonly extensionDefaults?: ContextFields
-  readonly agentSuggestions?: ContextFields
 }
 
 interface MatterRow {
@@ -163,8 +157,6 @@ const buildPurposeGuidance = (purpose: ContextPurpose): string => {
       return "General discipline: Confirm unresolved jurisdiction or governing law before substantive legal analysis."
   }
 }
-
-const EMPTY_FIELDS: ContextFields = {}
 
 export interface FirmPolicyRow {
   readonly fields_json: string
@@ -490,28 +482,16 @@ export class ContextAssembler extends Context.Service<
         const profileSkills = profile ? (JSON.parse(profile.default_skills_json) as ReadonlyArray<string>) : []
 
         const primaryMatterFields = primary ? yield* matterFields(primary) : null
-        const legalFields: ContextFields = {
-          ...(primaryMatterFields?.fields),
-          ...(input.legalRecords ?? EMPTY_FIELDS)
-        }
-        const matterConfig: ContextFields = {
-          ...(primary ? yield* matterConfigFields(primary) : {}),
-          ...(input.matterConfig ?? EMPTY_FIELDS)
-        }
-        const firmFields: ContextFields = {
-          ...(yield* firmPolicyFields(primary, primaryMatterFields?.practiceAreaSlugs ?? [])),
-          ...(input.firmPolicies ?? EMPTY_FIELDS)
-        }
-        const lawyerFields: ContextFields = {
-          ...(yield* lawyerProfileFields(actor.userId)),
-          ...(input.lawyerProfile ?? EMPTY_FIELDS)
-        }
+        const legalFields: ContextFields = primaryMatterFields?.fields ?? {}
+        const matterConfig: ContextFields = primary ? yield* matterConfigFields(primary) : {}
+        const firmFields: ContextFields = yield* firmPolicyFields(
+          primary,
+          primaryMatterFields?.practiceAreaSlugs ?? []
+        )
+        const lawyerFields: ContextFields = yield* lawyerProfileFields(actor.userId)
         const extension = yield* extensionDefaults
-        const extensionFields: ContextFields = {
-          ...extension.fields,
-          ...(input.extensionDefaults ?? EMPTY_FIELDS)
-        }
-        const agentFields = input.agentSuggestions ?? {}
+        const extensionFields: ContextFields = extension.fields
+        const agentFields: ContextFields = {}
 
         const resolve = (key: keyof ContextFields): FieldResolution =>
           pick([

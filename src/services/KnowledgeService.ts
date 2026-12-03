@@ -269,14 +269,21 @@ export class KnowledgeService extends Context.Service<
         if (matterId) {
           yield* requireMatterAccess(sql, input.actor, matterId, "knowledge.status")
         }
+        const scopeUserId = input.actor.role === "owner" ? null : input.actor.userId
         const docs = yield* sql<{ readonly count: number }>`
-          SELECT COUNT(*) AS count FROM knowledge_documents
-          WHERE (${matterId} IS NULL OR matter_id = ${matterId})
+          SELECT COUNT(*) AS count FROM knowledge_documents d
+          WHERE (${matterId} IS NULL OR d.matter_id = ${matterId})
+            AND (${scopeUserId} IS NULL OR d.matter_id IN (
+              SELECT matter_id FROM matter_assignments WHERE user_id = ${scopeUserId}
+            ))
         `.pipe(Effect.mapError(toStorageError("KnowledgeService.status.documents")))
         const chunks = yield* sql<{ readonly count: number }>`
           SELECT COUNT(*) AS count FROM knowledge_chunks c
           JOIN knowledge_documents d ON d.id = c.knowledge_document_id
           WHERE (${matterId} IS NULL OR d.matter_id = ${matterId})
+            AND (${scopeUserId} IS NULL OR d.matter_id IN (
+              SELECT matter_id FROM matter_assignments WHERE user_id = ${scopeUserId}
+            ))
         `.pipe(Effect.mapError(toStorageError("KnowledgeService.status.chunks")))
         const providerId = yield* providerOr()
         return {

@@ -3,7 +3,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import type { TrustedAssignmentContext } from "../../domain/assignment.ts"
 import { NotFound, StorageError, Unauthorized, ValidationFailed } from "../../domain/errors.ts"
-import { ContextAssembler, CONTEXT_TIERS, type ContextFields } from "../../services/ContextAssembler.ts"
+import { ContextAssembler, CONTEXT_TIERS } from "../../services/ContextAssembler.ts"
 
 /**
  * Backwards-compatible resolver facade over ContextAssembler. No jurisdiction or practice-area
@@ -14,21 +14,10 @@ export const CONTEXT_PRECEDENCE_ORDER = CONTEXT_TIERS
 
 export type ContextSourceTier = (typeof CONTEXT_PRECEDENCE_ORDER)[number]
 
-export interface LegalContextFieldsInput extends ContextFields {
-  readonly skills?: ReadonlyArray<string> | undefined
-  readonly toolPrefixes?: ReadonlyArray<string> | undefined
-}
-
 export interface ResolveLegalContextInput {
   readonly actorHandle: string
   readonly matterId?: string | null
   readonly assignment?: TrustedAssignmentContext | undefined
-  readonly legalRecords?: LegalContextFieldsInput
-  readonly matterConfig?: LegalContextFieldsInput
-  readonly firmPolicies?: LegalContextFieldsInput
-  readonly lawyerProfile?: LegalContextFieldsInput
-  readonly extensionDefaults?: LegalContextFieldsInput
-  readonly agentSuggestions?: LegalContextFieldsInput
 }
 
 export interface ResolvedFieldTrace {
@@ -92,13 +81,7 @@ export class LegalContextResolver extends Context.Service<
           actorHandle: input.actorHandle,
           ...(input.assignment !== undefined ? { assignment: input.assignment } : {}),
           purpose: "general",
-          ...(input.matterId ? { matterIds: [input.matterId] } : {}),
-          ...(input.legalRecords !== undefined ? { legalRecords: input.legalRecords } : {}),
-          ...(input.matterConfig !== undefined ? { matterConfig: input.matterConfig } : {}),
-          ...(input.firmPolicies !== undefined ? { firmPolicies: input.firmPolicies } : {}),
-          ...(input.lawyerProfile !== undefined ? { lawyerProfile: input.lawyerProfile } : {}),
-          ...(input.extensionDefaults !== undefined ? { extensionDefaults: input.extensionDefaults } : {}),
-          ...(input.agentSuggestions !== undefined ? { agentSuggestions: input.agentSuggestions } : {})
+          ...(input.matterId ? { matterIds: [input.matterId] } : {})
         })
         const missing: Array<MissingContextPrompt> = assembled.clarifications.map((entry) => ({
           field: entry.field,

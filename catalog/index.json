@@ -3,7 +3,7 @@
   "generatedBy": "tools/generate-capabilities.mjs",
   "capabilityCount": 184,
   "namesSha256": "06a4277572cdfab257bab7a53966e3f1ba039a0d033e0667a77a0e7916eb410f",
-  "schemasSha256": "281cb49a048f920f5dbe0a44f7b04849a572f06588244edbd5f0006d4ead43e8",
+  "schemasSha256": "adae62abee2cd222c24fd4a227fff1d60d37b0fe672bdbeafb9c2917cd6d8032",
   "capabilities": [
     {
       "name": "actor.createStaff",
@@ -3292,15 +3292,9 @@
       "cliAlias": "mvryks call matter.resolveContext",
       "mcpExposedByDefault": true,
       "inputFields": [
-        "matterId",
-        "legalRecords",
-        "matterConfig",
-        "firmPolicies",
-        "lawyerProfile",
-        "extensionDefaults",
-        "agentSuggestions"
+        "matterId"
       ],
-      "contractSha256": "97aa9047cfc6630ed371f597dfeb454209dc0662c34084f5d0a6297087569e3b"
+      "contractSha256": "936fc4725276d06dae40b60a207a9f0c3e6ee691379ce0658431ae8c09572d26"
     },
     {
       "name": "matter.setLegalContext",

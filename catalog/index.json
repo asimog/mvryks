@@ -1,9 +1,9 @@
 {
   "version": 1,
   "generatedBy": "tools/generate-capabilities.mjs",
-  "capabilityCount": 183,
-  "namesSha256": "d7cedfd79f78d5ac552dfc4debce724f2440ffc862c0fe23ac6c74ed3e4c6ea9",
-  "schemasSha256": "bd02f571c56e18c5434463fed4a5ef661f69d92cdb0b433b045b90110321549b",
+  "capabilityCount": 184,
+  "namesSha256": "06a4277572cdfab257bab7a53966e3f1ba039a0d033e0667a77a0e7916eb410f",
+  "schemasSha256": "281cb49a048f920f5dbe0a44f7b04849a572f06588244edbd5f0006d4ead43e8",
   "capabilities": [
     {
       "name": "actor.createStaff",
@@ -2107,6 +2107,7 @@
       "errorTags": [
         "Unauthorized",
         "NotFound",
+        "ApprovalRequired",
         "ValidationFailed",
         "StorageError"
       ],
@@ -3181,6 +3182,38 @@
       "contractSha256": "a9434eb77dac82376ec783c405d3a0023afda5eab1b2d7a385d3fbb1478d31dc"
     },
     {
+      "name": "matter.proposeLegalContext",
+      "category": "matter",
+      "description": "Propose a complete matter legal-context snapshot for human owner approval",
+      "permissions": {
+        "actorRequired": true,
+        "ownerOnly": false,
+        "approvalRequired": false
+      },
+      "actorRequired": true,
+      "ownerOnly": false,
+      "errorTags": [
+        "NotFound",
+        "Unauthorized",
+        "ValidationFailed",
+        "StorageError"
+      ],
+      "executionType": "sync",
+      "supportsCancellation": false,
+      "cliAlias": "mvryks call matter.proposeLegalContext",
+      "mcpExposedByDefault": true,
+      "inputFields": [
+        "matterId",
+        "jurisdictions",
+        "governingLaws",
+        "forums",
+        "matterTypeId",
+        "practiceAreaIds",
+        "rationale"
+      ],
+      "contractSha256": "1e8df0e25cea8ddb3ab15083a05c56753b6b7c6c450141eca2e50f9913063e9a"
+    },
+    {
       "name": "matter.read_document",
       "category": "matter",
       "description": "Read a tracked matter document via the file broker",
@@ -3275,11 +3308,11 @@
       "description": "Set a Matter's matter type, practice areas, jurisdictions, governing laws, and forums",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "ownerOnly": true,
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "ownerOnly": true,
       "errorTags": [
         "NotFound",
         "Unauthorized",

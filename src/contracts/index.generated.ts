@@ -121,6 +121,7 @@ export const MCP_SAFE_TOOLS: ReadonlyArray<McpToolProjection> = [
   { tool: "matter_list_assigned_files", capability: "matter.list_assigned_files" },
   { tool: "matter_open", capability: "matter.open" },
   { tool: "matter_propose_document_change", capability: "matter.propose_document_change" },
+  { tool: "matter_propose_legal_context", capability: "matter.proposeLegalContext" },
   { tool: "matter_read_document", capability: "matter.read_document" },
   { tool: "matter_read_evidence", capability: "matter.read_evidence" },
   { tool: "matter_resolve_context", capability: "matter.resolveContext" },

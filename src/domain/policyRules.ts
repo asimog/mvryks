@@ -21,6 +21,7 @@ export const LEGAL_ALLOWED_PREFIXES = [
   "matter.summarize",
   "matter.folder",
   "matter.legalContext.get",
+  "matter.proposeLegalContext",
   "note.add",
   "note.list",
   "task.list",
@@ -81,7 +82,6 @@ export const LEGAL_ALLOWED_PREFIXES = [
   "workspaceSession.",
   "task.listAll",
   "jobs.submitWorker",
-  "matter.setLegalContext",
   "matter.practiceAreas.set",
   "today.queue",
   "workspace.status"
@@ -182,6 +182,7 @@ export const ALWAYS_DENIED_FOR_AGENTS = [
   "customField.deactivate",
   "customField.acceptSuggestion",
   "reviewTable.approve",
+  "matter.setLegalContext",
   "matterType.create",
   "matterType.update",
   "matterType.deactivate",

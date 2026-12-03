@@ -11,6 +11,12 @@ import { requireMatterAccess, requireOwner } from "../../services/Authorization.
 
 export type ReviewRowStatus = "unreviewed" | "in_review" | "accepted" | "rejected" | "flagged"
 
+const AGENT_WRITABLE_ROW_STATUSES: ReadonlySet<ReviewRowStatus> = new Set([
+  "unreviewed",
+  "in_review",
+  "flagged"
+])
+
 export interface ReviewTableRecord {
   readonly id: string
   readonly matterId: string
@@ -247,6 +253,20 @@ export class ReviewTableService extends Context.Service<
         const id = makeId("rtb")
         const now = new Date().toISOString()
         const sourceKind: "user" | "agent" | "extension" = actor.performerKind === "agent" ? "agent" : "user"
+        for (const row of input.rows ?? []) {
+          if (actor.performerKind === "agent" && !AGENT_WRITABLE_ROW_STATUSES.has(row.status ?? "unreviewed")) {
+            return yield* new ValidationFailed({
+              field: "rows.status",
+              reason: `Agent-generated table rows cannot use status "${row.status ?? "unreviewed"}"`
+            })
+          }
+          if (actor.performerKind === "agent" && (row.provenance ?? []).length === 0) {
+            return yield* new ValidationFailed({
+              field: "rows.provenance",
+              reason: "Agent-generated table rows must preserve source provenance"
+            })
+          }
+        }
         yield* sql`
           INSERT INTO review_tables (
             id, matter_id, title, table_kind, schema_json, source_kind, source_ref, status,
@@ -259,12 +279,6 @@ export class ReviewTableService extends Context.Service<
         `.pipe(Effect.mapError(toStorageError("ReviewTableService.create")))
         const rows: Array<ReviewRowRecord> = []
         for (const [index, row] of (input.rows ?? []).entries()) {
-          if (actor.performerKind === "agent" && (row.provenance ?? []).length === 0) {
-            return yield* new ValidationFailed({
-              field: "rows.provenance",
-              reason: "Agent-generated table rows must preserve source provenance"
-            })
-          }
           rows.push(yield* insertRow({
             tableId: id,
             rowNo: index + 1,
@@ -334,11 +348,19 @@ export class ReviewTableService extends Context.Service<
         readonly confidence?: string
       }) {
         const table = yield* loadTable(actor, input.tableId)
-        if (actor.performerKind === "agent" && (input.provenance ?? []).length === 0) {
-          return yield* new ValidationFailed({
-            field: "provenance",
-            reason: "Agent-generated table rows must preserve source provenance"
-          })
+        if (actor.performerKind === "agent") {
+          if (!AGENT_WRITABLE_ROW_STATUSES.has(input.status ?? "unreviewed")) {
+            return yield* new ValidationFailed({
+              field: "status",
+              reason: `Agent-generated table rows cannot use status "${input.status ?? "unreviewed"}"`
+            })
+          }
+          if ((input.provenance ?? []).length === 0) {
+            return yield* new ValidationFailed({
+              field: "provenance",
+              reason: "Agent-generated table rows must preserve source provenance"
+            })
+          }
         }
         const nextRowNo = (table.rows.at(-1)?.rowNo ?? 0) + 1
         const row = yield* insertRow({
@@ -383,6 +405,21 @@ export class ReviewTableService extends Context.Service<
         if (!row) return yield* new NotFound({ entity: "ReviewTableRow", id: input.rowId })
         const tableRow = yield* loadTableRow(row.table_id)
         yield* requireMatterAccess(sql, actor, tableRow.matter_id, "reviewTable.updateRow")
+
+        if (actor.performerKind === "agent") {
+          if (row.status === "accepted" || row.status === "rejected") {
+            return yield* new ValidationFailed({
+              field: "status",
+              reason: `Agent cannot modify a row with status "${row.status}"`
+            })
+          }
+          if (!AGENT_WRITABLE_ROW_STATUSES.has(input.status ?? row.status)) {
+            return yield* new ValidationFailed({
+              field: "status",
+              reason: `Agent-updated rows cannot use status "${input.status ?? row.status}"`
+            })
+          }
+        }
 
         const comments = JSON.parse(row.comments_json) as Array<unknown>
         if (input.comment?.trim()) {

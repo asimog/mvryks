@@ -1,26 +1,25 @@
-# Maverick — Phase D Decision Register
+# Maverick — Decision History
 
 **Date:** 2026-12-03  
-**Status:** Phase D planning artifact — adoption pending owner approval  
-**Purpose:** Record the full reasoning behind all 45 Phase D architectural decisions: final answer, alternatives, trade-offs, evidence, consequences, and reopen conditions.  
-**Companion documents:**
+**Status:** Optional history. Not normative and not required reading.  
+**Purpose:** Preserve the reasoning behind accepted decisions `D-01`–`D-57`: final answer, alternatives, trade-offs, evidence, consequences, and reopen conditions.  
+**Normative architecture:** [`../architecture.md`](../architecture.md)  
+**Execution order:** [`../feature-map.md`](../feature-map.md)  
+**Deviations:** [`../exceptions.md`](../exceptions.md)  
+**Evidence:** [`exploration-report.md`](exploration-report.md)
 
-- `docs/architecture/phase-d-exploration-report.md` — reasoning/evidence report
-- `docs/architecture/phase-d-canonical-architecture.md` — target architecture
-- `docs/architecture/phase-d-sequential-feature-map.md` — ordered execution plan
-- `docs/architecture/architecture-exceptions.md` — controlled deviations from these decisions
-
-> This register is the written baseline that future audits and implementation proposals check against. A proposal that conflicts with an accepted decision is either wrong or requires an approved architecture exception.
+> This is a historical record. The architecture is the only authority. If a spec depends on a fact here, restate it in the spec. A proposal that conflicts with an accepted decision is either wrong or requires an approved architecture exception.
 
 ---
 
-## How to Use This Register
+## How to Use This History
 
-- **Accepted** means the decision is part of the Phase D target and the Canonical Planned Architecture.
+- **Accepted** means the decision was adopted into the architecture.
 - **Superseded** means a later accepted decision replaced it.
 - **Reopen only if** states the concrete conditions that justify revisiting the decision.
 - Do not reopen a decision merely because another pattern is fashionable.
-- If a proposal needs to violate an invariant, use `architecture-exceptions.md`.
+- If a proposal needs to violate an invariant, use [`../exceptions.md`](../exceptions.md).
+- If implementation still needs this reasoning, restate the needed fact in the architecture or the spec; this history may go stale.
 
 ---
 
@@ -1131,7 +1130,7 @@ Profiles: `FirmPolicy`, `LawyerProfile`, `AssignmentProfile`. Provenance recorde
 1. Authority hardening: agent legal-context write; agent review-row acceptance; approved-doc edit open.
 2. Integrity hardening: merge source pinning; atomic review-table create; knowledge status ACL.
 3. Extension correctness: canonical provider keys; `provides` materialization; skill roots; built-in registration.
-4. Thread/D11 depth: `thread:<id>` chat; `matter_case_manager`; D11 coordinator out of `Server.ts`.
+4. Thread and approval-interrupt depth: `thread:<id>` chat; `matter_case_manager`; approval interrupt/resume coordinator out of `Server.ts`.
 5. Slice 7 platform: all-feature checks; feature map; generated desktop contributions/commands; E2E skeleton.
 6. Then migrate 127 capabilities; retire duplicate surfaces; proceed to scope/legal-source/context.
 
@@ -1357,31 +1356,31 @@ These decisions were added after the read-only Effect audit and Dune ownership a
 
 **Reopen only if.** A serialized contract requires an Effect type.
 
-## D-56 — Step 7 platform and Phase 1 deprecation are explicit migration steps
+## D-56 — Feature-platform completion and the archived baseline are explicit migration steps
 
 **Status:** Accepted — refines D-45.
 
-**Final answer.** Step 7 is not complete until: all features live under `src/features/*`; `check:features` covers all features; feature map exists; generated desktop composition exists; E2E exists. After Phase D adoption, Phase 1 is archived and `AGENTS.md` points to Phase D.
+**Final answer.** Slice 7 is not complete until: all features live under `src/features/*`; `check:features` covers all features; `docs/architecture/feature-map.md` and `feature-map.json` exist; generated desktop composition exists; E2E exists. `AGENTS.md` points to `docs/architecture/README.md`; the archived baseline is historical, not authority.
 
-**Reasoning.** The current Phase 1 doc is a historical audit; keeping it authoritative regenerates stale conclusions. Step 7 is incomplete by design, not contradictory.
+**Reasoning.** Keeping an archived audit authoritative regenerates stale conclusions. Slice 7 is incomplete by design, not contradictory.
 
 **Alternatives and trade-offs.**
 
-- **A. Keep Phase 1 authoritative.** Pros: no doc change. Cons: stale baseline remains canonical. **Rejected.**
-- **B. Deprecate Phase 1 immediately.** Pros: clean. Cons: loses baseline before Phase D adoption. **Rejected.**
-- **C. Adopt Phase D, then archive Phase 1.** Pros: continuity. Cons: one adoption step. **Accepted.**
+- **A. Keep the archived audit authoritative.** Pros: no doc change. Cons: stale baseline remains canonical. **Rejected.**
+- **B. Archive the baseline immediately.** Pros: clean. Cons: loses the baseline before the current architecture is adopted. **Rejected.**
+- **C. Adopt the current architecture, then archive the baseline.** Pros: continuity. Cons: one adoption step. **Accepted.**
 
-**Evidence.** 127 capabilities in 22 legacy files; no feature map/E2E; `docs/archive/architecture/dune-phase-1-evaluation.md` embeds commit `13b5874`.
+**Evidence.** 127 capabilities in 22 legacy files; no feature map/E2E; the archived baseline audit embeds commit `13b5874`.
 
-**Consequences.** Step 7 includes platform + migration + verification; Phase 1 becomes historical.
+**Consequences.** Slice 7 includes platform + migration + verification; the archived baseline stays historical.
 
-**Reopen only if.** Phase D docs are not adopted, in which case Phase 1 remains current.
+**Reopen only if.** The current architecture is not adopted, in which case the archived baseline would remain the only baseline.
 
 ## D-57 — Central files are reduced only where ownership is mixed
 
 **Status:** Accepted — refines D-40, D-41, D-42.
 
-**Final answer.** Split `Server.ts` (D11/legacy routes), `schemas.ts` (DTO ownership), `MaverickSupervisor` (process/session/credentials), desktop `session.ts` (feature state), and `ContextAssembler` (resolver/assembler). Keep `DocumentService` large but deep; keep `AppLayer` as composition-only.
+**Final answer.** Split `Server.ts` (interrupt/legacy routes), `schemas.ts` (DTO ownership), `MaverickSupervisor` (process/session/credentials), desktop `session.ts` (feature state), and `ContextAssembler` (resolver/assembler). Keep `DocumentService` large but deep; keep `AppLayer` as composition-only.
 
 **Reasoning.** Size is not the sin; incoherence/duplicated ownership is. `DocumentService` is cohesive; `Server.ts`/`schemas.ts`/`session.ts` are accumulation zones.
 
@@ -1415,7 +1414,7 @@ These decisions are mutually consistent:
 - Contact identity, user identity, taxonomy, extension records, and context configuration each have one owner (D-49–D-53).
 - Cross-feature read models are explicit projections, not hidden SQL (D-54).
 - Effect may be used in client adapters, but no Effect type crosses the wire or renderer (D-55).
-- Step 7 platform completion precedes Phase 1 deprecation (D-56).
+- Feature-platform completion precedes treating the archived baseline as historical (D-56).
 - Central files are split only where ownership is mixed (D-57).
 
-Any proposal that adds a second registry, workflow engine, agent runtime, SQLite owner, document byte authority, or hardcoded legal taxonomy contradicts these decisions and requires an approved exception under `architecture-exceptions.md`.
+Any proposal that adds a second registry, workflow engine, agent runtime, SQLite owner, document byte authority, or hardcoded legal taxonomy contradicts these decisions and requires an approved exception under [`../exceptions.md`](../exceptions.md).

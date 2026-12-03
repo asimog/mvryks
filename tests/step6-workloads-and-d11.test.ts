@@ -24,6 +24,7 @@ import {
 import { runServiceDaemon } from "../src/service/Server.ts"
 import { ActorService } from "../src/services/ActorService.ts"
 import { makeCoreAppLayer } from "../src/services/AppLayer.ts"
+import { ApprovalService } from "../src/services/ApprovalService.ts"
 import { AssignmentProfileService } from "../src/services/AssignmentProfileService.ts"
 import { ContextAssembler } from "../src/services/ContextAssembler.ts"
 import { ExtensionRegistryService } from "../src/services/ExtensionRegistryService.ts"
@@ -800,6 +801,7 @@ describe("Step 6 Remediation: Splits, Duplicate Anchors, Atomic Fork/Merge, Veri
       const editor = yield* EditorSessionService
       const verification = yield* VerificationService
       const profiles = yield* AssignmentProfileService
+      const approvals = yield* ApprovalService
 
       yield* workspace.initWorkspace({
         firmName: "Remediation Chambers",
@@ -925,10 +927,25 @@ describe("Step 6 Remediation: Splits, Duplicate Anchors, Atomic Fork/Merge, Veri
         expectedSha256: origSha,
         targetLifecycleState: "lawyer_approved"
       })
+      const modifyApproval = yield* approvals.requestApproval(agentOwner, {
+        matterId: matter.id,
+        resource: "Document",
+        operation: "document.modify_approved",
+        targetDocId: orig.document.id,
+        targetVersion: orig.versions[0]!.versionNo,
+        contentHash: origSha,
+        policyVersion: "v1"
+      })
+      yield* approvals.decideApproval(owner, {
+        approvalId: modifyApproval.id,
+        decision: "approved",
+        rationale: "Authorize approved-document edit"
+      })
       const agentEditApproved = yield* editor.openSession(agentOwner, {
         documentId: orig.document.id,
         readOnly: false,
-        mode: "edit"
+        mode: "edit",
+        approvalId: modifyApproval.id
       })
       const editedApprovedBytes = Buffer.from("Edited approved content", "utf8")
       const saveErr = yield* Effect.flip(

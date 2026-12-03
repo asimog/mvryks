@@ -86,6 +86,7 @@ export const ALWAYS_DENIED_FOR_AGENTS = [
   "customField.deactivate",
   "customField.acceptSuggestion",
   "reviewTable.approve",
+  "matter.setLegalContext",
   "matterType.create",
   "matterType.update",
   "matterType.deactivate",

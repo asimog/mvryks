@@ -22,6 +22,7 @@ export interface OpenEditorSessionInput {
   readonly readOnly?: boolean
   readonly mode?: "view" | "edit"
   readonly approvalId?: string
+  readonly policyVersion?: string
 }
 
 export interface OpenEditorSessionResult {
@@ -84,7 +85,7 @@ export class EditorSessionService extends Context.Service<
     readonly openSession: (
       actor: ActorContext,
       input: OpenEditorSessionInput
-    ) => Effect.Effect<OpenEditorSessionResult, NotFound | Unauthorized | ValidationFailed | StorageError>
+    ) => Effect.Effect<OpenEditorSessionResult, NotFound | Unauthorized | ApprovalRequired | ValidationFailed | StorageError>
     readonly saveSessionBytes: (
       actor: ActorContext,
       input: SaveEditorSessionBytesInput
@@ -133,7 +134,8 @@ export class EditorSessionService extends Context.Service<
         const opened = yield* docs.openEditorSession(actor, {
           documentId: input.documentId,
           ...(requestedReadOnly !== undefined ? { readOnly: requestedReadOnly } : {}),
-          ...(input.approvalId !== undefined ? { approvalId: input.approvalId } : {})
+          ...(input.approvalId !== undefined ? { approvalId: input.approvalId } : {}),
+          ...(input.policyVersion !== undefined ? { policyVersion: input.policyVersion } : {})
         })
         const kind = detectEditorDocKind(opened.document.relativePath)
         if (!kind) {

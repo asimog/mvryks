@@ -2,6 +2,11 @@
 import * as Effect from "effect/Effect"
 import { defineExecutable, requireActor } from "../../capabilities/catalogue-core.ts"
 import type { CapabilityEntry } from "../../capabilities/catalogue-core.ts"
+import { ValidationFailed } from "../../domain/errors.ts"
+import { canonicalJson } from "../../extensions/canonical.ts"
+import { sha256Hex } from "../../extensions/artifact.ts"
+import { ApprovalService } from "../../services/ApprovalService.ts"
+import { AuditService } from "../../services/AuditService.ts"
 import { FileBrokerService } from "../documents/public.ts"
 import {
   matterArchiveContract,
@@ -19,6 +24,7 @@ import {
   matterListContract,
   matterOpenContract,
   matterProposeDocumentChangeContract,
+  matterProposeLegalContextContract,
   matterReadDocumentContract,
   matterReadEvidenceContract,
   matterResolveContextContract,
@@ -192,5 +198,62 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
         })
         .pipe(Effect.map((context) => ({ ...context })))
     )
+  ),
+  defineExecutable(matterProposeLegalContextContract, ({ input, actor, assignment }) =>
+    Effect.gen(function*() {
+      const proposingActor = requireActor(actor, "matter.proposeLegalContext")
+      const matters = yield* MatterService
+      const approvals = yield* ApprovalService
+      const audit = yield* AuditService
+      const hasProposedField =
+        input.jurisdictions !== undefined ||
+        input.governingLaws !== undefined ||
+        input.forums !== undefined ||
+        input.matterTypeId !== undefined ||
+        input.practiceAreaIds !== undefined
+      if (!hasProposedField) {
+        return yield* new ValidationFailed({
+          field: "proposal",
+          reason: "At least one legal-context field must be proposed"
+        })
+      }
+      const current = yield* matters.getLegalContext(proposingActor, input.matterId)
+      const proposal = {
+        jurisdictions: input.jurisdictions ?? current.jurisdictions,
+        governingLaws: input.governingLaws ?? current.governingLaws,
+        forums: input.forums ?? current.forums,
+        matterTypeId: input.matterTypeId !== undefined ? input.matterTypeId : current.matterTypeId,
+        practiceAreaIds: input.practiceAreaIds ?? current.practiceAreaIds
+      }
+      const contentHash = sha256Hex(canonicalJson({ matterId: current.matterId, proposal }))
+      const rationale = input.rationale ?? null
+      const approval = yield* approvals.requestApproval(proposingActor, {
+        assignmentId: assignment?.assignmentId ?? null,
+        workerId: assignment?.workerId ?? null,
+        matterId: current.matterId,
+        resource: "MatterLegalContext",
+        operation: "matter.setLegalContext",
+        targetDocId: null,
+        targetVersion: null,
+        contentHash,
+        policyVersion: assignment?.policyVersion ?? "v1",
+        correlationId: assignment?.correlationId ?? null,
+        capability: "matter.proposeLegalContext",
+        payloadJson: JSON.stringify({ proposal, rationale })
+      })
+      yield* audit.append({
+        actorUserId: proposingActor.userId,
+        performerKind: proposingActor.performerKind,
+        matterId: current.matterId,
+        action: "matter.legal_context_proposed",
+        subjectKind: "MatterLegalContext",
+        subjectId: current.matterId,
+        correlationId: assignment?.correlationId ?? null,
+        assignmentId: assignment?.assignmentId ?? null,
+        workerId: assignment?.workerId ?? null,
+        detail: { approvalId: approval.id, proposal, rationale, contentHash }
+      })
+      return { approval, proposal, contentHash }
+    })
   )
 ]

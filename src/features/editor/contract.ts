@@ -21,7 +21,7 @@ export const editorOpenContract: CapabilityContract<
   description: "Open a document editor session via the registry-selected adapter with read-only policy enforcement",
   inputSchema: EditorOpenInputSchema,
   outputSchema: EditorOpenOutputSchema,
-  errorTags: ["Unauthorized", "NotFound", "ValidationFailed", "StorageError"],
+  errorTags: ["Unauthorized", "NotFound", "ApprovalRequired", "ValidationFailed", "StorageError"],
   permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
   executionType: "sync",
   supportsCancellation: false,

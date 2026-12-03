@@ -1,28 +1,41 @@
-# Architecture Documentation Index
+# Maverick Architecture
 
-**Status:** Canonical Phase D documentation.  
-**Date:** 2026-12-03.
+**Status:** Current. This directory is the entrypoint for architecture, ownership, execution order, and exceptions.
 
-## Current canonical documents
+## Read in this order
 
-Read in this order:
+1. **[`architecture.md`](architecture.md)** — the only normative architecture: Dune doctrine, ownership, contracts, legal knowledge, agents, workflows, memory, documents, security, enforcement, testing.
+2. **[`feature-map.md`](feature-map.md)** — the human index: sequence, tier, readiness, prerequisites, owner, public contract, state ownership, surfaces, verification, decision tags, architecture links, spec link.
+3. **[`feature-map.json`](feature-map.json)** — the machine index for Plan Mode and coding agents.
+4. **[`exceptions.md`](exceptions.md)** — the only valid mechanism for a controlled deviation from an invariant or accepted decision.
+5. **[`../tech-stack.md`](../tech-stack.md)** — technology stack and Effect TS v4 conventions.
 
-1. **`phase-d-canonical-architecture.md`** — the target architecture blueprint: core/feature/adapter ownership, contracts, legal knowledge, agents, workflows, memory, documents, security, enforcement.
-2. **`phase-d-decision-register.md`** — the full reasoning record for every accepted decision (`D-01`–`D-57`): alternatives, trade-offs, evidence, consequences, reopen conditions.
-3. **`phase-d-sequential-feature-map.md`** — the spec-ready ordered roadmap (`FM-00.1`–`FM-28.0`), with readiness, prerequisites, owners, contracts, state, surfaces, verification, and Harvey signals.
-4. **`architecture-exceptions.md`** - the only valid mechanism for a controlled deviation from an invariant/decision.
-5. **`phase-d-exploration-report.md`** - the Phase D reasoning/evidence report: inventory, current architecture, philosophy, evidence register, scenarios A-M, simplification, Harvey benchmark, evolution plan.
-6. **`docs/tech-stack.md`** - technology stack and Effect TS v4 conventions.
+## Spec packs
 
-## Historical
+Each FM item gets one self-contained spec pack in [`../specs/`](../specs/), written when the item is next to implement. The spec pack is the only implementation input for that item. It restates the facts Plan Mode needs so the full architecture corpus is not required reading. See [`../specs/README.md`](../specs/README.md).
 
-- **`docs/archive/architecture/dune-phase-1-evaluation.md`** — historical Phase 1 baseline audit at commit `13b5874`. It is not current authority. Do not regenerate conclusions from it.
+## Optional history
+
+- [`history/exploration-report.md`](history/exploration-report.md) — evidence, inventory, verified defects, scenarios, unresolved questions.
+- [`history/decisions.md`](history/decisions.md) — accepted decision reasoning (`D-01`–`D-57`).
+- [`history/docs-restructure-report.md`](history/docs-restructure-report.md) — restructure and drift snapshot.
+
+History is not required reading and is never normative. If a spec needs a fact from history, restate it in the spec.
 
 ## Rules
 
-- The Canonical Architecture defines the target.
-- The Decision Register explains why.
-- The Feature Map defines execution order.
-- The Exception Register governs deviations.
-- The Exploration Report preserves evidence and history.
-- Only the canonical documents may drive implementation. If they conflict, the Canonical Architecture and Decision Register take precedence; record the conflict and resolve it as a decision or exception.
+- The architecture defines invariants, ownership, contracts, and enforcement.
+- The feature map defines order, readiness, prerequisites, and the ownership index.
+- The spec pack defines implementation detail for one item.
+- The exception register governs deviations.
+- History preserves evidence only.
+- Do not restate a rule in another document; link to the architecture.
+- If documents conflict, the architecture wins. Record and resolve the conflict as a decision or an exception.
+
+## Checks
+
+- `npm run check` — typecheck, lint, architecture, features, renderer, contracts, generated artifacts, tests.
+- `npm run check:docs` — documentation drift: FM IDs, D IDs, filenames, section links, readiness/status values, spec links (tooling only).
+- `npm run test:e2e` — Electron + daemon + runtime flows (target).
+
+Archived material under `docs/archive/` is historical only and is not for reading.

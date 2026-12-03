@@ -12,13 +12,14 @@ import {
 import { EditorSessionService } from "./service.ts"
 
 export const entries: ReadonlyArray<CapabilityEntry> = [
-  defineExecutable(editorOpenContract, ({ input, actor }) =>
+  defineExecutable(editorOpenContract, ({ input, actor, assignment }) =>
     EditorSessionService.use((s) =>
       s.openSession(requireActor(actor, "editor.open"), {
         documentId: input.documentId,
         ...(input.readOnly !== undefined ? { readOnly: input.readOnly } : {}),
         ...(input.mode !== undefined ? { mode: input.mode } : {}),
-        ...(input.approvalId !== undefined ? { approvalId: input.approvalId } : {})
+        ...(input.approvalId !== undefined ? { approvalId: input.approvalId } : {}),
+        policyVersion: assignment?.policyVersion ?? "v1"
       })
     )
   ),

@@ -30,6 +30,30 @@ import { Approval, DocumentVersion, Matter, MatterAssignment } from "../../domai
 
 const BrokerAssignedFilesOutputSchema = Schema.Array(BrokerAssignedFileEntrySchema)
 
+export const MatterLegalContextProposeInputSchema = Schema.Struct({
+  matterId: Schema.String,
+  jurisdictions: Schema.optional(Schema.Array(Schema.String)),
+  governingLaws: Schema.optional(Schema.Array(Schema.String)),
+  forums: Schema.optional(Schema.Array(Schema.String)),
+  matterTypeId: Schema.optional(Schema.NullOr(Schema.String)),
+  practiceAreaIds: Schema.optional(Schema.Array(Schema.String)),
+  rationale: Schema.optional(Schema.String)
+})
+
+const MatterLegalContextProposalSchema = Schema.Struct({
+  jurisdictions: Schema.Array(Schema.String),
+  governingLaws: Schema.Array(Schema.String),
+  forums: Schema.Array(Schema.String),
+  matterTypeId: Schema.NullOr(Schema.String),
+  practiceAreaIds: Schema.Array(Schema.String)
+})
+
+export const MatterLegalContextProposeOutputSchema = Schema.Struct({
+  approval: Approval,
+  proposal: MatterLegalContextProposalSchema,
+  contentHash: Schema.String
+})
+
 export const matterOpenContract: CapabilityContract<typeof OpenMatterInputSchema, typeof Matter> = {
   name: "matter.open",
   category: "matter",
@@ -389,9 +413,27 @@ export const matterSetLegalContextContract: CapabilityContract<
   inputSchema: MatterLegalContextSetInputSchema,
   outputSchema: GenericRecordOutputSchema,
   errorTags: ["NotFound", "Unauthorized", "ValidationFailed", "StorageError"],
-  permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
+  permissions: { actorRequired: true, ownerOnly: true, approvalRequired: false },
   executionType: "sync",
   supportsCancellation: false,
   cliAlias: "mvryks call matter.setLegalContext",
   mcpExposedByDefault: false
+}
+
+export const matterProposeLegalContextContract: CapabilityContract<
+  typeof MatterLegalContextProposeInputSchema,
+  typeof MatterLegalContextProposeOutputSchema
+> = {
+  name: "matter.proposeLegalContext",
+  category: "matter",
+  description: "Propose a complete matter legal-context snapshot for human owner approval",
+  inputSchema: MatterLegalContextProposeInputSchema,
+  outputSchema: MatterLegalContextProposeOutputSchema,
+  errorTags: ["NotFound", "Unauthorized", "ValidationFailed", "StorageError"],
+  permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
+  executionType: "sync",
+  supportsCancellation: false,
+  cliAlias: "mvryks call matter.proposeLegalContext",
+  mcpTool: "matter_propose_legal_context",
+  mcpExposedByDefault: true
 }

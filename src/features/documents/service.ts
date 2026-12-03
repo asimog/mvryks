@@ -356,6 +356,12 @@ const mapVersion = (row: VersionRow): DocumentVersion => ({
 
 const sha256Hex = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex")
 
+const isProtectedDocument = (document: Document): boolean =>
+  document.lifecycleState === "original_evidence" ||
+  document.lifecycleState === "lawyer_approved" ||
+  document.lifecycleState === "approved_version" ||
+  document.status === "approved"
+
 export class DocumentService extends Context.Service<
   DocumentService,
   {
@@ -402,8 +408,13 @@ export class DocumentService extends Context.Service<
     ) => Effect.Effect<DocumentWithVersions, NotFound | Unauthorized | ApprovalRequired | ValidationFailed | FileConflict | StorageError>
     readonly openEditorSession: (
       actor: ActorContext,
-      input: { readonly documentId: string; readonly readOnly?: boolean; readonly approvalId?: string }
-    ) => Effect.Effect<OpenDocumentEditorSessionResult, NotFound | Unauthorized | StorageError>
+      input: {
+        readonly documentId: string
+        readonly readOnly?: boolean
+        readonly approvalId?: string
+        readonly policyVersion?: string
+      }
+    ) => Effect.Effect<OpenDocumentEditorSessionResult, NotFound | Unauthorized | ApprovalRequired | StorageError>
     readonly saveEditorVersion: (
       actor: ActorContext,
       input: {
@@ -1379,19 +1390,39 @@ export class DocumentService extends Context.Service<
 
       const openEditorSession = Effect.fn("DocumentService.openEditorSession")(function*(
         actor: ActorContext,
-        input: { readonly documentId: string; readonly readOnly?: boolean; readonly approvalId?: string }
+        input: {
+          readonly documentId: string
+          readonly readOnly?: boolean
+          readonly approvalId?: string
+          readonly policyVersion?: string
+        }
       ) {
         const snap = yield* readDocumentBytes(actor, input.documentId)
         const isEvidence = snap.document.lifecycleState === "original_evidence"
-        const isApproved =
-          snap.document.status === "approved" ||
-          snap.document.lifecycleState === "lawyer_approved" ||
-          snap.document.lifecycleState === "approved_version"
-        const effectiveReadOnly = isEvidence
-          ? true
-          : isApproved && input.readOnly !== false && input.approvalId === undefined
-            ? true
-            : (input.readOnly ?? false)
+        let effectiveReadOnly: boolean
+        if (isEvidence) {
+          effectiveReadOnly = true
+        } else if (isProtectedDocument(snap.document)) {
+          if (input.readOnly === false && input.approvalId !== undefined) {
+            yield* approvals.verifyAndConsume({
+              approvalId: input.approvalId,
+              actorId: actor.userId,
+              matterId: snap.document.matterId,
+              resource: "Document",
+              operation: "document.modify_approved",
+              targetDocId: snap.document.id,
+              targetVersion: snap.latestVersion.versionNo,
+              contentHash: snap.latestVersion.sha256,
+              policyVersion: input.policyVersion ?? "v1",
+              consume: false
+            })
+            effectiveReadOnly = false
+          } else {
+            effectiveReadOnly = true
+          }
+        } else {
+          effectiveReadOnly = input.readOnly ?? false
+        }
         return {
           token: randomUUID(),
           document: snap.document,

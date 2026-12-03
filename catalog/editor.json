@@ -546,6 +546,7 @@
       "errorTags": [
         "Unauthorized",
         "NotFound",
+        "ApprovalRequired",
         "ValidationFailed",
         "StorageError"
       ],

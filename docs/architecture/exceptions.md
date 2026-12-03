@@ -1,13 +1,13 @@
-# Maverick — Architecture Exception Policy and Register
+# Maverick — Architecture Exceptions
 
 **Date:** 2026-12-03  
-**Status:** Phase D planning artifact — adoption pending owner approval  
-**Purpose:** Define how Maverick may deviate from the Phase D Canonical Planned Architecture without silently eroding its authority, ownership, or replaceability invariants.  
+**Status:** Current. Approved deviations only.
+**Purpose:** Define how Maverick may deviate from `architecture.md` without silently eroding its authority, ownership, or replaceability invariants.  
 **Companion documents:**
 
-- `docs/architecture/phase-d-decision-register.md`
-- `docs/architecture/phase-d-canonical-architecture.md`
-- `docs/architecture/phase-d-sequential-feature-map.md`
+- [`architecture.md`](architecture.md) — the only normative architecture
+- [`feature-map.md`](feature-map.md) — execution order and ownership index
+- [`history/decisions.md`](history/decisions.md) — optional decision reasoning
 
 > **Rule:** An exception is not a preference, a shortcut, or a new pattern. It is an explicitly approved, evidence-backed deviation from a named invariant, with an owner, a scope, and an expiry or a permanent adoption decision.
 
@@ -36,9 +36,11 @@ Maverick therefore allows exceptions, but makes them **rare, explicit, owner-app
 
 An exception is an approved deviation from:
 
-1. an invariant in `phase-d-canonical-architecture.md` §1;
-2. a decision in `phase-d-decision-register.md`;
+1. an invariant in `architecture.md` §2;
+2. an accepted decision tagged `D-xx` in `architecture.md` §22;
 3. a prohibited duplication listed in §3 below.
+
+P-01–P-20 are stable exception-register labels mapped to the numbered invariants in `architecture.md` §2.
 
 ### What is not an exception
 
@@ -93,7 +95,7 @@ The following are the default “no” list. Any proposal that adds one of these
 |---|---|---|
 | **Temporary** | Needed for a migration, pilot, or vendor constraint; expected to be removed. | Fixed expiry date; mandatory review |
 | **Conditional** | Valid only under a named condition (e.g., offline deployment, specific court integration). | Reviewed when condition changes |
-| **Permanent** | The owner decides the exception is the new architecture. | Must update decision register and canonical architecture; exception closes as “adopted” |
+| **Permanent** | The owner decides the exception is the new architecture. | Must update the decision history and `architecture.md`; exception closes as “adopted” |
 
 Permanent exceptions are not “exceptions” after adoption; they become decisions. The exception record remains as history.
 
@@ -121,7 +123,7 @@ Every exception entry must contain:
 16. **Expiry/review date** — required for Temporary/Conditional.
 17. **Checks/tests changed** — which static/runtime gates enforce the exception.
 18. **Decision-register update** — link if the exception changes a decision.
-19. **Canonical-doc update** — link if permanent.
+19. **Architecture update** — link if permanent.
 
 An exception missing any required field is **not approved**.
 
@@ -170,7 +172,7 @@ An exception missing any required field is **not approved**.
 
 6. **Review/close**
    - At expiry, review: remove, renew, or adopt.
-   - If adopted, update the decision register and canonical architecture; set status `Adopted`.
+   - If adopted, update the decision history and `architecture.md`; set status `Adopted`.
    - If no longer needed, remove the exception path and set `Expired`.
 
 ---
@@ -192,7 +194,7 @@ Recommended later:
   - an approved Temporary/Conditional exception lacks owner/date/expiry;
   - an exception references an unknown decision;
   - an exception is referenced in code but not in the register;
-  - a permanent exception has not updated the decision register.
+  - a permanent exception has not updated the decision history.
 
 Enforcement must not become a second architecture. It exists to keep exceptions visible.
 
@@ -210,7 +212,7 @@ Before accepting a proposal, answer:
 6. How is existing behavior/data preserved?
 7. Who approved it, and when does it expire?
 8. Which check/test proves the exception is bounded?
-9. If permanent, which decision/canonical doc changes?
+9. If permanent, which decision or architecture section changes?
 
 If any answer is missing, the proposal is not ready.
 
@@ -220,7 +222,7 @@ If any answer is missing, the proposal is not ready.
 
 ### Current approved exceptions
 
-**None.** The Phase D architecture has no approved exceptions.
+**None.** The current architecture has no approved exceptions.
 
 ### Proposed exceptions
 
@@ -290,7 +292,7 @@ Expiry/review: YYYY-MM-DD (required for Temporary/Conditional)
 #### Decision-register update
 Link if permanent/adopted.
 
-#### Canonical-doc update
+#### Architecture update
 Link if permanent/adopted.
 ```
 
@@ -298,11 +300,11 @@ Link if permanent/adopted.
 
 ## 12. Reconciliation Review — Effect and Dune Audits
 
-The Phase D reconciliation reviewed the read-only Effect audit and the Dune ownership audit.
+A reconciliation review covered the read-only Effect audit and the Dune ownership audit.
 
 **Result:** no architecture exceptions are required.
 
-The findings were handled as normal decision refinements in `phase-d-decision-register.md` under `D-46`–`D-57`:
+The findings were handled as normal decision refinements recorded in `history/decisions.md` under `D-46`–`D-57`:
 
 - feature-specific handler requirements (`D-46`);
 - feature-owned DTOs (`D-47`);
@@ -314,7 +316,7 @@ The findings were handled as normal decision refinements in `phase-d-decision-re
 - context/profile ownership (`D-53`);
 - explicit read-only projections (`D-54`);
 - Effect client-adapter boundary (`D-55`);
-- Step 7 platform and Phase 1 deprecation (`D-56`);
+- feature-platform completion and archived baseline (`D-56`);
 - targeted central-file reduction (`D-57`).
 
 None of these adds a second authority, registry, workflow engine, agent runtime, SQLite owner, document byte authority, or hardcoded legal taxonomy. Therefore:
@@ -324,14 +326,14 @@ None of these adds a second authority, registry, workflow engine, agent runtime,
 - **Rejected exceptions:** none.
 - **Expired/superseded exceptions:** none.
 
-If a future implementation of any `R-` decision requires one of the protected duplications in §3, it must reopen this register and obtain owner approval before implementation.
+If a future implementation of any decision requires one of the protected duplications in §3, it must reopen this register and obtain owner approval before implementation.
 
-## 13. Relationship to the Decision Register
+## 13. Relationship to Decision History and the Architecture
 
-- `phase-d-decision-register.md` records **normal accepted decisions**.
-- `architecture-exceptions.md` records **approved deviations** from those decisions/invariants.
+- `history/decisions.md` records **normal accepted decisions**.
+- `exceptions.md` records **approved deviations** from those decisions or invariants.
 - An exception may temporarily override a decision; it does not silently rewrite it.
-- A permanent exception must update the decision register and canonical architecture, then close as `Adopted`.
+- A permanent exception must update the decision history and `architecture.md`, then close as `Adopted`.
 - An exception without a decision link is invalid.
 
 ---
@@ -350,4 +352,4 @@ Before approving any exception, the owner should confirm:
 - [ ] Migration and rollback are defined.
 - [ ] Checks/tests enforce the boundary.
 - [ ] Expiry/review is set unless permanent.
-- [ ] The decision register/canonical docs are updated if permanent.
+- [ ] The decision history and `architecture.md` are updated if permanent.

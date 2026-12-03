@@ -534,6 +534,7 @@ export class MatterService extends Context.Service<
         actor: ActorContext,
         input: SetMatterLegalContextInput
       ) {
+        yield* requireOwner(actor, "matter.setLegalContext")
         const matter = yield* requireMatterAccess(sql, actor, input.matterId, "matter.setLegalContext")
         let nextMatterTypeId = matter.matterTypeId ?? null
         if (input.matterTypeId !== undefined) {
@@ -576,6 +577,47 @@ export class MatterService extends Context.Service<
         const governingLaws = input.governingLaws ?? (existingRow ? (JSON.parse(existingRow.governing_laws_json) as ReadonlyArray<string>) : [])
         const forums = input.forums ?? (existingRow ? (JSON.parse(existingRow.forums_json) as ReadonlyArray<string>) : [])
         const now = new Date().toISOString()
+        const fieldProvenance: Record<string, unknown> = {}
+        if (input.jurisdictions !== undefined) {
+          fieldProvenance.jurisdictions = {
+            value: jurisdictions,
+            sourceTier: "matter_config",
+            setBy: actor.userId,
+            at: now
+          }
+        }
+        if (input.governingLaws !== undefined) {
+          fieldProvenance.governingLaws = {
+            value: governingLaws,
+            sourceTier: "matter_config",
+            setBy: actor.userId,
+            at: now
+          }
+        }
+        if (input.forums !== undefined) {
+          fieldProvenance.forums = {
+            value: forums,
+            sourceTier: "matter_config",
+            setBy: actor.userId,
+            at: now
+          }
+        }
+        if (input.matterTypeId !== undefined) {
+          fieldProvenance.matterTypeId = {
+            value: nextMatterTypeId,
+            sourceTier: "matter_config",
+            setBy: actor.userId,
+            at: now
+          }
+        }
+        if (input.practiceAreaIds !== undefined) {
+          fieldProvenance.practiceAreaIds = {
+            value: resolvedPracticeAreaIds ?? [],
+            sourceTier: "matter_config",
+            setBy: actor.userId,
+            at: now
+          }
+        }
 
         yield* sql
           .withTransaction(
@@ -619,7 +661,8 @@ export class MatterService extends Context.Service<
                   practiceAreaIds: resolvedPracticeAreaIds ?? null,
                   jurisdictions,
                   governingLaws,
-                  forums
+                  forums,
+                  fieldProvenance
                 }
               })
             })

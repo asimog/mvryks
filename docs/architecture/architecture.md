@@ -1,30 +1,45 @@
-# Maverick — Canonical Planned Architecture
+# Maverick Architecture
 
-**Date:** 2026-12-02  
-**Status:** Phase D canonical target architecture — adopted 2026-12-03. Phase 1 is archived historical.  
-**Supersedes:** `docs/archive/architecture/dune-phase-1-evaluation.md` (historical baseline).  
-**Reasoning record:** `docs/architecture/phase-d-exploration-report.md`  
-**Decision register:** `docs/architecture/phase-d-decision-register.md`  
-**Exception policy:** `docs/architecture/architecture-exceptions.md`  
-**Execution order:** `docs/architecture/phase-d-sequential-feature-map.md`
+**Status:** Normative. This is the only architecture authority.
+**Adopted:** 2026-12-03.
+**Execution order:** [`feature-map.md`](feature-map.md) · **Machine index:** [`feature-map.json`](feature-map.json)
+**Deviations:** [`exceptions.md`](exceptions.md) · **Technology choices:** [`../tech-stack.md`](../tech-stack.md)
+**History (optional, non-normative):** [`history/decisions.md`](history/decisions.md) · [`history/exploration-report.md`](history/exploration-report.md)
 
-> This document defines the target architecture in plain, actionable terms. It does not prescribe code changes by itself. When this document and an older implementation disagree, this document defines the target; the feature map defines the migration order.
+> Dune governs this architecture. Ousterhout, Clean Architecture, and Effect are not competing doctrines. Where this document and code disagree, this document defines the target; the feature map defines migration order. A deviation from an invariant requires an approved entry in `exceptions.md`.
 
 ---
 
-## 1. Invariants
+## 1. Source of Truth by Field
+
+Every field has exactly one home. Do not restate a rule in another document; link here instead.
+
+| Field | Single source |
+|---|---|
+| Invariants, ownership, contracts, legal model, security, enforcement | this document |
+| Sequence, tier, readiness, prerequisites, owner index, public contract index, state index, surfaces, verification | [`feature-map.md`](feature-map.md) + [`feature-map.json`](feature-map.json) |
+| Implementation detail for one FM item | `docs/specs/FM-XX.Y.md` |
+| Evidence, alternatives, historical findings, superseded reasoning | [`history/`](history/) (never required reading) |
+| Technology and library choices | [`../tech-stack.md`](../tech-stack.md) |
+| Approved deviations | [`exceptions.md`](exceptions.md) |
+
+Decision IDs (`D-xx`) are traceability tags only. The reasoning history is optional. If a spec needs a fact from history, restate that fact in the spec.
+
+---
+
+## 2. Invariants
 
 1. **One application authority.** The `mvryks` daemon owns legal records, permissions, approvals, audit, and SQLite.
 2. **One capability contract.** Every operation has one descriptor and one handler. HTTP, CLI, MCP, desktop, and agent tools are projections.
 3. **One persistence owner.** Only the daemon opens SQLite in production. CLI, MCP, workers, and desktop proxy to it.
 4. **Feature ownership.** A feature owns its contract, service, capabilities, public surface, tests, and desktop contribution.
-5. **One writer per durable value.** No table/state has two writers.
+5. **One writer per durable value.** No table or state has two writers.
 6. **Forbidden dependencies fail mechanically.** Import direction, cycles, DB ownership, contract parity, generated freshness, and feature anatomy are checked.
 7. **Typed host and client.** The daemon is the Host; the renderer uses a typed Client. No ad-hoc channel strings.
 8. **One extension registry.** `ExtensionRegistryService` is the only provider/plugin registry.
 9. **No second backend or database.** No microservices, PostgreSQL, event store, ORM/repository layer, Docker, or containers.
 10. **Human authority.** Approval decisions, owner-only actions, verification decisions, legal-context writes, table approval, extension install/route, and owner-only capabilities require the human owner. Human staff with matter access may accept/reject review rows; agents may not.
-11. **Agents inherit, never escalate.** Agents inherit the initiating user’s scope and permissions; they never receive implicit owner authority.
+11. **Agents inherit, never escalate.** Agents inherit the initiating user's scope and permissions; they never receive implicit owner authority.
 12. **Original evidence is immutable.**
 13. **Approved/filed/legal-source artifacts are immutable without a new hash-bound approval.**
 14. **Document bytes have one authority.** `documents` owns bytes, versions, hashes, anchors, and merges.
@@ -39,12 +54,16 @@
 23. **Scope is explicit.** Matter, personal, firm, and legal-source data never leak across scopes.
 24. **Audit is not ignored.** Failures surface or are explicitly accepted with a reason.
 25. **Local-first.** Staff access files over SMB and records over LAN HTTP/MCP; SQLite stays on the owner machine.
+26. **Feature isolation.** Features interact only through the owner's public contract. Central composition is wiring only.
+27. **One writer, many readers.** Every mutable resource has one authoritative writer. Read-only projections are allowed only when ownership and consistency survive.
+28. **Process isolation.** Electron main/preload and the renderer are separate trust domains and may not import each other.
+29. **No unchecked convention.** A boundary that matters is enforced by a check, not by honor-system prose.
 
 ---
 
-## 2. System Shape
+## 3. System Shape
 
-### 2.1 Processes
+### 3.1 Processes
 
 ```text
 Electron renderer (sandboxed React)
@@ -62,7 +81,13 @@ mvryks daemon
   -> OS-isolated assignment workers
 ```
 
-### 2.2 Logical rings
+Desktop topology:
+
+- `apps/desktop/electron/` is Electron main and preload.
+- `apps/desktop/src/` is the sandboxed renderer.
+- They are separate trust domains. The renderer never imports Node, Electron, or backend modules. Main never imports renderer modules. Cross-imports fail the dependency-graph check.
+
+### 3.2 Logical rings
 
 **Ring 1 — Authority kernel:**
 
@@ -78,21 +103,13 @@ mvryks daemon
 
 `src/features/*` and migrated services:
 
-`matters`, `clients`, `contacts`, `parties`, `custom-fields`, `documents`, `editor`, `verification`, `review-tables`, `threads`, `workspace-sessions`, `memory`, `context`, `knowledge`, `legal-sources`, `workflows`, `procedures`, `review-inbox`, `skills`, `agents`, `jobs`, `tasks`, `scheduling`, `practice`, `research`, `intake`, `workspace`, `auth`.
+`matters`, `clients`, `contacts`, `parties`, `custom-fields`, `documents`, `editor`, `verification`, `review-tables`, `threads`, `workspace-sessions`, `memory`, `context`, `knowledge`, `legal-sources`, `workflows`, `procedures`, `review-inbox`, `skills`, `agents`, `jobs`, `tasks`, `scheduling`, `practice`, `research`, `intake`, `workspace`, `auth`, `actors`.
 
 **Ring 3 — Replaceable implementations:**
 
 Extension-contributed providers and built-in adapters behind the one registry.
 
-### 2.2.1 Dune ownership target
-
-Every feature is a cohesive business capability and ownership boundary. It owns its domain concepts, rules, models, schemas, operations, persistence, capabilities, events, internal modules, tests, and invariants. Other features interact only through the owner's `public.ts`.
-
-Every mutable resource has exactly one authoritative writer. Other features, agents, CLI commands, MCP tools, and UI components request mutations through that owner. Read-only projections are allowed only when ownership and consistency survive.
-
-Central composition — capability registration, startup, transport routing, generated registry — is wiring, not business ownership. It must not accumulate feature DTOs, persistence rules, or business logic.
-
-### 2.3 Dependency direction
+### 3.3 Dependency direction
 
 ```text
 transports/CLI/MCP/desktop/worker
@@ -109,7 +126,7 @@ runtime worker -> daemon HTTP/MCP only
 Rules:
 
 - Features never import `src/db` or `AppLayer`.
-- Features never import another feature’s internals; only `public.ts`.
+- Features never import another feature's internals; only `public.ts`.
 - Kernel never imports features.
 - Runtime package never imports `src/**`.
 - Renderer never imports Node/Electron/backend.
@@ -118,9 +135,57 @@ Rules:
 
 ---
 
-## 3. Ownership Map
+## 4. Dune Doctrine
 
-### 3.1 Kernel owns
+Dune governs the architecture. It is not a style preference and not a competing doctrine with Ousterhout, Clean Architecture, or Effect.
+
+### 4.1 One feature, one owner, one boundary
+
+A feature is a cohesive business capability and ownership boundary, not just a folder. It owns:
+
+- its domain concepts and rules;
+- its models and schemas;
+- its operations and workflows;
+- its persistence and invariants;
+- its capabilities and events;
+- its internal modules;
+- its tests and public contract.
+
+A feature may contain internal modules when that keeps it cohesive. It may not expose them.
+
+### 4.2 One writer per mutable resource
+
+Every mutable resource has exactly one authoritative writer. Other features, agents, CLI commands, MCP tools, and UI components request mutations through that owner. Many consumers are expected; multiple writers are forbidden.
+
+Read-only projections are allowed only when ownership and consistency survive. Hidden cross-feature SQL is not a projection; it is a boundary violation.
+
+### 4.3 Central composition is wiring only
+
+Central composition owns:
+
+- capability registry;
+- startup and dependency assembly;
+- transport routing;
+- generated contract index.
+
+It owns no feature business logic, schemas, or persistence rules. If a shared root file grows a branch for a feature, the design has drifted.
+
+### 4.4 Adapters are projections
+
+Adapters (HTTP, CLI, MCP, desktop, agent tools) route to the same capabilities. They hold no business logic, no feature state, and no persistence rules. A surface-specific implementation of an existing capability is a defect.
+
+### 4.5 Effect, Ousterhout, and Clean Architecture
+
+- **Effect** is an implementation detail: services, Layers, transactions, typed errors, interruption, schema authoring. No Effect type crosses a process boundary or a renderer wire contract.
+- **Ousterhout** is adopted as design philosophy: deep modules, information hiding, pull complexity downward, a complexity budget. It is not a hard limit and never overrides Dune. Each feature must remain self-contained; internal modules are allowed to keep it cohesive. Define errors out of existence where safe (closing an absent editor session, removing an absent index); preserve hard errors (`Unauthorized`, `ApprovalRequired`, `FileConflict`, `NotFound` for mandatory records).
+- **Clean Architecture**'s dependency rule is consistent with this document but is not a separate authority. Dune feature ownership governs; the dependency direction in §3.3 is the concrete rule.
+- Size is not the defect. Mixed decisions and duplicated ownership are. A large cohesive feature service is acceptable; a shallow facade or a second writer is not.
+
+---
+
+## 5. Ownership Map
+
+### 5.1 Kernel owns
 
 | Concern | Owner |
 |---|---|
@@ -137,7 +202,7 @@ Rules:
 | Typed runtime contract | `src/runtime` |
 | Transport | `src/service`, `src/transport` |
 
-### 3.2 Features own
+### 5.2 Features own
 
 | Feature | Owns |
 |---|---|
@@ -171,15 +236,84 @@ Rules:
 | `workspace` | Workspace record/root/init/status |
 | `auth` | Login/token/rotation/revocation |
 
-### 3.3 Adapters own
+### 5.3 Adapters own
 
 Only implementations of provider contracts. They never own authoritative tables, approvals, audit, or SQLite.
 
 ---
 
-## 4. Core Contracts
+## 6. Feature Conventions
 
-### 4.1 Capability
+### 6.1 Anatomy
+
+```text
+src/features/<feature>/
+  contract.ts        # schemas + capability descriptors
+  service.ts         # business logic/SQL/transactions/audit
+  capabilities.ts    # handlers
+  public.ts          # cross-feature surface only
+  manifest.ts        # optional desktop/entrypoint metadata
+  <feature>.test.ts  # integration tests
+```
+
+Optional:
+
+```text
+  desktop/           # feature-owned React UI/hooks
+  adapters/          # feature-local built-in adapter implementations
+```
+
+Migrations remain centrally owned under `src/db/migrations/` because the daemon is the sole SQLite migrator. A feature may document its schema and own its table access, but it does not run a second migrator.
+
+New feature work goes in an isolated directory with recognizable entry points. Do not add a feature by branching inside a shared root file (`RightPane`, card host, `commands.ts`, `Server.ts`, central schema files).
+
+### 6.2 Cross-feature rules
+
+- Import another feature only through `public.ts`.
+- Never import another feature's `service.ts`, `contract.ts` internals, SQL, or DB.
+- A feature that needs another feature's data calls its public capability/service contract.
+- Composition belongs to the generated index and `AppLayer`, not to features.
+
+### 6.3 Capability ownership
+
+Every capability name belongs to exactly one feature. Namespaces follow ownership:
+
+`matter.*`, `contact.*`, `client.*`, `party.*`, `document.*`, `editor.*`, `verification.*`, `reviewTable.*`, `thread.*`, `memory.*`, `knowledge.*`, `legalSource.*`, `workflow.*`, `procedure.*`, `inbox.*`, `skill.*`, `agent.*`, `job.*`, `task.*`, `schedule.*`, `hearing.*`, `practice.*`, `research.*`, `actor.*`, `workspace.*`, `auth.*`, `approval.*`.
+
+No feature may implement another feature's namespace.
+
+### 6.4 Generated composition
+
+`generate-capabilities.mjs`:
+
+- discovers all feature contracts;
+- builds the immutable capability index;
+- generates CLI/MCP/desktop/catalog projections;
+- generates `docs/architecture/feature-map.md` and `feature-map.json` from the canonical FM index;
+- generates `DesktopFeatureContribution` registrations;
+- fails on stale output.
+
+No hand-maintained central registration for new capabilities. Feature DTOs live in the feature `contract.ts`; `src/capabilities/schemas.ts` is limited to genuinely shared envelopes and common cross-capability types.
+
+### 6.5 Desktop contribution
+
+```ts
+interface DesktopFeatureContribution {
+  id: string
+  tabs?: ReadonlyArray<{ id: string; label: string; component: string; area?: "matter" | "firm" | "global" }>
+  cards?: ReadonlyArray<{ kind: string; component: string }>
+  navItems?: ReadonlyArray<{ id: string; label: string; area: string }>
+  commands?: ReadonlyArray<string> // generated capability commands
+}
+```
+
+`RightPane` renders registered tabs; `ConversationCardHost` renders registered cards. Shell code does not import feature components directly.
+
+---
+
+## 7. Core Contracts
+
+### 7.1 Capability
 
 ```ts
 interface CapabilityContract {
@@ -212,15 +346,17 @@ Rules:
 - Every declared desktop channel maps to exactly one capability.
 - No capability implementation per surface.
 - `executeCapability` resolves actor/assignment, enforces policy, decodes schema, calls one handler.
+- A capability handler's Effect requirement is its feature's actual services, not `AppServices`. `AppServices` belongs at the composition root and outer dispatch boundary only.
+- An output schema is enforced on at least one authoritative execution path or explicitly labelled metadata. It is not a universal runtime promise merely because it is declared.
 
-### 4.2 Actor and assignment
+### 7.2 Actor and assignment
 
 - `ActorContext`: user id, handle, display name, role, performer kind.
 - `TrustedAssignmentContext`: host-created, actor-bound, workspace/matter scope, capability allowlist, policy version, correlation/worker IDs.
 - Agents are always assignment-bound.
 - Human calls may be direct actor calls or assignment-initiated.
 
-### 4.3 Errors
+### 7.3 Errors
 
 Use `Schema.TaggedError` only:
 
@@ -228,7 +364,7 @@ Use `Schema.TaggedError` only:
 
 Do not swallow, stringify, or invent ad-hoc error channels.
 
-### 4.4 Approval
+### 7.4 Approval
 
 An approval binds:
 
@@ -246,7 +382,7 @@ Approval lifecycle: `pending → approved | rejected | revoked | expired | consu
 
 Only a human owner decides/revokes. `verifyAndConsume` checks every binding and consumes exactly once.
 
-### 4.5 Audit
+### 7.5 Audit
 
 Every authoritative mutation writes:
 
@@ -257,82 +393,15 @@ Every authoritative mutation writes:
 
 Audit failures surface; they are not silently ignored.
 
-### 4.6 Events
+### 7.6 Events
 
-One typed runtime event contract. Approval interrupt/resume is transport, not authority.
-
----
-
-## 5. Feature Conventions
-
-### 5.1 Anatomy
-
-```
-src/features/<feature>/
-  contract.ts        # schemas + capability descriptors
-  service.ts         # business logic/SQL/transactions/audit
-  capabilities.ts    # handlers
-  public.ts          # cross-feature surface only
-  manifest.ts        # optional desktop/entrypoint metadata
-  <feature>.test.ts  # integration tests
-```
-
-Optional:
-
-```
-  desktop/           # feature-owned React UI/hooks
-  adapters/          # feature-local built-in adapter implementations
-```
-
-Migrations remain centrally owned under `src/db/migrations/` because the daemon is the sole SQLite migrator. A feature may document its schema and own its table access, but it does not run a second migrator.
-
-### 5.2 Cross-feature rules
-
-- Import another feature only through `public.ts`.
-- Never import another feature’s `service.ts`, `contract.ts` internals, SQL, or DB.
-- A feature that needs another feature’s data calls its public capability/service contract.
-- Composition belongs to the generated index and `AppLayer`, not to features.
-
-### 5.3 Capability ownership
-
-Every capability name belongs to exactly one feature. Namespaces follow ownership:
-
-`matter.*`, `contact.*`, `client.*`, `party.*`, `document.*`, `editor.*`, `verification.*`, `reviewTable.*`, `thread.*`, `memory.*`, `knowledge.*`, `legalSource.*`, `workflow.*`, `procedure.*`, `inbox.*`, `skill.*`, `agent.*`, `job.*`, `task.*`, `schedule.*`, `hearing.*`, `practice.*`, `research.*`, `actor.*`, `workspace.*`, `auth.*`, `approval.*`.
-
-No feature may implement another feature’s namespace.
-
-### 5.4 Generated composition
-
-`generate-capabilities.mjs`:
-
-- discovers all feature contracts;
-- builds the immutable capability index;
-- generates CLI/MCP/desktop/catalog projections;
-- generates `docs/feature-map.md` / `.json`;
-- generates `DesktopFeatureContribution` registrations;
-- fails on stale output.
-
-No hand-maintained central registration for new capabilities. Feature DTOs live in the feature `contract.ts`; `src/capabilities/schemas.ts` is limited to genuinely shared envelopes and common cross-capability types.
-
-### 5.5 Desktop contribution
-
-```ts
-interface DesktopFeatureContribution {
-  id: string
-  tabs?: ReadonlyArray<{ id: string; label: string; component: string; area?: "matter" | "firm" | "global" }>
-  cards?: ReadonlyArray<{ kind: string; component: string }>
-  navItems?: ReadonlyArray<{ id: string; label: string; area: string }>
-  commands?: ReadonlyArray<string> // generated capability commands
-}
-```
-
-`RightPane` renders registered tabs; `ConversationCardHost` renders registered cards. Shell code does not import feature components directly.
+One typed runtime event contract. Approval interrupt/resume is transport, not authority. Feature events are owned by the feature that emits them and exposed through its public contract; no parallel event registry.
 
 ---
 
-## 6. Extension Model
+## 8. Extension Model
 
-### 6.1 Plugin
+### 8.1 Plugin
 
 A plugin is a signed bundle containing any of:
 
@@ -346,9 +415,9 @@ A plugin is a signed bundle containing any of:
 - profile defaults;
 - optional worker-only runtime entrypoint.
 
-“Pack” is retired. “Extension” remains the technical alias for the installed record.
+"Pack" is retired. "Extension" remains the technical alias for the installed record.
 
-### 6.2 `provides` vs `contributions`
+### 8.2 `provides` vs `contributions`
 
 **`provides`** declares provider contracts:
 
@@ -379,7 +448,9 @@ A plugin is a signed bundle containing any of:
 
 Install materializes both. `selectProvider(contract)` merges installed contributions and built-ins for provider contracts. Contribution-only contracts (skills, seeds, review schemas, event types, UI) are queried by their owning feature through the registry; they do not need `selectProvider`. A provider declared only in `provides` is visible to routing and selection.
 
-### 6.3 Provider selection
+A connector is a configured external HTTP/MCP integration with credentials and egress policy. A knowledge pack is plugin content (statutes, court rules, practice material) with signed source metadata and no executable authority. "Agent" is not a component type; an agent is an assignment/session with a profile, skills, loadout, scope, and policy.
+
+### 8.3 Provider selection
 
 - One provider per contract: auto-selected.
 - Multiple providers: owner must route explicitly.
@@ -389,26 +460,37 @@ Install materializes both. `selectProvider(contract)` merges installed contribut
   - new operations use routed fallback or fail explicitly;
   - Review Inbox surfaces affected work.
 
-### 6.4 Runtime isolation
+Install/routing lifecycle:
+
+1. Author manifest + artifact.
+2. `extension.candidate.create` validates manifest/signature.
+3. `extension.validate` + `extension.stage` hash and isolate the artifact.
+4. `extension.propose` creates a hash-bound owner approval.
+5. `extension.install` verifies approval, writes version/contributions, seeds fields/types/areas.
+6. `provider.route` selects a provider per contract.
+7. Disable/rollback preserves old versions and pins running instances.
+8. Runtime code, if enabled, executes only inside the worker sandbox.
+
+### 8.4 Runtime isolation
 
 - Extension backend code never executes in the daemon.
 - If `extension.runtime` is enabled, it runs in the OS-isolated worker.
 - Worker gets only its assignment credential and scoped workspace.
 - Daemon never imports extension code.
 
-### 6.5 Built-ins
+### 8.5 Built-ins
 
 Built-in adapters (viewer/editor/document processors/knowledge local) register through the same registry metadata, not a parallel hardcoded list.
 
-### 6.6 Exceptions
+### 8.6 Exceptions
 
-No deviation from the invariants or the decision register is valid by chat, code comment, or prompt. An exception must be recorded in `docs/architecture/architecture-exceptions.md` with the invariant/decision affected, evidence, alternatives, blast radius, migration/rollback, owner approval, expiry/review, and check/test changes. An exception that becomes permanent updates the decision register and this architecture, then closes as adopted.
+No deviation from the invariants or an accepted decision is valid by chat, code comment, or prompt. An exception must be recorded in [`exceptions.md`](exceptions.md) with the invariant/decision affected, evidence, alternatives, blast radius, migration/rollback, owner approval, expiry/review, and check/test changes. An exception that becomes permanent updates this architecture and the decision history, then closes as adopted.
 
 ---
 
-## 7. Legal Knowledge Model
+## 9. Legal Knowledge Model
 
-### 7.1 `LegalSource`
+### 9.1 `LegalSource`
 
 ```ts
 interface LegalSource {
@@ -433,11 +515,11 @@ interface LegalSource {
 
 **Migration from `legal_authorities`:** case-law rows are migrated into `LegalSource(kind="judgment")` with `sourceId`, citation, court, date, treatment, and effective metadata. `legal_authorities` remains a read-only compatibility view/table for one release; it has no second writer. New code reads/writes `legal-sources` only.
 
-### 7.2 `LegalSourceSection`
+### 9.2 `LegalSourceSection`
 
 Stable section path, heading, text, effective dates, hash. Sections are version-bound.
 
-### 7.3 `LegalRule`
+### 9.3 `LegalRule`
 
 ```ts
 interface LegalRule {
@@ -459,7 +541,7 @@ interface LegalRule {
 }
 ```
 
-### 7.4 Consumers
+### 9.4 Consumers
 
 | Rule category | Consumer |
 |---|---|
@@ -469,7 +551,7 @@ interface LegalRule {
 | presentation | `editor`/export |
 | citation conventions | `citation.resolver`, `research`, drafting |
 
-### 7.5 Precedence
+### 9.5 Precedence
 
 1. Signed statute/regulation in force on reference date.
 2. Binding superior-court rule/judgment.
@@ -482,14 +564,14 @@ interface LegalRule {
 
 Same-precedence conflict → explicit conflict finding; no automatic choice.
 
-### 7.6 Versioning and horizon scanning
+### 9.6 Versioning and horizon scanning
 
 - New source version creates a diff (`oldSha256`, `newSha256`, affected rules, effective date).
 - Running workflow/procedure instances pin old rule versions.
 - Affected matters/workflows surface as Review Inbox items.
 - Human signs off before updating active rules or procedures.
 
-### 7.7 Personal/firm/matter libraries
+### 9.7 Personal/firm/matter libraries
 
 - Personal: owner-only; `originKind=personal_precedent`; never binding.
 - Firm: firm-curated; owner/curator writes; staff read by default; versioned. No per-library ACL until a concrete firm requirement requires one.
@@ -499,9 +581,9 @@ Same-precedence conflict → explicit conflict finding; no automatic choice.
 
 ---
 
-## 8. Domain Model
+## 10. Domain Model
 
-### 8.1 Matter and proceeding
+### 10.1 Matter and proceeding
 
 `Matter` remains the engagement. `Proceeding` is optional:
 
@@ -528,8 +610,9 @@ interface Proceeding {
 - `matter_legal_context` remains matter-level defaults.
 - `Hearing` may reference `proceedingId`.
 - Resolver merges matter defaults + proceeding overrides.
+- A matter is the persistent environment: records, documents/versions, knowledge, research, facts/chronology, issues, tasks, artifacts, approvals, conversations, and durable execution history. Multiple threads share matter state without sharing private chat.
 
-### 8.2 Document
+### 10.2 Document
 
 ```ts
 interface Document {
@@ -562,7 +645,9 @@ Rules:
 - `DocumentMerge` pins source version/hash and target base hash.
 - Legacy `status`/`lifecycle_state` are compatibility projections only.
 
-### 8.3 Scope rules
+Document progression: original source (`original_evidence`) → extracted/normalized (`document_version_texts`) → derived structured knowledge (chunks, review tables, memory) → working copy (`working_draft`) → agent proposal (`proposed_change` or `DocumentMerge(status=proposed)`) → lawyer-edited version → approved version (`approved_artifact`, hash-bound approval) → filed/final (`filed_final`, immutable with export receipt/hash). `legal_source` is a separate artifact role for authoritative legal bytes.
+
+### 10.3 Scope rules
 
 | Scope | Owner/ACL | Indexed? | Authority |
 |---|---|---|---|
@@ -573,7 +658,7 @@ Rules:
 
 Path roots:
 
-```
+```text
 <workspace>/Matters/<matter-slug>/
 <workspace>/Libraries/personal/<user-id>/
 <workspace>/Libraries/firm/
@@ -582,7 +667,7 @@ Path roots:
 
 Logical roots, not a requirement to rename existing folders in one migration.
 
-### 8.4 Review tables
+### 10.4 Review tables
 
 - Scope: `matter` or `firm`.
 - Rows: `unreviewed | in_review | accepted | rejected | flagged`.
@@ -591,7 +676,7 @@ Logical roots, not a requirement to rename existing folders in one migration.
 - Table approval is human owner.
 - Every agent row carries `CitationRef[]`.
 
-### 8.5 Verification
+### 10.5 Verification
 
 - Matter-scoped.
 - Agent may request/submit evidence.
@@ -599,16 +684,18 @@ Logical roots, not a requirement to rename existing folders in one migration.
 - Evidence pins document/version/anchor/hash.
 - Target document drift blocks decision.
 
-### 8.6 Threads
+### 10.6 Threads
 
 - Existing `ThreadPurpose`.
+- Purposes: `planning` (primary case-manager continuity), `research` (sources, authorities, memo), `drafting` (accepted facts and document production), `review` (extraction/verification), `general`/`other`.
 - Primary `planning` thread per matter via `matter_case_manager`.
 - `WorkspaceSession.activeThreadId`.
 - Chat key is `thread:<threadId>`.
 - `threads.session_id` binds runtime session.
 - Conversation history is private; summary is controlled.
+- No separate conversation tables; a thread is the conversation scope.
 
-### 8.7 Memory
+### 10.7 Memory
 
 - Scope: matter or firm.
 - Verification states: `unverified_suggestion | research_finding | accepted_fact | approved_decision`.
@@ -617,7 +704,7 @@ Logical roots, not a requirement to rename existing folders in one migration.
 - Default reads exclude superseded.
 - Human promotion for accepted facts/decisions; agent promotion requires approval.
 
-### 8.8 CitationRef
+### 10.8 CitationRef
 
 ```ts
 interface CitationRef {
@@ -639,11 +726,27 @@ interface CitationRef {
 
 Every knowledge hit, review cell, memory source, verification evidence, and draft citation uses this shape.
 
+### 10.9 Contact, client, party
+
+- `Contact` is the identity root, owned by `contacts`.
+- `Client` is a role link owned by `clients`.
+- `Party` is a role link owned by `parties`.
+- `Matter` links a client and many parties.
+- Conflict check queries contacts/clients/parties/matters through public contracts.
+
+### 10.10 Actors, workspace, taxonomy, extension records
+
+- `actors` owns `users` (owner/staff identity, role, active state).
+- `workspace` owns the workspace row and root; initialization delegates owner-user creation to `actors.public`.
+- `matters` owns `matter_types` and `practice_areas`; extensions seed them through `matters.public`, not direct SQL.
+- `extensions` owns `extension_records`; `practice` records installations through the extension public operation.
+- `context` owns `context_assemblies`, `firm_policies`, and `lawyer_profiles`; it reads matter/proceeding classification through `matters.public` and custom fields through `custom-fields.public`.
+
 ---
 
-## 9. Context and Memory Architecture
+## 11. Context and Memory Architecture
 
-### 9.1 `LegalContextResolver`
+### 11.1 `LegalContextResolver`
 
 Input:
 
@@ -654,6 +757,8 @@ Input:
 - optional assignment.
 
 Optional overrides do not silently replace authoritative records. They are accepted only from a human owner, with the affected field, source, rationale, and audit record. Caller-supplied legal context from agents is not authoritative.
+
+Every resolved field records: value; source tier (`legal_records`, `matter_config`, `firm_policies`, `lawyer_profile`, `extension_defaults`, `agent_suggestions`); source record/version; who set it (`lawyer_selected`, `record_derived`, `source_verified`, `plugin_default`); timestamp; and conflicts.
 
 Output:
 
@@ -679,7 +784,7 @@ interface ResolvedLegalContext {
 
 No prompt, token budget, skills, or tool loadout.
 
-### 9.2 `ContextAssembler`
+### 11.2 `ContextAssembler`
 
 Input:
 
@@ -741,7 +846,7 @@ Rules:
 - Every factual fragment has a citation.
 - `contextHash` is persisted and audited.
 
-### 9.3 State tiers
+### 11.3 State tiers
 
 1. Authoritative application state.
 2. Structured matter/firm memory.
@@ -756,9 +861,9 @@ No tier silently promotes to a higher tier; promotion is an explicit human/capab
 
 ---
 
-## 10. Agents, Tools, Skills, Workflows, Procedures
+## 12. Agents, Tools, Skills, Workflows, Procedures
 
-### 10.1 Agent
+### 12.1 Agent
 
 An agent is not a persistent authority. It is:
 
@@ -768,16 +873,16 @@ An agent is not a persistent authority. It is:
 - private scratch;
 - structured results crossing back through capabilities.
 
-### 10.2 Profiles
+### 12.2 Profiles
 
 - `maverick-legal`: matter-scoped legal work.
 - `maverick-creator`: extension/skill/workflow authoring in staging.
 - `maverick-admin`: firm CRM/intake/scheduling without confidential matter bytes.
 - Extensible profiles: same runtime, different workspace/tool/policy scope.
 
-Research and drafting “agents” are not separate runtimes. They are assignment profiles or thread purposes combined with skills, workflow definitions, capability loadouts, and delegation policy. An agent execution strategy is likewise a workflow/profile composition; replacing the low-level Pi runtime is a product-level runtime change, not a plugin.
+Research and drafting "agents" are not separate runtimes. They are assignment profiles or thread purposes combined with skills, workflow definitions, capability loadouts, and delegation policy. An agent execution strategy is likewise a workflow/profile composition; replacing the low-level Pi runtime is a product-level runtime change, not a plugin.
 
-### 10.3 Tool loadout
+### 12.3 Tool loadout
 
 - Allowed = assignment capability allowlist.
 - Recommended = purpose-based subset.
@@ -785,7 +890,7 @@ Research and drafting “agents” are not separate runtimes. They are assignmen
 - Guard enforces policy on every tool call.
 - No agent receives an unregistered bypass tool.
 
-### 10.4 Delegation
+### 12.4 Delegation
 
 ```ts
 interface DelegationRequest {
@@ -821,7 +926,7 @@ Rules:
 - Parent receives structured result, not raw transcript.
 - Durable; restart-resumable through `jobs`/`agents`.
 
-### 10.5 Skills
+### 12.5 Skills
 
 - `SKILL.md` + frontmatter.
 - Catalogue records name/version/source/path/hash/permissions.
@@ -830,7 +935,7 @@ Rules:
 - Invocation can be audited.
 - Skills hold no business state.
 
-### 10.6 Workflow
+### 12.6 Workflow
 
 ```ts
 interface WorkflowDefinition {
@@ -877,7 +982,7 @@ Rules:
 - Restart resumes from persisted step state.
 - Approval/verification steps create authoritative records.
 
-### 10.7 Procedure
+### 12.7 Procedure
 
 ```ts
 interface ProcedureDefinition {
@@ -904,7 +1009,7 @@ interface ProcedureDefinition {
 - Instances pin version.
 - A procedure step maps to the same `WorkflowInstance.stepState` as a workflow step; guards are evaluated by the engine from `guards[].ruleId` and recorded with the rule/source version.
 
-### 10.8 Intelligence composition
+### 12.8 Intelligence composition
 
 | Intelligence | Composed from |
 |---|---|
@@ -914,7 +1019,21 @@ interface ProcedureDefinition {
 
 No separate god agent per intelligence type.
 
-### 10.9 Target capability catalogue for new features
+Work form:
+
+| Work | Form | Reason |
+|---|---|---|
+| Parse PDF, OCR, extract text | Capability + document processor adapter | Deterministic |
+| Extract dates/chronology from many documents | Workflow/job + delegation | High volume, structured output |
+| Resolve court rules/eligibility | Resolver + procedures | Deterministic over signed rules |
+| Search/synthesize judgments | Child assignment with output schema | Context isolation |
+| Compare pleadings / detect contradictions | `document.diff` + agent + review table | Deterministic diff + semantic reasoning |
+| Draft a counter-affidavit | Drafting workflow/thread | Multi-step, human approval |
+| Apply court formatting/export | Capability + presentation rules | Deterministic |
+| Approve document/fact/verification | Human capability | Authority |
+| Install/route extension | Owner capability | Authority |
+
+### 12.9 Target capability catalogue for new features
 
 | Capability | Owner | Execution | Permissions | Owns/reads state |
 |---|---|---|---|---|
@@ -938,9 +1057,9 @@ Exact input/output schemas are defined in each feature `contract.ts`; owner rout
 
 ---
 
-## 11. Knowledge, Research, and Document Processing
+## 13. Knowledge, Research, and Document Processing
 
-### 11.1 `document.processor`
+### 13.1 `document.processor`
 
 - Input: bytes/path/version.
 - Output: text, pages, structure, chunks, metadata, or OCR result.
@@ -949,7 +1068,7 @@ Exact input/output schemas are defined in each feature `contract.ts`; owner rout
 - Processors are version/hash-bound.
 - Failure is explicit (`unsupported`, `needs_ocr`, `provider_unavailable`).
 
-### 11.2 `knowledge.retrieval`
+### 13.2 `knowledge.retrieval`
 
 - Input: query, scope, filters, topK, budget.
 - Output: `KnowledgeHit[]` with `CitationRef`.
@@ -958,7 +1077,7 @@ Exact input/output schemas are defined in each feature `contract.ts`; owner rout
 - Index is rebuildable and version-bound.
 - No query executes without actor scope.
 
-### 11.3 `research.provider`
+### 13.3 `research.provider`
 
 - Input: query, jurisdiction/court filters, source constraints.
 - Output: results with citation, court, date, treatment, source hash/URL.
@@ -967,18 +1086,33 @@ Exact input/output schemas are defined in each feature `contract.ts`; owner rout
 - Offline/local corpus fallback.
 - Results enter research findings/memory with provenance; they do not auto-become law.
 
-### 11.4 Browser research
+### 13.4 Browser research
 
 - Browser pane is a research surface, not an authority.
 - Downloaded orders/judgments can be registered as documents with hashes.
 - Page/URL citations use `CitationRef(sourceKind=external_url)`.
 - Capture must record URL, timestamp, hash, and actor.
 
+### 13.5 Knowledge domains
+
+The word "knowledge" must always be qualified; these are not interchangeable.
+
+| Domain | Contents | Authority | Owner |
+|---|---|---|---|
+| Record knowledge | Matter documents, evidence, orders, correspondence | Authoritative bytes | `documents` + `matters` |
+| Derived document knowledge | Extracted text, chunks, indexes | Derived, version-bound | `documents` / `knowledge` |
+| Matter-derived knowledge | Facts, chronology, issues, contradictions, summaries | Derived, source-bound | `memory` + `review-tables` |
+| Firm knowledge | Templates, clauses, playbooks, precedent bank | Firm-curated, versioned | `documents` firm scope + `knowledge` |
+| Legal-source knowledge | Statutes, regulations, court rules, judgments, commentary | Signed/external law | `legal-sources` |
+| Procedural knowledge | Applicable rules, stages, deadlines, filings | Effective-dated, signed | `procedures` |
+| Operational knowledge | Skills, prompts, loadouts, context assemblies, audit | Operational | `skills` / `context` / audit |
+| Personal knowledge | Personal precedents, notes, research, templates | Owner-scoped | `documents` personal scope |
+
 ---
 
-## 12. Document and Editor Architecture
+## 14. Documents and Editor
 
-### 12.1 Documents
+### 14.1 Documents
 
 Owns:
 
@@ -993,7 +1127,7 @@ Owns:
 
 Never owns editor session state or adapter internals.
 
-### 12.2 Editor
+### 14.2 Editor
 
 Owns:
 
@@ -1007,7 +1141,14 @@ Owns:
 
 Never owns document identity/versions/approvals.
 
-### 12.3 Adapter descriptor
+Rules:
+
+- `editor` imports only `documents.public`; `documents` never imports `editor`.
+- `editor` never writes SQLite or document files directly.
+- A session token is actor/document/version bound.
+- Opening a protected artifact for edit requires a valid `document.modify_approved` approval bound to the document, version, and content hash. Without it, the session is read-only.
+
+### 14.3 Adapter descriptor
 
 ```ts
 interface EditorAdapterDescriptor {
@@ -1035,15 +1176,15 @@ Rules:
 
 ---
 
-## 13. Review Inbox
+## 15. Review Inbox
 
-### 13.1 Contract
+### 15.1 Contract
 
 - `inbox.list`, `inbox.count`, `inbox.dismiss`, `inbox.snooze`.
 - Views: Home (assigned to me), Matter, Firm.
 - Providers: approvals, verification, workflows, procedures, review tables, tasks, legal-source changes, provider unavailability.
 
-### 13.2 Item
+### 15.2 Item
 
 ```ts
 interface InboxItem {
@@ -1060,16 +1201,16 @@ interface InboxItem {
 }
 ```
 
-### 13.3 State
+### 15.3 State
 
 Only per-user `readAt`, `dismissedAt`, `snoozedUntil`. No record copies. Provider failure is isolated and shown as degraded.
 
 ---
 
-## 14. Security and Authority
+## 16. Security and Authority
 
 1. Human authority. Approval decisions, owner-only actions, verification decisions, legal-context writes, table approval, extension install/route, and owner-only capabilities require the human owner. Human staff with matter access may accept/reject review rows; agents may not.
-2. Agents inherit the initiating actor’s scope; they never get implicit owner authority.
+2. Agents inherit the initiating actor's scope; they never get implicit owner authority.
 3. Agents cannot modify original evidence, approved/filed artifacts, or legal sources.
 4. Agents cannot set `matter.setLegalContext`; use `matter.proposeLegalContext` and owner acceptance.
 5. Agents cannot set review-row `accepted`/`rejected`.
@@ -1091,9 +1232,9 @@ Only per-user `readAt`, `dismissedAt`, `snoozedUntil`. No record copies. Provide
 
 ---
 
-## 15. Persistence and Migrations
+## 17. Persistence and Migrations
 
-### 15.1 Rules
+### 17.1 Rules
 
 - Only the daemon opens SQLite in production.
 - Forward-only migrations under `src/db/migrations/`.
@@ -1103,7 +1244,7 @@ Only per-user `readAt`, `dismissedAt`, `snoozedUntil`. No record copies. Provide
 - Tests may use temp SQLite.
 - No SQLite over SMB.
 
-### 15.2 Planned migration groups
+### 17.2 Planned migration groups
 
 1. **Scope** (`0020+`): documents/knowledge scope; path roots; personal owner; legal-source links.
 2. **Proceeding** (`0021+`): `matter_proceedings`; hearing proceeding link; legal-context provenance.
@@ -1117,54 +1258,94 @@ Exact numbering is assigned by the implementing slice, not fixed here.
 
 ---
 
-## 16. Dune Alignment and Executable Enforcement
+## 18. Dune Enforcement
 
-### 16.1 Directory topology
+These are mandatory target rules. Enforce them at framework, linter, or dependency-graph level wherever possible. A rule that exists only in prose is not enforced.
 
-- `src/features/<feature>` for product responsibilities.
-- `src/services` for kernel services and not-yet-migrated legacy services.
-- `src/capabilities` for composition/dispatch/legacy domains during migration.
-- `apps/desktop/src/features/<feature>` for feature UI.
-- `packages/client-framework` for typed store/event/card primitives.
-- `packages/maverick-runtime` for worker runtime.
-- `tools/` for generators/checks.
+### 18.1 Process isolation
 
-No cosmetic folder moves before ownership is established.
+- `apps/desktop/electron/` is Electron main/preload; `apps/desktop/src/` is renderer.
+- Reject cross-imports between them with a dependency-graph analyzer.
+- Renderer must never import Node/Electron/backend modules.
+- Main must not import renderer modules.
 
-### 16.2 Checks
+Current gate: `check:renderer` (no-renderer-node, no-main-renderer). Target gate: `check:arch` dependency graph covers the same edges at package level.
 
-`check:db-owner`, `check:arch`, `check:features`, `check:renderer`, `check:contracts`, `check:generated`, `npm test` are current. `check:feature-map`, `check:hooks`, `check:policy`, and `test:e2e` are target checks introduced by Slice 7.
+### 18.2 Ban `useEffect` in product code
+
+- Allowed only in narrow framework/core APIs and the editor bridge.
+- Current allowlist: `apps/desktop/src/client/events.ts` (one SSE subscription) and `apps/desktop/src/features/editor/bridge.ts` (imperative editor/viewer integration).
+- Use typed client queries/events and render-derived state instead.
+- Product features may not use effects for data loading or synchronization.
+
+### 18.3 Ban code comments
+
+- Adopt the near-total comment ban in CI.
+- A comment that explains what the code does is rejected; names, types, and tests carry intent.
+- Allowed only as narrow, reviewed exceptions:
+  - legal invariants;
+  - schema/API documentation;
+  - generated-file markers;
+  - public contract documentation.
+- Target gate: `check:comments`.
+
+### 18.4 Ban imperative timers
+
+- `setTimeout`, `requestAnimationFrame`, and `requestIdleCallback` are prohibited in product code.
+- Use framework scheduling, Effect resource/timer APIs, or worker offload.
+- Tooling, tests, and approved framework adapters may use timers only inside an explicit boundary.
+- Target gate: `check:timers`.
+
+### 18.5 Co-located feature folders
+
+- New features live in isolated directories with recognizable entry points (`contract.ts`, `service.ts`, `capabilities.ts`, `public.ts`, tests).
+- No new feature work by branching inside shared root files.
+- `shared/` may contain only pure TypeScript types, schemas, and zero-dependency pure functions.
+- A shared folder is not a home for feature logic, adapters, clients, or persistence.
+
+### 18.6 Anti-patterns to reject
+
+- Dumping everything in `shared/`.
+- Exposing raw `ipcRenderer.send` through `contextBridge`.
+- Blocking Electron main with heavy CPU work.
+- Relying on "honor system" conventions without automated checks.
+
+### 18.7 Checks
+
+Current checks:
 
 | Check | Enforcement |
 |---|---|
 | `check:db-owner` | Only daemon imports DB/AppLayer |
 | `check:arch` | No cycles; DB-owner violations |
 | `check:features` | Cross-feature imports; anatomy; capability ownership; no DB/AppLayer in features |
-| `check:renderer` | No Node/Electron/backend in renderer; `useEffect` allowlist; no raw channels; no main↔renderer |
+| `check:renderer` | No Node/Electron/backend in renderer; `useEffect` allowlist; no raw channels; no main<->renderer |
 | `check:contracts` | Capability/CLI/MCP/desktop/HTTP parity |
 | `check:generated` | Generated artifacts current |
+| `check:docs` | FM IDs, D IDs, filenames, section links, readiness/status, spec links (spec packs may still be pending) |
+| `npm test` | Unit/service/transport/security |
+
+Target checks:
+
+| Check | Enforcement |
+|---|---|
 | `check:feature-map` | Feature map current |
 | `check:hooks` | Approved client hooks/commands |
 | `check:policy` | Agent-denied capabilities |
+| `check:comments` | Comment ban and allowed exceptions |
+| `check:timers` | Imperative timer ban |
 | `test:e2e` | Electron + daemon + runtime; screenshots; console/network |
 
-### 16.3 `useEffect`
+`check:docs` is tooling under `tools/`; it never imports product code and never becomes a second architecture.
 
-Allowed only in:
+### 18.8 Generated desktop composition
 
-- `apps/desktop/src/client/events.ts` — one SSE subscription;
-- `apps/desktop/src/features/editor/bridge.ts` — imperative editor/viewer integration.
-
-No product feature uses effects for data loading/synchronization; use typed client queries/events and render-derived state.
-
-### 16.4 Generated desktop composition
-
-- `RightPane` imports generated contribution registry, not feature components.
-- `ConversationCardHost` imports generated card registry.
+- `RightPane` imports the generated contribution registry, not feature components.
+- `ConversationCardHost` imports the generated card registry.
 - `commands.ts` is generated from capability contracts.
 - Feature UI is discovered from `apps/desktop/src/features/<feature>/index.ts`.
 
-### 16.5 Runtime verification
+### 18.9 Runtime verification
 
 - Feature map.
 - Playwright Electron boot.
@@ -1174,7 +1355,7 @@ No product feature uses effects for data loading/synchronization; use typed clie
 
 ---
 
-## 17. Testing Strategy
+## 19. Testing Strategy
 
 | Level | Scope | Gate |
 |---|---|---|
@@ -1193,29 +1374,30 @@ Definition of done for a capability:
 
 - one descriptor, one handler, one audit path;
 - reachable from generated surfaces;
-- tests in feature;
+- tests in the feature;
 - boundary enforced;
 - runtime path covered by E2E or contract test;
 - feature map updated.
 
 ---
 
-## 18. Coding-Agent Workflow
+## 20. Coding-Agent Workflow
 
-1. Read `docs/feature-map.json`, the Canonical Architecture, and the relevant feature `public.ts`.
-2. Identify the owner; do not duplicate a service.
-3. Create/modify only the owning feature folder.
-4. Add contract + service + capabilities + tests.
-5. Add desktop contribution manifest if needed.
-6. Run `npm run generate:capabilities`.
-7. Run `npm run check`.
-8. Run `npm run test:e2e` for user-visible work.
-9. Attach concrete evidence: screenshots, console clean, network/SSE evidence.
-10. Do not edit shared roots (`RightPane`, card host, commands) manually; let generation compose them.
+1. Read `docs/architecture/feature-map.json`, this document, and the relevant feature `public.ts`.
+2. Open the item's spec pack in `docs/specs/`; it is the only implementation input for that item.
+3. Identify the owner; do not duplicate a service.
+4. Create/modify only the owning feature folder.
+5. Add contract + service + capabilities + tests.
+6. Add desktop contribution manifest if needed.
+7. Run `npm run generate:capabilities`.
+8. Run `npm run check`.
+9. Run `npm run test:e2e` for user-visible work.
+10. Attach concrete evidence: screenshots, console clean, network/SSE evidence.
+11. Do not edit shared roots (`RightPane`, card host, commands) manually; let generation compose them.
 
 ---
 
-## 19. Non-Goals and Deliberate Trade-offs
+## 21. Non-Goals and Deliberate Trade-offs
 
 - No second agent runtime; Pi remains the foundation.
 - No external executable plugin code in the daemon.
@@ -1231,25 +1413,13 @@ Definition of done for a capability:
 - No full-corpus prompt.
 - No Review Inbox record copies.
 - No MCP Apps/CopilotKit runtime in the baseline.
+- No second doctrine: Dune governs; Ousterhout and Effect are subordinate design/implementation aids.
 
 ---
 
-## 20. Adoption Path
+## 22. Decision Traceability
 
-1. Owner reviews Phase D report, this architecture, and the feature map.
-2. Resolve any remaining product choices listed in the report.
-3. Adopt this document as the target architecture; update `AGENTS.md` references and Phase 1 status.
-4. Phase 1 has been archived at `docs/archive/architecture/dune-phase-1-evaluation.md`; it remains historical, not current authority.
-5. Add `docs/architecture/README.md` pointing to the Phase D canonical docs and exception register.
-6. Implement the Slice 0 authority/integrity corrections.
-7. Execute Slice 7 and the sequential feature map.
-8. Keep Phase 1 as historical baseline only after the Phase D target is adopted.
-
----
-
-## 21. Decision Index
-
-Full reasoning, alternatives, trade-offs, evidence, consequences, and reopen conditions are in `phase-d-decision-register.md`. This index makes the canonical architecture traceable to every decision. The Phase D deliverables are intentionally cross-referenced: this architecture is the target blueprint; the register is the full decision record.
+Decision IDs are tags. They do not need to be read to implement an item. The full historical reasoning is optional at [`history/decisions.md`](history/decisions.md).
 
 | ID | Topic |
 |---|---|
@@ -1308,22 +1478,22 @@ Full reasoning, alternatives, trade-offs, evidence, consequences, and reopen con
 | D-53 | Context/profile ownership |
 | D-54 | Explicit read-only projections |
 | D-55 | Effect client-adapter boundary |
-| D-56 | Step 7 platform and Phase 1 deprecation |
+| D-56 | Feature-platform completion and archived baseline |
 | D-57 | Targeted central-file reduction |
 
 ---
 
-## 22. Deferred Integration Points
+## 23. Deferred Integration
 
-These are intentionally **not** in the current target implementation. They are documented so later integration does not require re-architecting.
+These are intentionally not in the current target implementation. They are documented so later integration does not require re-architecting.
 
-### 22.1 Shared Spaces and Collaboration (very end)
+### 23.1 Shared Spaces and Collaboration (very end)
 
 - **Status:** Deferred; no network model in the first release.
 - **Future owner:** `spaces` feature.
 - **Integration points reserved now:** `documents`/`knowledge` scope (`firm`/`matter`), `threads`, `review-tables`, `documents.public`, existing ACLs.
 - **When enabled:** `space.create/list/get/addMember/removeMember`, membership roles, explicit share-by-reference; no global cross-matter search.
 - **Not now:** space tables, space capabilities, network/sync model, real-time co-editing.
-- **Why deferred:** the first release is single-owner local plus firm/matter scope; a collaboration/network model is not required to complete Step 7 or the legal harness.
+- **Why deferred:** the first release is single-owner local plus firm/matter scope; a collaboration/network model is not required to complete the feature map or the legal harness.
 
 This is the only planned feature deliberately placed after release. It must not be used as a reason to add a network model, a second backend, or a space registry now.

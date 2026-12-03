@@ -38,6 +38,7 @@ export const MCP_TOOL_CAPABILITIES: Readonly<Record<string, string>> = {
   "matter_list_assigned_files": "matter.list_assigned_files",
   "matter_open": "matter.open",
   "matter_propose_document_change": "matter.propose_document_change",
+  "matter_propose_legal_context": "matter.proposeLegalContext",
   "matter_read_document": "matter.read_document",
   "matter_read_evidence": "matter.read_evidence",
   "matter_resolve_context": "matter.resolveContext",

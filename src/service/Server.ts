@@ -20,19 +20,11 @@ import * as fsp from "node:fs/promises"
 import * as http from "node:http"
 import * as path from "node:path"
 import {
-  type CapabilitySchema,
-  decodeCapabilityInput,
   describeCapabilityEffect,
   executeCapability,
   listCapabilities,
   searchCapabilities
 } from "../capabilities/catalogue.ts"
-import {
-  AgentSessionForkInputSchema,
-  AgentSessionListInputSchema,
-  AgentSessionShowInputSchema,
-  CapabilityEnvelopeSchema
-} from "../capabilities/schemas.ts"
 import type { DomainError } from "../domain/errors.ts"
 import { StorageError, Unauthorized, ValidationFailed } from "../domain/errors.ts"
 import { CurrentAuth, type AuthPrincipal } from "../domain/auth.ts"
@@ -41,20 +33,21 @@ import { ALWAYS_DENIED_FOR_AGENTS } from "../domain/policyRules.ts"
 import { makeMvryksMcpRegistrations, MVRYKS_MCP_PROTOCOLS } from "../mcp/server.ts"
 import { runtimeEventToAguiEvents } from "../runtime/agui.ts"
 import type { RuntimeEvent } from "../runtime/contract.ts"
-import { ActorService } from "../services/ActorService.ts"
+import { ActorService } from "../features/actors/public.ts"
 import { AgentApprovalCoordinator } from "../services/AgentApprovalCoordinator.ts"
 import { makeRuntimeAppLayer } from "../services/AppLayer.ts"
-import { AssignmentProfileService } from "../services/AssignmentProfileService.ts"
+import { AssignmentProfileService } from "../features/agents/public.ts"
 import { AuditService } from "../services/AuditService.ts"
-import { AuthService } from "../services/AuthService.ts"
-import { CodeModeService } from "../services/CodeModeService.ts"
+import { AuthService } from "../features/auth/public.ts"
+import { CodeModeService } from "../features/codemode/public.ts"
 import { ConverterService } from "../services/ConverterService.ts"
 import { EditorSessionService } from "../features/editor/public.ts"
-import { JobService } from "../services/JobService.ts"
-import { MaverickSupervisor } from "../services/MaverickSupervisor.ts"
+import { JobService } from "../features/jobs/public.ts"
+import { MaverickProcessManager } from "../services/MaverickProcessManager.ts"
+import { MaverickSessionCoordinator } from "../services/MaverickSessionCoordinator.ts"
 import { PolicyService } from "../services/PolicyService.ts"
-import { ThreadService } from "../services/ThreadService.ts"
-import { WorkspaceService } from "../services/WorkspaceService.ts"
+import { ThreadService } from "../features/threads/public.ts"
+import { WorkspaceService } from "../features/workspace/public.ts"
 import {
   BearerAuthMiddleware,
   BearerUnauthorized,
@@ -78,15 +71,6 @@ export interface ServiceDaemonOptions {
 }
 
 const textEncoder = new TextEncoder()
-
-const decodeJsonBody = <S extends CapabilitySchema>(
-  req: HttpServerRequest.HttpServerRequest,
-  schema: S
-): Effect.Effect<S["Type"], ValidationFailed> =>
-  req.json.pipe(
-    Effect.mapError((err) => new ValidationFailed({ field: "body", reason: String(err) })),
-    Effect.flatMap((json) => decodeCapabilityInput(schema, json))
-  )
 
 const verifyTokenConstantTime = (expectedToken: string, candidateToken: string): boolean => {
   const expectedBuf = Buffer.from(expectedToken, "utf8")
@@ -300,7 +284,7 @@ const makeApiLayer = (params: {
         Effect.gen(function*() {
           const server = yield* HttpServer.HttpServer
           const workspace = yield* WorkspaceService
-          const maverick = yield* MaverickSupervisor
+          const maverick = yield* MaverickProcessManager
           const wsRes = yield* Effect.result(workspace.getWorkspace)
           const mavStatus = yield* maverick.getSupervisorStatus
           const port = NetAddress.isInetAddress(server.address) ? server.address.port : 0
@@ -504,7 +488,7 @@ const makeApiLayer = (params: {
   const requireAssignmentOwnership = (assignmentId: string, actor: ActorContext, action: string) =>
     Effect.gen(function*() {
       if (actor.role === "owner") return
-      const maverick = yield* MaverickSupervisor
+      const maverick = yield* MaverickProcessManager
       const liveOwner = yield* maverick.getWorkerOwner(assignmentId)
       if (liveOwner) {
         if (liveOwner.actorId !== actor.userId) {
@@ -530,7 +514,7 @@ const makeApiLayer = (params: {
   const requireActiveWorkerOwnership = (actor: ActorContext, action: string) =>
     Effect.gen(function*() {
       if (actor.role === "owner") return
-      const maverick = yield* MaverickSupervisor
+      const maverick = yield* MaverickProcessManager
       const activeOwner = yield* maverick.getActiveWorkerOwner
       if (!activeOwner || activeOwner.actorId !== actor.userId) {
         return yield* new Unauthorized({
@@ -544,8 +528,8 @@ const makeApiLayer = (params: {
   const requireSessionOwnership = (sessionId: string, actor: ActorContext, action: string) =>
     Effect.gen(function*() {
       if (actor.role === "owner") return
-      const maverick = yield* MaverickSupervisor
-      const owner = yield* maverick.getSessionOwner(sessionId)
+      const sessions = yield* MaverickSessionCoordinator
+      const owner = yield* sessions.getSessionOwner(sessionId)
       if (!owner || owner.actorId !== actor.userId) {
         return yield* new Unauthorized({
           actorId: actor.userId,
@@ -560,7 +544,7 @@ const makeApiLayer = (params: {
       .handle("status", () =>
         Effect.gen(function*() {
           const actor = yield* requireUserActor
-          const maverick = yield* MaverickSupervisor
+          const maverick = yield* MaverickProcessManager
           if (actor.role !== "owner") {
             const activeOwner = yield* maverick.getActiveWorkerOwner
             if (!activeOwner || activeOwner.actorId !== actor.userId) {
@@ -650,7 +634,7 @@ const makeApiLayer = (params: {
       .handle("stop", () =>
         Effect.gen(function*() {
           const actor = yield* requireUserActor
-          const maverick = yield* MaverickSupervisor
+          const maverick = yield* MaverickProcessManager
           if (actor.role !== "owner") {
             const active = yield* maverick.listWorkers
             if (active.some((w) => w.actorId !== actor.userId)) {
@@ -669,7 +653,7 @@ const makeApiLayer = (params: {
         Effect.gen(function*() {
           const actor = yield* requireUserActor
           yield* requireActiveWorkerOwnership(actor, "agent.newSession")
-          const started = yield* MaverickSupervisor.use((s) => s.newSession)
+          const started = yield* MaverickSessionCoordinator.use((s) => s.newSession)
           return { started }
         })
       )
@@ -677,7 +661,7 @@ const makeApiLayer = (params: {
         Effect.gen(function*() {
           const actor = yield* requireUserActor
           yield* requireActiveWorkerOwnership(actor, "agent.prompt")
-          const disposition = yield* MaverickSupervisor.use((s) => s.prompt(payload.message))
+          const disposition = yield* MaverickSessionCoordinator.use((s) => s.prompt(payload.message))
           return { disposition }
         })
       )
@@ -685,7 +669,7 @@ const makeApiLayer = (params: {
         Effect.gen(function*() {
           const actor = yield* requireUserActor
           yield* requireActiveWorkerOwnership(actor, "agent.abort")
-          yield* MaverickSupervisor.use((s) => s.abort)
+          yield* MaverickSessionCoordinator.use((s) => s.abort)
           return { aborted: true }
         })
       )
@@ -699,16 +683,16 @@ const makeApiLayer = (params: {
               reason: "Staff users cannot supply custom cwd or agentDir for session listing"
             })
           }
-          const maverick = yield* MaverickSupervisor
-          const sessions = yield* maverick.listSessions({
+          const coordinator = yield* MaverickSessionCoordinator
+          const sessionList = yield* coordinator.listSessions({
             ...(query.cwd !== undefined ? { cwd: query.cwd } : {}),
             ...(query.agentDir !== undefined ? { agentDir: query.agentDir } : {}),
             ...(query.all !== undefined ? { all: query.all } : {})
           })
-          if (actor.role === "owner") return sessions
-          const filtered: Array<(typeof sessions)[number]> = []
-          for (const sess of sessions) {
-            const owner = yield* maverick.getSessionOwner(sess.id)
+          if (actor.role === "owner") return sessionList
+          const filtered: Array<(typeof sessionList)[number]> = []
+          for (const sess of sessionList) {
+            const owner = yield* coordinator.getSessionOwner(sess.id)
             if (owner?.actorId === actor.userId) filtered.push(sess)
           }
           return filtered
@@ -726,7 +710,7 @@ const makeApiLayer = (params: {
             })
           }
           yield* requireSessionOwnership(sessionId, actor, "agent.sessions.get")
-          return yield* MaverickSupervisor.use((s) =>
+          return yield* MaverickSessionCoordinator.use((s) =>
             s.getSession({
               sessionIdOrPath: sessionId,
               ...(query.cwd !== undefined ? { cwd: query.cwd } : {}),
@@ -750,7 +734,7 @@ const makeApiLayer = (params: {
             })
           }
           yield* requireSessionOwnership(sessionId, actor, "agent.sessions.fork")
-          return yield* MaverickSupervisor.use((s) =>
+          return yield* MaverickSessionCoordinator.use((s) =>
             s.forkSession({
               sessionIdOrPath: sessionId,
               ...(payload.cwd !== undefined ? { cwd: payload.cwd } : {}),
@@ -765,13 +749,13 @@ const makeApiLayer = (params: {
           const actor = yield* requireUserActor
           const sessionId = safeDecodeParam(params.id)
           yield* requireSessionOwnership(sessionId, actor, "agent.sessions.dispose")
-          return yield* MaverickSupervisor.use((s) => s.disposeSession(sessionId))
+          return yield* MaverickSessionCoordinator.use((s) => s.disposeSession(sessionId))
         })
       )
       .handle("submitRun", ({ payload }) =>
         Effect.gen(function*() {
           const actor = yield* requireUserActor
-          const maverick = yield* MaverickSupervisor
+          const maverick = yield* MaverickSessionCoordinator
           const threads = yield* ThreadService
           const policy = yield* PolicyService
           if (payload.assignmentId !== undefined) {
@@ -830,7 +814,7 @@ const makeApiLayer = (params: {
         Effect.gen(function*() {
           const actor = yield* requireUserActor
           const runId = safeDecodeParam(params.runId)
-          const maverick = yield* MaverickSupervisor
+          const maverick = yield* MaverickSessionCoordinator
           if (actor.role !== "owner") {
             const owner = yield* maverick.getRunOwner(runId)
             if (!owner || owner.actorId !== actor.userId) {
@@ -848,7 +832,7 @@ const makeApiLayer = (params: {
         Effect.gen(function*() {
           const actor = yield* requireUserActor
           const runId = safeDecodeParam(params.runId)
-          const maverick = yield* MaverickSupervisor
+          const maverick = yield* MaverickSessionCoordinator
           if (actor.role !== "owner") {
             const owner = yield* maverick.getRunOwner(runId)
             if (!owner || owner.actorId !== actor.userId) {
@@ -870,7 +854,7 @@ const makeApiLayer = (params: {
           } else {
             yield* requireActiveWorkerOwnership(actor, "agent.steer")
           }
-          return yield* MaverickSupervisor.use((s) => s.steer(payload.message, payload.sessionId))
+          return yield* MaverickSessionCoordinator.use((s) => s.steer(payload.message, payload.sessionId))
         })
       )
       .handle("followUp", ({ payload }) =>
@@ -881,7 +865,7 @@ const makeApiLayer = (params: {
           } else {
             yield* requireActiveWorkerOwnership(actor, "agent.followUp")
           }
-          return yield* MaverickSupervisor.use((s) => s.followUp(payload.message, payload.sessionId))
+          return yield* MaverickSessionCoordinator.use((s) => s.followUp(payload.message, payload.sessionId))
         })
       )
       .handle("listProfiles", () =>
@@ -934,7 +918,7 @@ const makeApiLayer = (params: {
       .handle("listWorkers", () =>
         Effect.gen(function*() {
           const actor = yield* requireUserActor
-          const workers = yield* MaverickSupervisor.use((s) => s.listWorkers)
+          const workers = yield* MaverickProcessManager.use((s) => s.listWorkers)
           return actor.role === "owner" ? workers : workers.filter((w) => w.actorId === actor.userId)
         })
       )
@@ -1042,7 +1026,7 @@ const makeApiLayer = (params: {
           const policy = yield* PolicyService
           const actors = yield* ActorService
           const audit = yield* AuditService
-          const maverick = yield* MaverickSupervisor
+          const maverick = yield* MaverickSessionCoordinator
           const assignment = yield* policy.resolveTrustedAssignment(workerAuth.assignmentId)
           if (assignment.actorId !== workerAuth.actor.userId) {
             return yield* new Unauthorized({
@@ -1180,7 +1164,7 @@ const makeApiLayer = (params: {
   )
 }
 
-const makeExtraRoutes = (params: {
+const makeEventRoutes = (params: {
   readonly token: string
 }) => {
   const { token } = params
@@ -1230,15 +1214,6 @@ const makeExtraRoutes = (params: {
         : handler(req, auth.actor)
     )
 
-  const runDomain = <A, R>(effect: Effect.Effect<A, DomainError, R>) =>
-    Effect.result(effect).pipe(
-      Effect.map((res) =>
-        Result.isSuccess(res)
-          ? HttpServerResponse.jsonUnsafe({ ok: true, data: res.success })
-          : domainErrorResponse(res.failure)
-      )
-    )
-
   return HttpRouter.addAll([
     // SSE stream for canonical AG-UI events and JobService updates (human user principal only)
     HttpRouter.route(
@@ -1259,7 +1234,7 @@ const makeExtraRoutes = (params: {
               { status: 429 }
             )
           }
-          const maverick = yield* MaverickSupervisor
+          const maverick = yield* MaverickProcessManager
           const jobs = yield* JobService
 
           const stream = Stream.callback<Uint8Array>((queue) =>
@@ -1336,147 +1311,6 @@ const makeExtraRoutes = (params: {
           })
         })
       )
-    ),
-
-    // Backwards-compatible Stage 1-3 aliases
-    HttpRouter.route(
-      "POST",
-      "/capability",
-      withUserAuth("capability.execute", (req, actor) =>
-        runDomain(
-          Effect.gen(function*() {
-            const env = yield* decodeJsonBody(req, CapabilityEnvelopeSchema)
-            return yield* executeCapability(env.capability, actor.handle, env.payload)
-          })
-        )
-      )
-    ),
-
-    HttpRouter.route(
-      "POST",
-      "/agent/newSession",
-      withUserAuth("agent.newSession", (_req, actor) =>
-        runDomain(
-          Effect.gen(function*() {
-            const maverick = yield* MaverickSupervisor
-            if (actor.role !== "owner") {
-              const activeOwner = yield* maverick.getActiveWorkerOwner
-              if (!activeOwner || activeOwner.actorId !== actor.userId) {
-                return yield* new Unauthorized({
-                  actorId: actor.userId,
-                  action: "agent.newSession",
-                  reason: `Staff user "${actor.handle}" has no active owned worker runtime`
-                })
-              }
-            }
-            const started = yield* maverick.newSession
-            return { started }
-          })
-        )
-      )
-    ),
-
-    HttpRouter.route(
-      "POST",
-      "/agent/sessions/list",
-      withUserAuth("agent.sessions.list", (req, actor) =>
-        runDomain(
-          Effect.gen(function*() {
-            const maverick = yield* MaverickSupervisor
-            const p = yield* decodeJsonBody(req, AgentSessionListInputSchema)
-            if (actor.role !== "owner" && (p.cwd !== undefined || p.agentDir !== undefined)) {
-              return yield* new Unauthorized({
-                actorId: actor.userId,
-                action: "agent.sessions.list",
-                reason: "Staff users cannot supply custom cwd or agentDir for session listing"
-              })
-            }
-            const sessions = yield* maverick.listSessions({
-              ...(p.cwd !== undefined ? { cwd: p.cwd } : {}),
-              ...(p.agentDir !== undefined ? { agentDir: p.agentDir } : {}),
-              ...(p.all !== undefined ? { all: p.all } : {})
-            })
-            if (actor.role === "owner") return sessions
-            const filtered: Array<(typeof sessions)[number]> = []
-            for (const sess of sessions) {
-              const owner = yield* maverick.getSessionOwner(sess.id)
-              if (owner?.actorId === actor.userId) filtered.push(sess)
-            }
-            return filtered
-          })
-        )
-      )
-    ),
-
-    HttpRouter.route(
-      "POST",
-      "/agent/sessions/show",
-      withUserAuth("agent.sessions.get", (req, actor) =>
-        runDomain(
-          Effect.gen(function*() {
-            const maverick = yield* MaverickSupervisor
-            const p = yield* decodeJsonBody(req, AgentSessionShowInputSchema)
-            if (actor.role !== "owner") {
-              if (p.cwd !== undefined || p.agentDir !== undefined) {
-                return yield* new Unauthorized({
-                  actorId: actor.userId,
-                  action: "agent.sessions.get",
-                  reason: "Staff users cannot supply custom cwd or agentDir for session lookup"
-                })
-              }
-              const owner = yield* maverick.getSessionOwner(p.sessionId)
-              if (!owner || owner.actorId !== actor.userId) {
-                return yield* new Unauthorized({
-                  actorId: actor.userId,
-                  action: "agent.sessions.get",
-                  reason: `Staff user "${actor.handle}" cannot access another user's agent session`
-                })
-              }
-            }
-            return yield* maverick.getSession({
-              sessionIdOrPath: p.sessionId,
-              ...(p.cwd !== undefined ? { cwd: p.cwd } : {}),
-              ...(p.agentDir !== undefined ? { agentDir: p.agentDir } : {})
-            })
-          })
-        )
-      )
-    ),
-
-    HttpRouter.route(
-      "POST",
-      "/agent/sessions/fork",
-      withUserAuth("agent.sessions.fork", (req, actor) =>
-        runDomain(
-          Effect.gen(function*() {
-            const maverick = yield* MaverickSupervisor
-            const p = yield* decodeJsonBody(req, AgentSessionForkInputSchema)
-            if (actor.role !== "owner") {
-              if (p.cwd !== undefined || p.targetCwd !== undefined || p.agentDir !== undefined) {
-                return yield* new Unauthorized({
-                  actorId: actor.userId,
-                  action: "agent.sessions.fork",
-                  reason: "Staff users cannot supply custom cwd, targetCwd, or agentDir when forking"
-                })
-              }
-              const owner = yield* maverick.getSessionOwner(p.sessionId)
-              if (!owner || owner.actorId !== actor.userId) {
-                return yield* new Unauthorized({
-                  actorId: actor.userId,
-                  action: "agent.sessions.fork",
-                  reason: `Staff user "${actor.handle}" cannot fork another user's agent session`
-                })
-              }
-            }
-            return yield* maverick.forkSession({
-              sessionIdOrPath: p.sessionId,
-              ...(p.cwd !== undefined ? { cwd: p.cwd } : {}),
-              ...(p.targetCwd !== undefined ? { targetCwd: p.targetCwd } : {}),
-              ...(p.agentDir !== undefined ? { agentDir: p.agentDir } : {})
-            })
-          })
-        )
-      )
     )
   ])
 }
@@ -1505,7 +1339,7 @@ export const runServiceDaemon = (options: ServiceDaemonOptions) =>
       triggerShutdown: () => Deferred.succeed(shutdownDeferred, undefined).pipe(Effect.asVoid)
     })
 
-    const extraRoutesLayer = makeExtraRoutes({ token })
+    const eventRoutesLayer = makeEventRoutes({ token })
 
     const allowMcpRequest = makeSlidingWindowLimiter(200, 10_000)
 
@@ -1600,7 +1434,7 @@ export const runServiceDaemon = (options: ServiceDaemonOptions) =>
       )
     )
 
-    const serveLayer = HttpRouter.serve(Layer.mergeAll(apiRoutesLayer, extraRoutesLayer, mcpHttpLayer), {
+    const serveLayer = HttpRouter.serve(Layer.mergeAll(apiRoutesLayer, eventRoutesLayer, mcpHttpLayer), {
       disableLogger: true,
       disableListenLog: true
     })
@@ -1608,7 +1442,7 @@ export const runServiceDaemon = (options: ServiceDaemonOptions) =>
     const discoveryLayer = Layer.effectDiscard(
       Effect.gen(function*() {
         const server = yield* HttpServer.HttpServer
-        const maverick = yield* MaverickSupervisor
+        const maverick = yield* MaverickProcessManager
         const port = NetAddress.isInetAddress(server.address) ? server.address.port : (options.port ?? 0)
         maverick.setDefaultMcpServerUrl(`http://127.0.0.1:${port}/mcp`)
         const info: RuntimeDiscoveryInfo = {

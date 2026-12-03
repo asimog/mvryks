@@ -1,6 +1,6 @@
 import { createStore, type Store } from "@mvryks/client-framework"
 import type { TaskItem } from "../../../shared/ipc"
-import type { DesktopClient } from "../../client/desktop-client"
+import type { DesktopCommands } from "../../client/desktopCommands"
 import type { SessionModel } from "../../client/session"
 
 export interface TasksState {
@@ -20,7 +20,7 @@ export interface TasksModel {
 }
 
 export function createTasksModel(
-  client: DesktopClient,
+  commands: DesktopCommands,
   session: SessionModel,
   hooks?: { readonly onMatterMutated?: (actor: string, matterId: string) => Promise<void> }
 ): TasksModel {
@@ -34,7 +34,7 @@ export function createTasksModel(
   }) => {
     const state = session.store.getSnapshot()
     try {
-      await client.task.assign({ actor: state.actor, ...input })
+      await commands.call("task.assign", { actor: state.actor, ...input })
       await session.refreshCore(state.actor)
       if (state.activeMatterId && hooks?.onMatterMutated) {
         await hooks.onMatterMutated(state.actor, state.activeMatterId)
@@ -47,7 +47,7 @@ export function createTasksModel(
   const updateTask = async (taskId: string, status: string) => {
     const state = session.store.getSnapshot()
     try {
-      await client.task.status({ actor: state.actor, taskId, status })
+      await commands.call("task.status", { actor: state.actor, taskId, status })
       await session.refreshCore(state.actor)
       if (state.activeMatterId && hooks?.onMatterMutated) {
         await hooks.onMatterMutated(state.actor, state.activeMatterId)

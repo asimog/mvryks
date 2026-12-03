@@ -14,8 +14,7 @@ const EXPECTED_CAPABILITY_COUNT = 187
 const EXPECTED_NAMES_SHA256 = "ff28fb6772b8301ff3592ddb9ba5b7059ee10eb1c95271b1a121434896c98f83"
 const EXPECTED_SCHEMAS_SHA256 = "cb5a719d4d0173556c8639c5e151a461955ea7f26cda61b41c6a67ddcbf1087b"
 
-const PILOT_FEATURES = ["documents", "editor", "matters", "review-tables", "verification"] as const
-const PILOT_FILES = ["contract.ts", "service.ts", "capabilities.ts", "public.ts"] as const
+const FEATURE_FILES = ["contract.ts", "service.ts", "capabilities.ts", "public.ts"] as const
 
 interface FeatureViolation {
   readonly file: string
@@ -66,11 +65,16 @@ const capabilityNamesIn = (file: string): ReadonlyArray<string> =>
     match[1] === undefined ? [] : [match[1]]
   )
 
-describe("Step 3: pilot feature anatomy", () => {
-  it("gives every pilot feature a real contract, service, capabilities and public boundary", () => {
-    for (const feature of PILOT_FEATURES) {
-      for (const file of PILOT_FILES) {
-        expect(fs.existsSync(path.join(repoRoot, "src/features", feature, file)), `${feature}/${file}`).toBe(true)
+describe("Step 3: feature anatomy", () => {
+  it("gives every feature a real contract, service, capabilities and public boundary", () => {
+    const featureRoot = path.join(repoRoot, "src/features")
+    const features = fs.readdirSync(featureRoot, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+    expect(features.length).toBeGreaterThanOrEqual(31)
+    for (const feature of features) {
+      for (const file of FEATURE_FILES) {
+        expect(fs.existsSync(path.join(featureRoot, feature, file)), `${feature}/${file}`).toBe(true)
       }
     }
   })
@@ -80,6 +84,9 @@ describe("Step 3: pilot feature anatomy", () => {
       "src/services/DocumentService.ts",
       "src/services/DocumentExtraction.ts",
       "src/services/FileBrokerService.ts",
+      "src/services/MaverickSupervisor.ts",
+      "src/features/documents/FileBrokerService.ts",
+      "apps/desktop/src/client/desktop-client.ts",
       "src/services/MatterService.ts",
       "src/services/MatterContextService.ts",
       "src/services/LegalContextResolver.ts",
@@ -95,22 +102,24 @@ describe("Step 3: pilot feature anatomy", () => {
 })
 
 describe("Step 3: feature capability ownership", () => {
-  it("assigns document.*, matter.* and reviewTable.* to exactly one pilot feature", () => {
+  it("assigns document.*, matter.*, matterType.*, practiceArea.* and reviewTable.* to exactly one feature", () => {
     const documents = capabilityNamesIn(path.join(repoRoot, "src/features/documents/contract.ts"))
     const matters = capabilityNamesIn(path.join(repoRoot, "src/features/matters/contract.ts"))
     const reviewTables = capabilityNamesIn(path.join(repoRoot, "src/features/review-tables/contract.ts"))
 
     expect(documents).toHaveLength(18)
-    expect(matters).toHaveLength(24)
+    expect(matters).toHaveLength(30)
     expect(reviewTables).toHaveLength(6)
     expect(documents.every((name) => name.startsWith("document."))).toBe(true)
-    expect(matters.every((name) => name.startsWith("matter."))).toBe(true)
+    expect(matters.every((name) =>
+      ["matter.", "matterType.", "practiceArea."].some((prefix) => name.startsWith(prefix))
+    )).toBe(true)
+    expect(matters.some((name) => name.startsWith("matterType."))).toBe(true)
+    expect(matters.some((name) => name.startsWith("practiceArea."))).toBe(true)
     expect(reviewTables.every((name) => name.startsWith("reviewTable."))).toBe(true)
 
     const legacyNames = collectSourceFiles(path.join(repoRoot, "src/capabilities/domains")).flatMap(capabilityNamesIn)
-    expect(legacyNames.filter((name) => name.startsWith("document."))).toEqual([])
-    expect(legacyNames.filter((name) => name.startsWith("matter."))).toEqual([])
-    expect(legacyNames.filter((name) => name.startsWith("reviewTable."))).toEqual([])
+    expect(legacyNames).toEqual([])
   })
 
   it("keeps every capability name and schema pinned", () => {
@@ -162,10 +171,28 @@ describe("Step 3: import boundaries and cycles", () => {
     expect(report.violations.map((violation) => violation.rule)).toContain("feature-anatomy")
   })
 
-  it("catches a capability owned by two feature folders", () => {
-    const report = runChecker(path.join(repoRoot, "tools/fixtures/step7/duplicate-namespace"))
+  it("accepts a feature that owns multiple declared namespaces", () => {
+    const report = runChecker(path.join(repoRoot, "tools/fixtures/step7/mixed-namespace"))
+    expect(report.ok).toBe(true)
+    expect(report.violations).toEqual([])
+  })
+
+  it("catches a capability prefix owned by two feature folders", () => {
+    const report = runChecker(path.join(repoRoot, "tools/fixtures/step7/duplicate-prefix"))
     expect(report.ok).toBe(false)
     expect(report.violations.map((violation) => violation.rule)).toContain("feature-capability-duplicate")
+  })
+
+  it("catches a legacy capability whose prefix is owned", () => {
+    const report = runChecker(path.join(repoRoot, "tools/fixtures/step7/legacy-owned-prefix"))
+    expect(report.ok).toBe(false)
+    expect(report.violations.map((violation) => violation.rule)).toContain("feature-capability-ownership")
+  })
+
+  it("catches a capability that matches no declared prefix", () => {
+    const report = runChecker(path.join(repoRoot, "tools/fixtures/step7/undeclared-namespace"))
+    expect(report.ok).toBe(false)
+    expect(report.violations.map((violation) => violation.rule)).toContain("feature-capability-ownership")
   })
 })
 

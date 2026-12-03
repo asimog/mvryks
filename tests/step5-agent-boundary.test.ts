@@ -22,14 +22,14 @@ import type { TrustedAssignmentContext } from "../src/domain/assignment.ts"
 import { runtimeEventToAguiEvents } from "../src/runtime/agui.ts"
 import { parseRuntimeEventJson } from "../src/runtime/client.ts"
 import { runServiceDaemon } from "../src/service/Server.ts"
-import { ActorService } from "../src/services/ActorService.ts"
+import { ActorService } from "../src/features/actors/public.ts"
 import { makeCoreAppLayer } from "../src/services/AppLayer.ts"
 import { AuditService } from "../src/services/AuditService.ts"
-import { ContextAssembler } from "../src/services/ContextAssembler.ts"
+import { ContextAssembler } from "../src/features/context/public.ts"
 import { MatterService } from "../src/features/matters/public.ts"
 import { evaluatePolicyDecision } from "../src/services/PolicyService.ts"
 import { resolveMaverickRuntimeRoot } from "../src/services/RuntimePaths.ts"
-import { WorkspaceService } from "../src/services/WorkspaceService.ts"
+import { WorkspaceService } from "../src/features/workspace/public.ts"
 import { makeMvryksTransportClient } from "../src/transport/Client.ts"
 import { readRuntimeDiscovery } from "../src/transport/Discovery.ts"
 
@@ -827,7 +827,7 @@ server.listen(0, "127.0.0.1", () => {
   )
 
   it(
-    "expandTools enforces role policy rules, POST /capability emits RUN_RESUMED, and staff session ownership persists across daemon restarts",
+    "expandTools enforces role policy rules, POST /capabilities/execute emits RUN_RESUMED, and staff session ownership persists across daemon restarts",
     { timeout: 45_000 },
     async () => {
       const baseDir = makeTempDir("mvryks-step5-persist-")
@@ -864,7 +864,7 @@ await import(pathToFileURL(${JSON.stringify(realRuntimeBin)}).href);
       let bobToken = ""
       let ownerToken = ""
 
-      // Boot #1: register custom wildcard admin profile, start admin worker as staff (asha), test expandTools & legacy POST /capability
+      // Boot #1: register custom wildcard admin profile, start admin worker as staff (asha), test expandTools & canonical POST /capabilities/execute
       const daemon1 = Effect.runFork(
         runServiceDaemon({
           dbPath,
@@ -972,7 +972,7 @@ await import(pathToFileURL(${JSON.stringify(realRuntimeBin)}).href);
         expect(expandData.activeCapabilities).not.toContain("matter.read_evidence")
         expect(expandData.activeCapabilities).toContain("client.list")
 
-        // Verify legacy POST /capability also emits RUN_RESUMED on approval.decide
+        // Verify the canonical POST /capabilities/execute emits RUN_RESUMED on approval.decide
         const sseCtrl = new AbortController()
         const sseRes = await fetch(`${baseUrl1}/events`, {
           headers: { Authorization: `Bearer ${ashaToken}` },
@@ -1028,7 +1028,7 @@ await import(pathToFileURL(${JSON.stringify(realRuntimeBin)}).href);
         expect(reqRes.status).toBe(200)
         const approval = (await reqRes.json()) as { id: string }
 
-        const legacyDecide = await fetch(`${baseUrl1}/capability`, {
+        const decideRes = await fetch(`${baseUrl1}/capabilities/execute`, {
           method: "POST",
           headers: {
             Authorization: `Bearer ${ownerToken}`,
@@ -1036,10 +1036,10 @@ await import(pathToFileURL(${JSON.stringify(realRuntimeBin)}).href);
           },
           body: JSON.stringify({
             capability: "approval.decide",
-            payload: { approvalId: approval.id, decision: "approved", rationale: "Legacy route parity" }
+            payload: { approvalId: approval.id, decision: "approved", rationale: "Canonical route parity" }
           })
         })
-        expect(legacyDecide.status).toBe(200)
+        expect(decideRes.status).toBe(200)
         const resumed = await waitFor(() =>
           events.find((e) => e.type === "RUN_RESUMED" && e.approvalId === approval.id)
         )

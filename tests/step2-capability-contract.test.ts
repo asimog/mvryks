@@ -231,12 +231,14 @@ describe("Step 2: MCP projection", () => {
     const source = fs.readFileSync(path.join(repoRoot, "src/mcp/server.ts"), "utf8")
     expect(source).toContain("executeCapability(")
     expect(source).not.toMatch(/\b(searchCapabilities|describeCapability|listCapabilities)\s*\(/)
-    const serviceImports = [...source.matchAll(/from "([^"]*\/services\/[^"]+)"/g)].map((match) => match[1])
+    const serviceImports = [...source.matchAll(/from "([^"]*(?:\/services|\/features)\/[^"]+)"/g)].map(
+      (match) => match[1]
+    )
     expect(new Set(serviceImports)).toEqual(
       new Set([
-        "../services/ActorService.ts",
+        "../features/actors/public.ts",
         "../services/AppLayer.ts",
-        "../services/AuthService.ts",
+        "../features/auth/public.ts",
         "../services/PolicyService.ts"
       ])
     )

@@ -1,6 +1,6 @@
 import { createStore, type Store } from "@mvryks/client-framework"
 import type { VerificationDetailItem, VerificationItem } from "../../../shared/ipc"
-import type { DesktopClient } from "../../client/desktop-client"
+import type { DesktopCommands } from "../../client/desktopCommands"
 import type { SessionModel } from "../../client/session"
 
 export interface VerificationState {
@@ -28,7 +28,7 @@ export interface VerificationModel {
   ) => Promise<void>
 }
 
-export function createVerificationModel(client: DesktopClient, session: SessionModel): VerificationModel {
+export function createVerificationModel(commands: DesktopCommands, session: SessionModel): VerificationModel {
   const store = createStore<VerificationState>({
     items: [],
     selected: null,
@@ -40,7 +40,7 @@ export function createVerificationModel(client: DesktopClient, session: SessionM
 
   const refresh = async (actor: string, matterId: string) => {
     try {
-      const items = await client.verification.list({ actor, matterId })
+      const items = await commands.call<ReadonlyArray<VerificationItem>>("verification.list", { actor, matterId })
       store.setState((prev) => ({ ...prev, items }))
     } catch (err) {
       session.setError(err)
@@ -50,7 +50,7 @@ export function createVerificationModel(client: DesktopClient, session: SessionM
   const selectVerification = async (verificationId: string) => {
     const actor = session.store.getSnapshot().actor
     try {
-      const detail = await client.verification.get({ actor, verificationId })
+      const detail = await commands.call<VerificationDetailItem>("verification.get", { actor, verificationId })
       store.setState((prev) => ({ ...prev, selected: detail }))
     } catch (err) {
       session.setError(err)
@@ -63,7 +63,7 @@ export function createVerificationModel(client: DesktopClient, session: SessionM
     const { titleInput, claimInput } = store.getSnapshot()
     const title = titleInput.trim() || "Verification check"
     try {
-      const created = await client.verification.request({
+      const created = await commands.call<VerificationItem>("verification.request", {
         actor: appState.actor,
         matterId: appState.activeMatterId,
         subjectKind: "Matter",
@@ -85,7 +85,7 @@ export function createVerificationModel(client: DesktopClient, session: SessionM
     const sha = store.getSnapshot().evidenceShaInput.trim()
     if (!sha) return
     try {
-      const detail = await client.verification.submitEvidence({
+      const detail = await commands.call<VerificationDetailItem>("verification.submitEvidence", {
         actor: appState.actor,
         verificationId,
         sourceKind: documentId ? "document" : "citation",
@@ -108,7 +108,7 @@ export function createVerificationModel(client: DesktopClient, session: SessionM
     if (!appState.activeMatterId) return
     const rationale = store.getSnapshot().rationaleInput.trim()
     try {
-      const detail = await client.verification.decide({
+      const detail = await commands.call<VerificationDetailItem>("verification.decide", {
         actor: appState.actor,
         verificationId,
         decision,

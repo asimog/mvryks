@@ -1,12 +1,16 @@
-import { createEventBus, createStore, type EventBus, type Store } from "@mvryks/client-framework"
+import { createEventBus, createStore, defineCommand, type EventBus, type Store } from "@mvryks/client-framework"
+import { AGENT_CHANNELS } from "../../shared/channels"
 import type {
+  ApprovalItem,
   Area,
   CalendarItem,
   ChatConversationCard,
   ChatMessage,
   DashboardSummary,
   EditorRefItem,
+  MatterCaseManagerItem,
   MatterInfo,
+  MvryksBridge,
   TaskItem,
   ThreadItem,
   UserInfo,
@@ -15,7 +19,7 @@ import type {
 } from "../../shared/ipc"
 import { asRecord, errorMessage } from "../shared/forms"
 import { deriveChatKey, caseManagerThreadForMatter } from "./chatKey"
-import type { DesktopClient } from "./desktop-client"
+import type { DesktopCommands } from "./desktopCommands"
 
 export interface CoreRefreshPayload {
   readonly actor: string
@@ -159,7 +163,15 @@ export interface SessionModel {
   readonly openMatterFromThread: (matterId: string | undefined) => void
 }
 
-export function createSessionModel(client: DesktopClient): SessionModel {
+export function createSessionModel(bridge: MvryksBridge, commands: DesktopCommands): SessionModel {
+  const startAgent = defineCommand<typeof AGENT_CHANNELS.start, unknown, Record<string, unknown>>(
+    bridge,
+    AGENT_CHANNELS.start
+  )
+  const submitAgentRun = defineCommand<typeof AGENT_CHANNELS.submitRun, unknown, unknown>(
+    bridge,
+    AGENT_CHANNELS.submitRun
+  )
   const store = createStore<SessionState>(INITIAL_SESSION_STATE)
   const lifecycle = createEventBus<SessionLifecycleEvent>()
 
@@ -176,7 +188,7 @@ export function createSessionModel(client: DesktopClient): SessionModel {
     const existing = caseManagerThreadForMatter(state.threads, matterId)
     if (existing) return existing
     try {
-      const created = await client.matter.caseManager({ actor: currentActor, matterId })
+      const created = await commands.call<MatterCaseManagerItem>("matter.caseManager", { actor: currentActor, matterId })
       const thread: ThreadItem = {
         id: created.threadId,
         title: created.title,
@@ -213,7 +225,7 @@ export function createSessionModel(client: DesktopClient): SessionModel {
       if (found) {
         if (threadId && found.activeThreadId !== threadId) {
           try {
-            await client.workspaceSession.update({
+            await commands.call("workspaceSession.update", {
               actor: currentActor,
               sessionId: found.id,
               activeThreadId: threadId
@@ -240,7 +252,7 @@ export function createSessionModel(client: DesktopClient): SessionModel {
       return existing
     }
     try {
-      const created = await client.workspaceSession.create({
+      const created = await commands.call<WorkspaceSessionItem>("workspaceSession.create", {
         actor: currentActor,
         matterId,
         ...(threadId ? { activeThreadId: threadId } : {}),
@@ -274,7 +286,7 @@ export function createSessionModel(client: DesktopClient): SessionModel {
     const sessionId = state.sessionIds[matterId]
     if (!sessionId) return
     try {
-      await client.workspaceSession.update({
+      await commands.call("workspaceSession.update", {
         actor: state.actor,
         sessionId,
         ...(patch.view !== undefined ? { selectedView: patch.view } : {}),
@@ -322,7 +334,7 @@ export function createSessionModel(client: DesktopClient): SessionModel {
   }) => {
     const actor = store.getSnapshot().actor
     try {
-      const updated = await client.approval.decide({
+      const updated = await commands.call<ApprovalItem>("approval.decide", {
         actor,
         approvalId: input.approvalId,
         decision: input.decision,
@@ -338,16 +350,16 @@ export function createSessionModel(client: DesktopClient): SessionModel {
     const currentActor = explicitActor ?? store.getSnapshot().actor
     try {
       clearError()
-      const ws = await client.workspace.status()
+      const ws = await commands.empty<WorkspaceInfo>("workspace.status")
       const [users, matters, dashboard, tasks, agenda, threads, sessions, pendingApprovals] = await Promise.all([
-        client.actor.list({ actor: currentActor }),
-        client.matter.list({ actor: currentActor }),
-        client.dashboard.summary({ actor: currentActor }),
-        client.task.listAll({ actor: currentActor }),
-        client.schedule.agenda({ actor: currentActor, days: 120 }),
-        client.thread.list({ actor: currentActor }),
-        client.workspaceSession.list({ actor: currentActor }),
-        client.approval.list({ actor: currentActor, status: "pending" }).catch(() => [])
+        commands.call<ReadonlyArray<UserInfo>>("actor.list", { actor: currentActor }),
+        commands.call<ReadonlyArray<MatterInfo>>("matter.list", { actor: currentActor }),
+        commands.call<DashboardSummary>("dashboard.summary", { actor: currentActor }),
+        commands.call<ReadonlyArray<TaskItem>>("task.listAll", { actor: currentActor }),
+        commands.call<ReadonlyArray<CalendarItem>>("schedule.agenda", { actor: currentActor, days: 120 }),
+        commands.call<ReadonlyArray<ThreadItem>>("thread.list", { actor: currentActor }),
+        commands.call<ReadonlyArray<WorkspaceSessionItem>>("workspaceSession.list", { actor: currentActor }),
+        commands.call<ReadonlyArray<ApprovalItem>>("approval.list", { actor: currentActor, status: "pending" }).catch(() => [])
       ])
       const currentActive = store.getSnapshot().activeMatterId
       const nextActiveMatterId = currentActive ?? matters[0]?.id ?? null
@@ -355,7 +367,7 @@ export function createSessionModel(client: DesktopClient): SessionModel {
       let nextActiveThreadId = caseManagerThreadForMatter(allThreads, nextActiveMatterId)
       if (!nextActiveThreadId && nextActiveMatterId) {
         try {
-          const created = await client.matter.caseManager({
+          const created = await commands.call<MatterCaseManagerItem>("matter.caseManager", {
             actor: currentActor,
             matterId: nextActiveMatterId
           })
@@ -473,7 +485,7 @@ export function createSessionModel(client: DesktopClient): SessionModel {
     readonly ownerDisplayName: string
   }) => {
     try {
-      await client.workspace.init({
+      await commands.call("workspace.init", {
         firmName: input.firmName,
         rootPath: input.rootPath,
         ownerHandle: "owner",
@@ -693,7 +705,7 @@ export function createSessionModel(client: DesktopClient): SessionModel {
         options.matterIds.length > 0 ? options.matterIds : (thread?.matterIds ?? state.scopeIds)
       let assignmentId = store.getSnapshot().assignments[options.key]
       if (!assignmentId) {
-        const started = await client.agent.start({
+        const started = await startAgent({
           actor: state.actor,
           workspaceCwd: state.workspace?.rootPath ?? ".",
           matterIds,
@@ -721,7 +733,7 @@ export function createSessionModel(client: DesktopClient): SessionModel {
       const currentThread = threadId
         ? store.getSnapshot().threads.find((item) => item.id === threadId)
         : undefined
-      await client.agent.submitRun({
+      await submitAgentRun({
         prompt: text,
         assignmentId,
         ...(threadId ? { threadId } : {}),

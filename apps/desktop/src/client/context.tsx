@@ -11,11 +11,12 @@ import { createSettingsModel, type SettingsModel } from "../features/settings/st
 import { createTasksModel, type TasksModel } from "../features/tasks/store"
 import { createThreadsModel, type ThreadsModel } from "../features/threads/store"
 import { createVerificationModel, type VerificationModel } from "../features/verification/store"
-import { createDesktopClient, type DesktopClient } from "./desktop-client"
+import { createDesktopCommands, type DesktopCommands } from "./desktopCommands"
 import { createSessionModel, type SessionModel } from "./session"
 
 export interface DesktopRuntime {
-  readonly client: DesktopClient
+  readonly bridge: MvryksBridge
+  readonly commands: DesktopCommands
   readonly session: SessionModel
   readonly home: HomeModel
   readonly firm: FirmModel
@@ -30,23 +31,23 @@ export interface DesktopRuntime {
 }
 
 export function createDesktopRuntime(bridge: MvryksBridge): DesktopRuntime {
-  const client = createDesktopClient(bridge)
-  const session = createSessionModel(client)
+  const commands = createDesktopCommands(bridge)
+  const session = createSessionModel(bridge, commands)
   const home = createHomeModel()
-  const matters = createMattersModel(client, session)
-  const reviewTables = createReviewTablesModel(client, session)
-  const verification = createVerificationModel(client, session)
-  const threads = createThreadsModel(client, session)
-  const settings = createSettingsModel(client, session)
+  const matters = createMattersModel(commands, session)
+  const reviewTables = createReviewTablesModel(commands, session)
+  const verification = createVerificationModel(commands, session)
+  const threads = createThreadsModel(commands, session)
+  const settings = createSettingsModel(commands, session)
 
   let documentsRef: DocumentsModel | null = null
-  const editor = createEditorModel(client, session, {
+  const editor = createEditorModel(bridge, commands, session, {
     onSaved: async (actor, matterId) => {
       await documentsRef?.refresh(actor, matterId)
     }
   })
 
-  const documents = createDocumentsModel(client, session, {
+  const documents = createDocumentsModel(bridge, commands, session, {
     openDocument: (documentId, readOnly, mode) => editor.openDocument(documentId, readOnly, mode)
   })
   documentsRef = documents
@@ -61,10 +62,10 @@ export function createDesktopRuntime(bridge: MvryksBridge): DesktopRuntime {
     ])
   }
 
-  const firm = createFirmModel(client, session, {
+  const firm = createFirmModel(commands, session, {
     onMatterMutated: (actor, matterId) => matters.refresh(actor, matterId)
   })
-  const tasks = createTasksModel(client, session, {
+  const tasks = createTasksModel(commands, session, {
     onMatterMutated: (actor, matterId) => matters.refresh(actor, matterId)
   })
 
@@ -97,7 +98,8 @@ export function createDesktopRuntime(bridge: MvryksBridge): DesktopRuntime {
   })
 
   return {
-    client,
+    bridge,
+    commands,
     session,
     home,
     firm,

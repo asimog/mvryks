@@ -7,8 +7,8 @@ import { canonicalJson } from "../../extensions/canonical.ts"
 import { sha256Hex } from "../../extensions/artifact.ts"
 import { ApprovalService } from "../../services/ApprovalService.ts"
 import { AuditService } from "../../services/AuditService.ts"
-import { ThreadService } from "../../services/ThreadService.ts"
-import { FileBrokerService } from "../documents/public.ts"
+import { ThreadService } from "../threads/public.ts"
+import { DocumentService } from "../documents/public.ts"
 import {
   matterArchiveContract,
   matterAssignContract,
@@ -33,11 +33,19 @@ import {
   matterSetLegalContextContract,
   matterSubmitForApprovalContract,
   matterSummarizeContract,
-  matterUnassignContract
+  matterTypeCreateContract,
+  matterTypeListContract,
+  matterTypeUpdateContract,
+  matterUnassignContract,
+  practiceAreaCreateContract,
+  practiceAreaListContract,
+  practiceAreaUpdateContract
 } from "./contract.ts"
-import { LegalContextResolver } from "./LegalContextResolver.ts"
-import { MatterContextService } from "./MatterContextService.ts"
+import { LegalContextResolver } from "../context/public.ts"
+import { MatterContextService } from "../dashboard/public.ts"
 import { MatterService } from "./service.ts"
+import { MatterTypeService } from "./matterTypes.ts"
+import { PracticeAreaService } from "./practiceAreas.ts"
 
 export const entries: ReadonlyArray<CapabilityEntry> = [
   defineExecutable(matterOpenContract, ({ input, actor }) =>
@@ -100,12 +108,12 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
     MatterService.use((s) => s.resolveMatterFolder(requireActor(actor, "matter.folder"), input.matterId))
   ),
   defineExecutable(matterListAssignedFilesContract, ({ input, actor, assignment }) =>
-    FileBrokerService.use((s) =>
+    DocumentService.use((s) =>
       s.listAssignedFiles({ actor: requireActor(actor, "matter.list_assigned_files"), assignment }, input.matterId)
     )
   ),
   defineExecutable(matterReadEvidenceContract, ({ input, actor, assignment }) =>
-    FileBrokerService.use((s) =>
+    DocumentService.use((s) =>
       s.readEvidence(
         { actor: requireActor(actor, "matter.read_evidence"), assignment },
         {
@@ -117,7 +125,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
     )
   ),
   defineExecutable(matterReadDocumentContract, ({ input, actor, assignment }) =>
-    FileBrokerService.use((s) =>
+    DocumentService.use((s) =>
       s.readDocument(
         { actor: requireActor(actor, "matter.read_document"), assignment },
         {
@@ -129,7 +137,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
     )
   ),
   defineExecutable(matterExtractTextContract, ({ input, actor, assignment }) =>
-    FileBrokerService.use((s) =>
+    DocumentService.use((s) =>
       s.extractText(
         { actor: requireActor(actor, "matter.extract_text"), assignment },
         { matterId: input.matterId, documentId: input.documentId }
@@ -148,12 +156,12 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
     )
   ),
   defineExecutable(matterCreateDraftContract, ({ input, actor, assignment }) =>
-    FileBrokerService.use((s) =>
+    DocumentService.use((s) =>
       s.createDraft({ actor: requireActor(actor, "matter.create_draft"), assignment }, input)
     )
   ),
   defineExecutable(matterEditOwnDraftContract, ({ input, actor, assignment }) =>
-    FileBrokerService.use((s) =>
+    DocumentService.use((s) =>
       s.editOwnDraft(
         { actor: requireActor(actor, "matter.edit_own_draft"), assignment },
         {
@@ -166,7 +174,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
     )
   ),
   defineExecutable(matterProposeDocumentChangeContract, ({ input, actor, assignment }) =>
-    FileBrokerService.use((s) =>
+    DocumentService.use((s) =>
       s.proposeDocumentChange(
         { actor: requireActor(actor, "matter.propose_document_change"), assignment },
         {
@@ -179,7 +187,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
     )
   ),
   defineExecutable(matterSubmitForApprovalContract, ({ input, actor, assignment }) =>
-    FileBrokerService.use((s) =>
+    DocumentService.use((s) =>
       s.submitForApproval(
         { actor: requireActor(actor, "matter.submit_for_approval"), assignment },
         {
@@ -269,5 +277,53 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       })
       return { approval, proposal, contentHash }
     })
-  )
+  ),
+  defineExecutable(matterTypeListContract, () => MatterTypeService.use((s) => s.list)),
+  defineExecutable(matterTypeCreateContract, ({ input, actor }) =>
+    MatterTypeService.use((s) =>
+      s
+        .create(requireActor(actor, "matterType.create"), {
+          slug: input.slug,
+          name: input.name,
+          ...(input.description !== undefined ? { description: input.description } : {}),
+          ...(input.sortOrder !== undefined ? { sortOrder: input.sortOrder } : {})
+        })
+        .pipe(Effect.map((record) => ({ ...record })))
+    )),
+  defineExecutable(matterTypeUpdateContract, ({ input, actor }) =>
+    MatterTypeService.use((s) =>
+      s
+        .update(requireActor(actor, "matterType.update"), {
+          matterTypeId: input.matterTypeId,
+          ...(input.name !== undefined ? { name: input.name } : {}),
+          ...(input.description !== undefined ? { description: input.description } : {}),
+          ...(input.sortOrder !== undefined ? { sortOrder: input.sortOrder } : {}),
+          ...(input.active !== undefined ? { active: input.active } : {})
+        })
+        .pipe(Effect.map((record) => ({ ...record })))
+    )),
+  defineExecutable(practiceAreaListContract, () => PracticeAreaService.use((s) => s.list)),
+  defineExecutable(practiceAreaCreateContract, ({ input, actor }) =>
+    PracticeAreaService.use((s) =>
+      s
+        .create(requireActor(actor, "practiceArea.create"), {
+          slug: input.slug,
+          name: input.name,
+          ...(input.description !== undefined ? { description: input.description } : {}),
+          ...(input.sortOrder !== undefined ? { sortOrder: input.sortOrder } : {})
+        })
+        .pipe(Effect.map((record) => ({ ...record })))
+    )),
+  defineExecutable(practiceAreaUpdateContract, ({ input, actor }) =>
+    PracticeAreaService.use((s) =>
+      s
+        .update(requireActor(actor, "practiceArea.update"), {
+          practiceAreaId: input.practiceAreaId,
+          ...(input.name !== undefined ? { name: input.name } : {}),
+          ...(input.description !== undefined ? { description: input.description } : {}),
+          ...(input.sortOrder !== undefined ? { sortOrder: input.sortOrder } : {}),
+          ...(input.active !== undefined ? { active: input.active } : {})
+        })
+        .pipe(Effect.map((record) => ({ ...record })))
+    ))
 ]

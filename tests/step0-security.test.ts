@@ -15,18 +15,18 @@ import { executeCapability } from "../src/capabilities/catalogue.ts"
 import type { ActorContext } from "../src/domain/models.ts"
 import { asAssignmentId, asWorkerId, asWorkspaceId } from "../src/domain/ids.ts"
 import { runServiceDaemon } from "../src/service/Server.ts"
-import { ActorService } from "../src/services/ActorService.ts"
+import { ActorService } from "../src/features/actors/public.ts"
 import { makeCoreAppLayer } from "../src/services/AppLayer.ts"
 import { AuditService } from "../src/services/AuditService.ts"
 import { requireOwner } from "../src/services/Authorization.ts"
-import { ContextAssembler } from "../src/services/ContextAssembler.ts"
-import { CustomFieldService } from "../src/services/CustomFieldService.ts"
-import { DocumentService, FileBrokerService } from "../src/features/documents/public.ts"
-import { ExtensionRegistryService } from "../src/services/ExtensionRegistryService.ts"
-import { KnowledgeService } from "../src/services/KnowledgeService.ts"
+import { ContextAssembler } from "../src/features/context/public.ts"
+import { CustomFieldService } from "../src/features/custom-fields/public.ts"
+import { DocumentService } from "../src/features/documents/public.ts"
+import { ExtensionRegistryService } from "../src/features/extensions/public.ts"
+import { KnowledgeService } from "../src/features/knowledge/public.ts"
 import { MatterService } from "../src/features/matters/public.ts"
 import { WorkerWorkspaceService } from "../src/services/WorkerWorkspaceService.ts"
-import { WorkspaceService } from "../src/services/WorkspaceService.ts"
+import { WorkspaceService } from "../src/features/workspace/public.ts"
 import { makeMvryksTransportClient } from "../src/transport/Client.ts"
 import { readRuntimeDiscovery } from "../src/transport/Discovery.ts"
 
@@ -297,7 +297,7 @@ describe("B1: document.register sourcePath removal", () => {
 // ---------------------------------------------------------------------------
 
 describe("B4: Pure-JS document text extraction", () => {
-  it.effect("extracts real text via FileBrokerService and KnowledgeService for PDF, DOCX, and XLSX fixtures", () => {
+  it.effect("extracts real text via DocumentService and KnowledgeService for PDF, DOCX, and XLSX fixtures", () => {
     const baseDir = makeTempDir("mvryks-b4-")
     const layer = makeCoreAppLayer(path.join(baseDir, "mvryks.db"))
 
@@ -306,7 +306,6 @@ describe("B4: Pure-JS document text extraction", () => {
       const actors = yield* ActorService
       const matters = yield* MatterService
       const docs = yield* DocumentService
-      const broker = yield* FileBrokerService
       const knowledge = yield* KnowledgeService
 
       yield* workspace.initWorkspace({
@@ -340,27 +339,27 @@ describe("B4: Pure-JS document text extraction", () => {
         bytes: makeXlsxFixture("LiquidatedDamages", 95000)
       })
 
-      const pdfExt = yield* broker.extractText(
+      const pdfExt = yield* docs.extractText(
         { actor: owner },
         { matterId: matter.id, documentId: pdfDoc.document.id }
       )
       expect(pdfExt.extractedText).toContain("Injunction Granted Against Beta Corp")
       expect(pdfExt.extractedText).not.toContain("%PDF-1.4")
 
-      const pdfRead = yield* broker.readEvidence(
+      const pdfRead = yield* docs.readEvidence(
         { actor: owner },
         { matterId: matter.id, documentId: pdfDoc.document.id }
       )
       expect(pdfRead.content).toContain("Injunction Granted Against Beta Corp")
 
-      const docxRead = yield* broker.readDocument(
+      const docxRead = yield* docs.readDocument(
         { actor: owner },
         { matterId: matter.id, documentId: docxDoc.document.id }
       )
       expect(docxRead.content).toContain("Confidentiality survives five years")
       expect(docxRead.content).not.toContain("PK\x03\x04")
 
-      const xlsxExt = yield* broker.extractText(
+      const xlsxExt = yield* docs.extractText(
         { actor: owner },
         { matterId: matter.id, documentId: xlsxDoc.document.id }
       )

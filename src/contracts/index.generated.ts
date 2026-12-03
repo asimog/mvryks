@@ -4,34 +4,37 @@
  */
 import type { CapabilityContract, CapabilityEntry } from "../capabilities/catalogue-core.ts"
 import { makeCapabilityCatalogue } from "../capabilities/catalogue-core.ts"
-import { entries as entries0 } from "../capabilities/domains/actor-staff.ts"
-import { entries as entries1 } from "../capabilities/domains/approvals.ts"
-import { entries as entries2 } from "../capabilities/domains/audit.ts"
-import { entries as entries3 } from "../capabilities/domains/capability-discovery.ts"
-import { entries as entries4 } from "../capabilities/domains/client.ts"
-import { entries as entries5 } from "../capabilities/domains/context-assembly-stage-10-15.ts"
-import { entries as entries6 } from "../capabilities/domains/controlled-code-mode-stage-11.ts"
-import { entries as entries7 } from "../capabilities/domains/extensible-legal-domain-stage-14.ts"
-import { entries as entries8 } from "../capabilities/domains/extension-platform-stage-12.ts"
-import { entries as entries9 } from "../capabilities/domains/hearing-calendar.ts"
-import { entries as entries10 } from "../capabilities/domains/home-dashboard-unified-tasks-scheduling-stages-15-17.ts"
-import { entries as entries11 } from "../capabilities/domains/jobs.ts"
-import { entries as entries12 } from "../capabilities/domains/maverick-agent-runtime-runtime.ts"
-import { entries as entries13 } from "../capabilities/domains/note.ts"
-import { entries as entries14 } from "../capabilities/domains/practice-configuration-knowledge-stage-13.ts"
-import { entries as entries15 } from "../capabilities/domains/provider-routing.ts"
-import { entries as entries16 } from "../capabilities/domains/service-daemon-lifecycle-runtime.ts"
-import { entries as entries17 } from "../capabilities/domains/structured-memory-stage-15.ts"
-import { entries as entries18 } from "../capabilities/domains/supervised-heavy-worker-jobs-stage-16.ts"
-import { entries as entries19 } from "../capabilities/domains/system-today.ts"
-import { entries as entries20 } from "../capabilities/domains/task.ts"
-import { entries as entries21 } from "../capabilities/domains/threads-workspace-sessions-stage-17.ts"
-import { entries as entries22 } from "../capabilities/domains/workspace.ts"
-import { entries as entries23 } from "../features/documents/capabilities.ts"
-import { entries as entries24 } from "../features/editor/capabilities.ts"
-import { entries as entries25 } from "../features/matters/capabilities.ts"
-import { entries as entries26 } from "../features/review-tables/capabilities.ts"
-import { entries as entries27 } from "../features/verification/capabilities.ts"
+import { entries as entries0 } from "../features/actors/capabilities.ts"
+import { entries as entries1 } from "../features/agents/capabilities.ts"
+import { entries as entries2 } from "../features/approvals/capabilities.ts"
+import { entries as entries3 } from "../features/audit/capabilities.ts"
+import { entries as entries4 } from "../features/auth/capabilities.ts"
+import { entries as entries5 } from "../features/capabilities/capabilities.ts"
+import { entries as entries6 } from "../features/clients/capabilities.ts"
+import { entries as entries7 } from "../features/codemode/capabilities.ts"
+import { entries as entries8 } from "../features/contacts/capabilities.ts"
+import { entries as entries9 } from "../features/context/capabilities.ts"
+import { entries as entries10 } from "../features/custom-fields/capabilities.ts"
+import { entries as entries11 } from "../features/dashboard/capabilities.ts"
+import { entries as entries12 } from "../features/documents/capabilities.ts"
+import { entries as entries13 } from "../features/editor/capabilities.ts"
+import { entries as entries14 } from "../features/extensions/capabilities.ts"
+import { entries as entries15 } from "../features/jobs/capabilities.ts"
+import { entries as entries16 } from "../features/knowledge/capabilities.ts"
+import { entries as entries17 } from "../features/legal-sources/capabilities.ts"
+import { entries as entries18 } from "../features/matters/capabilities.ts"
+import { entries as entries19 } from "../features/memory/capabilities.ts"
+import { entries as entries20 } from "../features/notes/capabilities.ts"
+import { entries as entries21 } from "../features/parties/capabilities.ts"
+import { entries as entries22 } from "../features/practice/capabilities.ts"
+import { entries as entries23 } from "../features/review-tables/capabilities.ts"
+import { entries as entries24 } from "../features/scheduling/capabilities.ts"
+import { entries as entries25 } from "../features/system/capabilities.ts"
+import { entries as entries26 } from "../features/tasks/capabilities.ts"
+import { entries as entries27 } from "../features/threads/capabilities.ts"
+import { entries as entries28 } from "../features/verification/capabilities.ts"
+import { entries as entries29 } from "../features/workspace-sessions/capabilities.ts"
+import { entries as entries30 } from "../features/workspace/capabilities.ts"
 
 export const CAPABILITY_ENTRIES: ReadonlyArray<CapabilityEntry> = [
   ...entries0,
@@ -62,6 +65,9 @@ export const CAPABILITY_ENTRIES: ReadonlyArray<CapabilityEntry> = [
   ...entries25,
   ...entries26,
   ...entries27,
+  ...entries28,
+  ...entries29,
+  ...entries30,
 ]
 
 export const CAPABILITY_DEFINITIONS: ReadonlyArray<CapabilityContract> = CAPABILITY_ENTRIES.map(

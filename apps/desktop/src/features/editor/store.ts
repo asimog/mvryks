@@ -1,6 +1,6 @@
 import { createStore, type Store } from "@mvryks/client-framework"
-import type { EditorAdapterItem, EditorRefItem, OpenEditorSession } from "../../../shared/ipc"
-import type { DesktopClient } from "../../client/desktop-client"
+import type { EditorAdapterItem, EditorRefItem, MvryksBridge, OpenEditorSession } from "../../../shared/ipc"
+import type { DesktopCommands } from "../../client/desktopCommands"
 import type { SessionModel } from "../../client/session"
 
 export interface PdfRenderedTextItem {
@@ -249,7 +249,8 @@ async function decodeViewerPayload(opened: OpenEditorSession, bytes: Uint8Array)
 }
 
 export function createEditorModel(
-  client: DesktopClient,
+  bridge: MvryksBridge,
+  commands: DesktopCommands,
   session: SessionModel,
   hooks?: { readonly onSaved?: (actor: string, matterId: string) => Promise<void> }
 ): EditorModel {
@@ -273,7 +274,7 @@ export function createEditorModel(
 
   const refreshAdapters = async (actor: string) => {
     try {
-      const adapters = await client.editor.adapters({ actor })
+      const adapters = await commands.call<ReadonlyArray<EditorAdapterItem>>("editor.adapters", { actor })
       store.setState((prev) => ({ ...prev, adapters }))
     } catch {
       // Optional metadata refresh
@@ -292,7 +293,7 @@ export function createEditorModel(
     }))
     if (!current) return
     const activeMatterId = session.store.getSnapshot().activeMatterId
-    await client.editor.close({ token: current.token }).catch(() => undefined)
+    await bridge.closeEditor({ token: current.token }).catch(() => undefined)
     if (activeMatterId) {
       await session.persistEditorRefs(activeMatterId, []).catch(() => undefined)
     }
@@ -308,7 +309,7 @@ export function createEditorModel(
     try {
       await closeActiveSession()
       const resolvedMode: "view" | "edit" = mode ?? (readOnly ? "view" : "edit")
-      const opened = await client.editor.open({
+      const opened = await bridge.openEditor({
         actor: appState.actor,
         documentId,
         readOnly,
@@ -320,10 +321,10 @@ export function createEditorModel(
       let viewerPayload: ViewerPayload | null = null
       let textDraft = ""
       if (isViewMode) {
-        const bytes = await client.editor.getBinary({ token: opened.token })
+        const bytes = await bridge.getEditorBinary({ token: opened.token })
         viewerPayload = await decodeViewerPayload(opened, bytes)
       } else if (opened.adapterId === "mvryks.editor.plain-text") {
-        const bytes = await client.editor.getBinary({ token: opened.token })
+        const bytes = await bridge.getEditorBinary({ token: opened.token })
         textDraft = new TextDecoder().decode(bytes)
       }
 
@@ -349,7 +350,14 @@ export function createEditorModel(
     if (!trimmed) return
     try {
       await closeActiveSession()
-      const fetched = await client.browser.fetchUrlBytes({ url: trimmed })
+      const fetched = bridge.fetchUrlBytes
+        ? await bridge.fetchUrlBytes({ url: trimmed })
+        : await fetch(trimmed).then(async (res) => {
+            if (!res.ok) throw new Error(`Failed to fetch URL (${res.status})`)
+            const contentType = res.headers.get("content-type") ?? "application/octet-stream"
+            const ab = await res.arrayBuffer()
+            return { contentType, bytes: new Uint8Array(ab) }
+          })
       const title = trimmed.split("/").pop()?.split("?")[0] || "Browser PDF"
       const viewerPayload = await decodePdfForViewer(fetched.bytes, { title, sourceUrl: trimmed })
       store.setState((prev) => ({
@@ -374,7 +382,7 @@ export function createEditorModel(
     const appState = session.store.getSnapshot()
     store.setState((prev) => ({ ...prev, saving: true }))
     try {
-      const saved = await client.editor.save({
+      const saved = await bridge.saveEditor({
         token: current.token,
         actor: appState.actor,
         documentId: current.document.id,

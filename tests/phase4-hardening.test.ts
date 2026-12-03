@@ -9,10 +9,10 @@ import {
 } from "../src/domain/customFieldPermissions.ts"
 import { isUncPath, isUnsafeWorkspaceRoot } from "../src/domain/workspacePath.ts"
 import { makeCoreAppLayer } from "../src/services/AppLayer.ts"
-import { ActorService } from "../src/services/ActorService.ts"
+import { ActorService } from "../src/features/actors/public.ts"
 import { MatterService } from "../src/features/matters/public.ts"
-import { ThreadService } from "../src/services/ThreadService.ts"
-import { WorkspaceService } from "../src/services/WorkspaceService.ts"
+import { ThreadService } from "../src/features/threads/public.ts"
+import { WorkspaceService } from "../src/features/workspace/public.ts"
 
 describe("workspace path safety", () => {
   const installRoot = path.resolve(process.cwd(), "install-root")

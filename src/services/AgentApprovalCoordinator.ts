@@ -9,12 +9,13 @@ import { makeId } from "../domain/ids.ts"
 import { StorageError } from "../domain/errors.ts"
 import { CapabilityExecutor } from "../capabilities/executor.ts"
 import { DocumentService } from "../features/documents/public.ts"
-import { ActorService } from "./ActorService.ts"
+import { ActorService } from "../features/actors/public.ts"
 import { ApprovalService } from "./ApprovalService.ts"
 import { AuditService } from "./AuditService.ts"
-import { MaverickSupervisor } from "./MaverickSupervisor.ts"
+import { MaverickProcessManager } from "./MaverickProcessManager.ts"
+import { MaverickSessionCoordinator } from "./MaverickSessionCoordinator.ts"
 import { PolicyService } from "./PolicyService.ts"
-import { ThreadService } from "./ThreadService.ts"
+import { ThreadService } from "../features/threads/public.ts"
 
 export interface ApprovalInterruptRegistration {
   readonly interruptId: string
@@ -163,9 +164,10 @@ export class AgentApprovalCoordinator extends Context.Service<
         }
 
         const interruptId = makeId("intr")
-        const supervisorOpt = yield* Effect.serviceOption(MaverickSupervisor)
-        const pausedRunId = Option.isSome(supervisorOpt)
-          ? yield* supervisorOpt.value.pauseActiveRunForAssignment(input.assignment.assignmentId)
+        const sessionCoordinatorOpt = yield* Effect.serviceOption(MaverickSessionCoordinator)
+        const processManagerOpt = yield* Effect.serviceOption(MaverickProcessManager)
+        const pausedRunId = Option.isSome(sessionCoordinatorOpt)
+          ? yield* sessionCoordinatorOpt.value.pauseActiveRunForAssignment(input.assignment.assignmentId)
           : null
         const contentHash = input.contentHash ?? deriveContentHash(input.capability, input.payload)
 
@@ -193,8 +195,8 @@ export class AgentApprovalCoordinator extends Context.Service<
           : Option.none()
         const approvalId = Option.isSome(approvalOpt) ? approvalOpt.value.id : null
 
-        if (Option.isSome(supervisorOpt)) {
-          supervisorOpt.value.emitRuntimeEvent({
+        if (Option.isSome(processManagerOpt)) {
+          processManagerOpt.value.emitRuntimeEvent({
             type: "approval_required",
             interruptId,
             ...(approvalId !== null ? { approvalId } : {}),
@@ -304,9 +306,10 @@ export class AgentApprovalCoordinator extends Context.Service<
           continuationSummary = `Approval ${input.approvalId} for ${context.capability ?? "the protected action"} was rejected by the human owner${reason}. Do not retry.`
         }
 
-        const supervisorOpt = yield* Effect.serviceOption(MaverickSupervisor)
-        const resumeOutcome = Option.isSome(supervisorOpt)
-          ? yield* supervisorOpt.value
+        const sessionCoordinatorOpt = yield* Effect.serviceOption(MaverickSessionCoordinator)
+        const processManagerOpt = yield* Effect.serviceOption(MaverickProcessManager)
+        const resumeOutcome = Option.isSome(sessionCoordinatorOpt)
+          ? yield* sessionCoordinatorOpt.value
               .resumeAssignmentRun(
                 context.assignmentId,
                 continuationSummary,
@@ -336,8 +339,8 @@ export class AgentApprovalCoordinator extends Context.Service<
           }
         })
 
-        if (Option.isSome(supervisorOpt)) {
-          supervisorOpt.value.emitRuntimeEvent({
+        if (Option.isSome(processManagerOpt)) {
+          processManagerOpt.value.emitRuntimeEvent({
             type: "run_resumed",
             ...(context.interruptId !== null ? { interruptId: context.interruptId } : {}),
             ...(context.runId !== null ? { runId: context.runId } : {}),

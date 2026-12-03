@@ -23,9 +23,9 @@ export const CLI_NO_ALIAS_ALLOWED = ["codemode.run.start", "codemode.run.finish"
 
 /** Session/auth/policy services needed to resolve an MCP caller; no business service. */
 export const ALLOWED_MCP_SERVICE_IMPORTS = [
-  "../services/ActorService.ts",
+  "../features/actors/public.ts",
   "../services/AppLayer.ts",
-  "../services/AuthService.ts",
+  "../features/auth/public.ts",
   "../services/PolicyService.ts"
 ]
 

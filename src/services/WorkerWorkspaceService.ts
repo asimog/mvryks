@@ -17,7 +17,7 @@ import type {
 import { StorageError, Unauthorized, ValidationFailed } from "../domain/errors.ts"
 import { AuditService } from "./AuditService.ts"
 import { resolveMaverickPackageRoot } from "./RuntimePaths.ts"
-import { WorkspaceService } from "./WorkspaceService.ts"
+import { WorkspaceService } from "../features/workspace/public.ts"
 
 export interface ProvisionWorkspaceInput {
   readonly context: TrustedAssignmentContext

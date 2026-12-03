@@ -19,9 +19,9 @@ import { CapabilityDescriptorOutputSchema, CapabilitySummaryOutputSchema } from 
 import type { TrustedAssignmentContext } from "../domain/assignment.ts"
 import type { DomainError } from "../domain/errors.ts"
 import type { ActorContext } from "../domain/models.ts"
-import { ActorService } from "../services/ActorService.ts"
+import { ActorService } from "../features/actors/public.ts"
 import type { AppServices } from "../services/AppLayer.ts"
-import { AuthService } from "../services/AuthService.ts"
+import { AuthService } from "../features/auth/public.ts"
 import { PolicyService } from "../services/PolicyService.ts"
 
 const formatDomainError = (err: DomainError): string => {

@@ -1,29 +1,8 @@
 /** Capability descriptors owned by the documents feature. */
 import { Schema } from "effect"
 import type { CapabilityContract } from "../../capabilities/catalogue-core.ts"
-import {
-  DocumentAnchorCreateInputSchema,
-  DocumentAnchorListOutputSchema,
-  DocumentAnchorReplyInputSchema,
-  DocumentAnchorResolveInputSchema,
-  DocumentApplyMergeInputSchema,
-  DocumentApplyMergeOutputSchema,
-  DocumentApproveInputSchema,
-  DocumentDiffInputSchema,
-  DocumentDiffOutputSchema,
-  DocumentExportPdfInputSchema,
-  DocumentForkInputSchema,
-  DocumentIdInputSchema,
-  DocumentListOutputSchema,
-  DocumentMergeListInputSchema,
-  DocumentMergeListOutputSchema,
-  DocumentMergeRejectInputSchema,
-  DocumentProposeMergeInputSchema,
-  DocumentSaveBytesInputSchema,
-  DocumentWithVersionsOutputSchema,
-  MatterIdInputSchema,
-  RegisterDocumentInputSchema
-} from "../../capabilities/schemas.ts"
+import { DocumentWithVersionsOutputSchema, MatterIdInputSchema } from "../../capabilities/schemas.ts"
+import { DocumentAnchorCreateInputSchema, DocumentAnchorListOutputSchema, DocumentAnchorReplyInputSchema, DocumentAnchorResolveInputSchema, DocumentApplyMergeInputSchema, DocumentApplyMergeOutputSchema, DocumentApproveInputSchema, DocumentDiffInputSchema, DocumentDiffOutputSchema, DocumentExportPdfInputSchema, DocumentForkInputSchema, DocumentIdInputSchema, DocumentListOutputSchema, DocumentMergeListInputSchema, DocumentMergeListOutputSchema, DocumentMergeRejectInputSchema, DocumentProposeMergeInputSchema, DocumentSaveBytesInputSchema, RegisterDocumentInputSchema } from "./schemas.ts"
 import {
   Document,
   DocumentAnchor,
@@ -351,3 +330,5 @@ export const documentRejectMergeContract: CapabilityContract<
   desktopChannel: "mvryks:document:mergeReject",
   mcpExposedByDefault: true
 }
+
+export const capabilityNamespaces = ["document"] as const

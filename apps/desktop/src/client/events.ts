@@ -1,5 +1,5 @@
 import { useEffect } from "react"
-import type { DesktopClient } from "./desktop-client"
+import type { MvryksBridge } from "../../shared/ipc"
 import type { SessionModel } from "./session"
 
 /**
@@ -7,20 +7,20 @@ import type { SessionModel } from "./session"
  * preload bridge and triggers initial workspace bootstrap once on mount.
  */
 export function ClientEventBridge(props: {
-  readonly client: DesktopClient
+  readonly bridge: MvryksBridge
   readonly session: SessionModel
 }) {
-  const { client, session } = props
+  const { bridge, session } = props
 
   useEffect(() => {
-    const unsub = client.events.onAguiEvent((event) => {
+    const unsub = bridge.onAguiEvent((event) => {
       session.handleAguiEvent(event)
     })
     void session.bootstrap()
     return () => {
       unsub()
     }
-  }, [client, session])
+  }, [bridge, session])
 
   return null
 }

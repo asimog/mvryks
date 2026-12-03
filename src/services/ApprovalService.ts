@@ -156,6 +156,7 @@ export class ApprovalService extends Context.Service<
       actor: ActorContext,
       filter?: ListApprovalsFilter
     ) => Effect.Effect<ReadonlyArray<Approval>, StorageError>
+    readonly countPending: (actor: ActorContext) => Effect.Effect<number, StorageError>
     readonly verifyAndConsume: (
       input: VerifyApprovalInput
     ) => Effect.Effect<Approval, ApprovalRequired | StorageError>
@@ -490,6 +491,15 @@ export class ApprovalService extends Context.Service<
         return rows.map(mapApproval)
       })
 
+      const countPending = Effect.fn("ApprovalService.countPending")(function*(actor: ActorContext) {
+        const actorFilter = actor.role === "owner" ? null : actor.userId
+        const rows = yield* sql<{ readonly count: number }>`
+          SELECT COUNT(*) AS count FROM approvals
+          WHERE status = 'pending' AND (${actorFilter} IS NULL OR actor_id = ${actorFilter})
+        `.pipe(Effect.mapError(toStorageError("ApprovalService.countPending")))
+        return rows[0]?.count ?? 0
+      })
+
       const verifyAndConsume = Effect.fn("ApprovalService.verifyAndConsume")(function*(
         input: VerifyApprovalInput
       ) {
@@ -684,6 +694,7 @@ export class ApprovalService extends Context.Service<
         revokeApproval,
         getApproval,
         listApprovals,
+        countPending,
         verifyAndConsume,
         verifyUnboundApproval,
         getInterruptContext

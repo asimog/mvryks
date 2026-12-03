@@ -1,6 +1,6 @@
 import { createStore, type Store } from "@mvryks/client-framework"
 import type { CalendarItem, LegalContext, MemoryItem, PartyItem, TaskItem } from "../../../shared/ipc"
-import type { DesktopClient } from "../../client/desktop-client"
+import type { DesktopCommands } from "../../client/desktopCommands"
 import type { SessionModel } from "../../client/session"
 
 export interface MattersState {
@@ -19,7 +19,7 @@ export interface MattersModel {
   readonly checkKnowledgeStatus: () => Promise<void>
 }
 
-export function createMattersModel(client: DesktopClient, session: SessionModel): MattersModel {
+export function createMattersModel(commands: DesktopCommands, session: SessionModel): MattersModel {
   const store = createStore<MattersState>({
     matterTasks: [],
     matterParties: [],
@@ -31,10 +31,10 @@ export function createMattersModel(client: DesktopClient, session: SessionModel)
   const refresh = async (actor: string, matterId: string) => {
     try {
       const [matterTasks, matterParties, memory, legalContext] = await Promise.all([
-        client.task.list({ actor, matterId }),
-        client.party.list({ actor, matterId }),
-        client.memory.list({ actor, matterId }),
-        client.matter.legalContext({ actor, matterId })
+        commands.call<ReadonlyArray<TaskItem>>("task.list", { actor, matterId }),
+        commands.call<ReadonlyArray<PartyItem>>("party.list", { actor, matterId }),
+        commands.call<ReadonlyArray<MemoryItem>>("memory.list", { actor, matterId }),
+        commands.call<LegalContext>("matter.legalContext.get", { actor, matterId })
       ])
       store.setState((prev) => ({
         ...prev,
@@ -52,7 +52,7 @@ export function createMattersModel(client: DesktopClient, session: SessionModel)
     const state = session.store.getSnapshot()
     if (!state.activeMatterId) return
     try {
-      await client.memory.propose({
+      await commands.call("memory.propose", {
         actor: state.actor,
         scopeKind: "matter",
         matterId: state.activeMatterId,
@@ -69,7 +69,7 @@ export function createMattersModel(client: DesktopClient, session: SessionModel)
     const state = session.store.getSnapshot()
     if (!state.activeMatterId) return
     try {
-      await client.knowledge.status({ actor: state.actor, matterId: state.activeMatterId })
+      await commands.call("knowledge.status", { actor: state.actor, matterId: state.activeMatterId })
     } catch (err) {
       session.setError(err)
     }

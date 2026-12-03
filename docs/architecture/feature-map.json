@@ -326,8 +326,8 @@
       "sequence": 6,
       "name": "Migrate remaining capabilities into features",
       "tier": "Slice 7B",
-      "readiness": "Requires extension",
-      "status": "target",
+      "readiness": "Implemented",
+      "status": "current",
       "prerequisites": [
         "FM-01.1"
       ],
@@ -335,11 +335,11 @@
         "src/features/*"
       ],
       "publicContract": [
-        "preserve all 183 capability names, schemas, permissions, aliases, MCP exposure",
+        "preserve all 187 capability names, schemas, permissions, aliases, MCP exposure",
         "each feature exposes public.ts"
       ],
       "stateOwnership": [
-        "migrate 127 legacy capabilities from 22 files into owning features",
+        "migrate 129 legacy capabilities from 22 files into owning features",
         "no feature imports another feature internal"
       ],
       "surfaces": [
@@ -384,8 +384,8 @@
       "sequence": 7,
       "name": "Retire duplicate composition and surfaces",
       "tier": "Slice 7C",
-      "readiness": "Requires extension",
-      "status": "target",
+      "readiness": "Implemented",
+      "status": "current",
       "prerequisites": [
         "FM-01.2"
       ],
@@ -1948,6 +1948,184 @@
   ],
   "runtimeFeatures": [
     {
+      "id": "actors",
+      "capabilities": [
+        "actor.createStaff",
+        "actor.list",
+        "actor.setUserActive"
+      ],
+      "desktop": {
+        "tabs": [],
+        "cards": [],
+        "navItems": [],
+        "commands": []
+      }
+    },
+    {
+      "id": "agents",
+      "capabilities": [
+        "agent.abort",
+        "agent.assign",
+        "agent.assignments",
+        "agent.followUp",
+        "agent.newSession",
+        "agent.profile.register",
+        "agent.profiles",
+        "agent.prompt",
+        "agent.run",
+        "agent.run.abort",
+        "agent.run.status",
+        "agent.session.dispose",
+        "agent.session.fork",
+        "agent.session.list",
+        "agent.session.show",
+        "agent.start",
+        "agent.status",
+        "agent.steer",
+        "agent.stop",
+        "agent.worker.stop",
+        "provider.credentials.list",
+        "provider.credentials.remove",
+        "provider.credentials.set"
+      ],
+      "desktop": {
+        "tabs": [],
+        "cards": [],
+        "navItems": [],
+        "commands": []
+      }
+    },
+    {
+      "id": "approvals",
+      "capabilities": [
+        "approval.decide",
+        "approval.list",
+        "approval.request",
+        "approval.revoke"
+      ],
+      "desktop": {
+        "tabs": [],
+        "cards": [
+          "approval"
+        ],
+        "navItems": [],
+        "commands": []
+      }
+    },
+    {
+      "id": "audit",
+      "capabilities": [
+        "audit.listRecent"
+      ],
+      "desktop": {
+        "tabs": [],
+        "cards": [],
+        "navItems": [],
+        "commands": []
+      }
+    },
+    {
+      "id": "auth",
+      "capabilities": [
+        "auth.token.create",
+        "auth.token.list",
+        "auth.token.revoke"
+      ],
+      "desktop": {
+        "tabs": [],
+        "cards": [],
+        "navItems": [],
+        "commands": []
+      }
+    },
+    {
+      "id": "capabilities",
+      "capabilities": [
+        "capabilities.describe",
+        "capabilities.list",
+        "capabilities.search"
+      ],
+      "desktop": {
+        "tabs": [],
+        "cards": [],
+        "navItems": [],
+        "commands": []
+      }
+    },
+    {
+      "id": "clients",
+      "capabilities": [
+        "client.create",
+        "client.get",
+        "client.list"
+      ],
+      "desktop": {
+        "tabs": [],
+        "cards": [],
+        "navItems": [],
+        "commands": []
+      }
+    },
+    {
+      "id": "codemode",
+      "capabilities": [
+        "codemode.run.finish",
+        "codemode.run.start"
+      ],
+      "desktop": {
+        "tabs": [],
+        "cards": [],
+        "navItems": [],
+        "commands": []
+      }
+    },
+    {
+      "id": "context",
+      "capabilities": [
+        "context.assemble",
+        "context.setFirmPolicy",
+        "context.setLawyerProfile"
+      ],
+      "desktop": {
+        "tabs": [],
+        "cards": [],
+        "navItems": [],
+        "commands": []
+      }
+    },
+    {
+      "id": "custom-fields",
+      "capabilities": [
+        "customField.acceptSuggestion",
+        "customField.define",
+        "customField.getValues",
+        "customField.list",
+        "customField.setValue",
+        "customField.suggestDefinition",
+        "customField.suggestions",
+        "customField.updateDefinition"
+      ],
+      "desktop": {
+        "tabs": [],
+        "cards": [],
+        "navItems": [],
+        "commands": []
+      }
+    },
+    {
+      "id": "dashboard",
+      "capabilities": [
+        "dashboard.summary",
+        "today.queue"
+      ],
+      "desktop": {
+        "tabs": [],
+        "cards": [],
+        "navItems": [],
+        "commands": []
+      }
+    },
+    {
       "id": "documents",
       "capabilities": [
         "document.anchor.create",
@@ -2003,6 +2181,75 @@
       }
     },
     {
+      "id": "extensions",
+      "capabilities": [
+        "extension.candidate.create",
+        "extension.contributions",
+        "extension.disable",
+        "extension.enable",
+        "extension.inspect",
+        "extension.install",
+        "extension.list",
+        "extension.propose",
+        "extension.rollback",
+        "extension.stage",
+        "extension.validate"
+      ],
+      "desktop": {
+        "tabs": [],
+        "cards": [],
+        "navItems": [],
+        "commands": []
+      }
+    },
+    {
+      "id": "jobs",
+      "capabilities": [
+        "jobs.cancel",
+        "jobs.get",
+        "jobs.list",
+        "jobs.result",
+        "jobs.submit",
+        "jobs.submitWorker"
+      ],
+      "desktop": {
+        "tabs": [],
+        "cards": [],
+        "navItems": [],
+        "commands": []
+      }
+    },
+    {
+      "id": "knowledge",
+      "capabilities": [
+        "knowledge.indexDocument",
+        "knowledge.query",
+        "knowledge.removeDocument",
+        "knowledge.status"
+      ],
+      "desktop": {
+        "tabs": [],
+        "cards": [],
+        "navItems": [],
+        "commands": []
+      }
+    },
+    {
+      "id": "legal-sources",
+      "capabilities": [
+        "authority.compare",
+        "authority.list",
+        "authority.record",
+        "authority.resolveCitation"
+      ],
+      "desktop": {
+        "tabs": [],
+        "cards": [],
+        "navItems": [],
+        "commands": []
+      }
+    },
+    {
       "id": "matters",
       "capabilities": [
         "matter.archive",
@@ -2028,7 +2275,13 @@
         "matter.setLegalContext",
         "matter.submit_for_approval",
         "matter.summarize",
-        "matter.unassign"
+        "matter.unassign",
+        "matterType.create",
+        "matterType.list",
+        "matterType.update",
+        "practiceArea.create",
+        "practiceArea.list",
+        "practiceArea.update"
       ],
       "desktop": {
         "tabs": [
@@ -2036,6 +2289,62 @@
           "overview",
           "settings"
         ],
+        "cards": [],
+        "navItems": [],
+        "commands": []
+      }
+    },
+    {
+      "id": "memory",
+      "capabilities": [
+        "memory.list",
+        "memory.promote",
+        "memory.propose"
+      ],
+      "desktop": {
+        "tabs": [],
+        "cards": [],
+        "navItems": [],
+        "commands": []
+      }
+    },
+    {
+      "id": "notes",
+      "capabilities": [
+        "note.add",
+        "note.list"
+      ],
+      "desktop": {
+        "tabs": [],
+        "cards": [],
+        "navItems": [],
+        "commands": []
+      }
+    },
+    {
+      "id": "parties",
+      "capabilities": [
+        "party.create",
+        "party.linkToMatter",
+        "party.list"
+      ],
+      "desktop": {
+        "tabs": [],
+        "cards": [],
+        "navItems": [],
+        "commands": []
+      }
+    },
+    {
+      "id": "practice",
+      "capabilities": [
+        "practice.install",
+        "practice.plan",
+        "provider.list",
+        "provider.route"
+      ],
+      "desktop": {
+        "tabs": [],
         "cards": [],
         "navItems": [],
         "commands": []
@@ -2061,6 +2370,82 @@
       }
     },
     {
+      "id": "scheduling",
+      "capabilities": [
+        "calendar.upcoming",
+        "hearing.list",
+        "hearing.recordOutcome",
+        "hearing.upsert",
+        "schedule.agenda",
+        "schedule.cancel",
+        "schedule.create",
+        "schedule.list"
+      ],
+      "desktop": {
+        "tabs": [],
+        "cards": [],
+        "navItems": [],
+        "commands": []
+      }
+    },
+    {
+      "id": "system",
+      "capabilities": [
+        "service.start",
+        "service.status",
+        "service.stop",
+        "system.status"
+      ],
+      "desktop": {
+        "tabs": [],
+        "cards": [],
+        "navItems": [],
+        "commands": []
+      }
+    },
+    {
+      "id": "tasks",
+      "capabilities": [
+        "task.assign",
+        "task.list",
+        "task.listAll",
+        "task.reschedule",
+        "task.status",
+        "task.today"
+      ],
+      "desktop": {
+        "tabs": [
+          "tasks"
+        ],
+        "cards": [],
+        "navItems": [
+          "tasks"
+        ],
+        "commands": []
+      }
+    },
+    {
+      "id": "threads",
+      "capabilities": [
+        "thread.close",
+        "thread.create",
+        "thread.get",
+        "thread.linkMatter",
+        "thread.list",
+        "thread.updateSummary"
+      ],
+      "desktop": {
+        "tabs": [
+          "threads"
+        ],
+        "cards": [],
+        "navItems": [
+          "threads"
+        ],
+        "commands": []
+      }
+    },
+    {
       "id": "verification",
       "capabilities": [
         "verification.decide",
@@ -2076,6 +2461,35 @@
         "cards": [
           "verification"
         ],
+        "navItems": [],
+        "commands": []
+      }
+    },
+    {
+      "id": "workspace",
+      "capabilities": [
+        "workspace.init",
+        "workspace.status"
+      ],
+      "desktop": {
+        "tabs": [],
+        "cards": [],
+        "navItems": [],
+        "commands": []
+      }
+    },
+    {
+      "id": "workspace-sessions",
+      "capabilities": [
+        "workspaceSession.close",
+        "workspaceSession.create",
+        "workspaceSession.get",
+        "workspaceSession.list",
+        "workspaceSession.update"
+      ],
+      "desktop": {
+        "tabs": [],
+        "cards": [],
         "navItems": [],
         "commands": []
       }

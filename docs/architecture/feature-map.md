@@ -42,8 +42,8 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 | 3 | FM-00.3 | Extension provider correctness | Foundational correction | Implemented | current | FM-00.1, FM-00.2 |
 | 4 | FM-00.4 | Thread binding, case manager, approval coordinator | Foundational correction | Implemented | current | FM-00.1, FM-00.2 |
 | 5 | FM-01.1 | Feature platform, generator, feature map, generated UI | Slice 7A | Implemented | current | FM-00.1, FM-00.2, FM-00.3, FM-00.4 |
-| 6 | FM-01.2 | Migrate remaining capabilities into features | Slice 7B | Requires extension | target | FM-01.1 |
-| 7 | FM-01.3 | Retire duplicate composition and surfaces | Slice 7C | Requires extension | target | FM-01.2 |
+| 6 | FM-01.2 | Migrate remaining capabilities into features | Slice 7B | Implemented | current | FM-01.1 |
+| 7 | FM-01.3 | Retire duplicate composition and surfaces | Slice 7C | Implemented | current | FM-01.2 |
 | 8 | FM-02.0 | Document/knowledge scope and artifact roles | Legal foundation | Architectural conflict | target | FM-01.2 |
 | 9 | FM-03.0 | Legal sources, sections, rules | Legal foundation | Requires extension | target | FM-02.0 |
 | 10 | FM-04.0 | Proceedings and legal-context resolution | Legal foundation | Requires extension | target | FM-02.0, FM-03.0 |
@@ -154,11 +154,11 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 
 ## FM-01.2 — Migrate remaining capabilities into features
 
-**Sequence:** 6 · **Tier:** Slice 7B · **Readiness:** Requires extension · **Status:** target
+**Sequence:** 6 · **Tier:** Slice 7B · **Readiness:** Implemented · **Status:** current
 **Prerequisites:** FM-01.1
 **Owner:** src/features/*
-**Public contract:** preserve all 183 capability names, schemas, permissions, aliases, MCP exposure; each feature exposes public.ts
-**State ownership:** migrate 127 legacy capabilities from 22 files into owning features; no feature imports another feature internal
+**Public contract:** preserve all 187 capability names, schemas, permissions, aliases, MCP exposure; each feature exposes public.ts
+**State ownership:** migrate 129 legacy capabilities from 22 files into owning features; no feature imports another feature internal
 **Surfaces:** all surfaces unchanged
 **Verification:** contract fingerprint unchanged; src/capabilities/domains empty; check:features covers every feature; npm run check green
 **Decisions:** D-01, D-20, D-28, D-46, D-47, D-49, D-50, D-51, D-52, D-53, D-54, D-56, D-57
@@ -169,7 +169,7 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 
 ## FM-01.3 — Retire duplicate composition and surfaces
 
-**Sequence:** 7 · **Tier:** Slice 7C · **Readiness:** Requires extension · **Status:** target
+**Sequence:** 7 · **Tier:** Slice 7C · **Readiness:** Implemented · **Status:** current
 **Prerequisites:** FM-01.2
 **Owner:** src/service/Server.ts, src/cli, src/transport, desktop client, documents, agents
 **Public contract:** one typed MvryksApi plus /events; remove legacy /capability and /agent/* aliases; preserve matter.* capability names after FileBroker fold; split MaverickSupervisor into process manager, session coordinator, credential bridge
@@ -614,10 +614,35 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 
 | Feature | Capabilities | Tabs | Cards | Nav items | Commands |
 |---|---|---|---|---|---|
+| actors | actor.createStaff, actor.list, actor.setUserActive | — | — | — | — |
+| agents | agent.abort, agent.assign, agent.assignments, agent.followUp, agent.newSession, agent.profile.register, agent.profiles, agent.prompt, agent.run, agent.run.abort, agent.run.status, agent.session.dispose, agent.session.fork, agent.session.list, agent.session.show, agent.start, agent.status, agent.steer, agent.stop, agent.worker.stop, provider.credentials.list, provider.credentials.remove, provider.credentials.set | — | — | — | — |
+| approvals | approval.decide, approval.list, approval.request, approval.revoke | — | approval | — | — |
+| audit | audit.listRecent | — | — | — | — |
+| auth | auth.token.create, auth.token.list, auth.token.revoke | — | — | — | — |
+| capabilities | capabilities.describe, capabilities.list, capabilities.search | — | — | — | — |
+| clients | client.create, client.get, client.list | — | — | — | — |
+| codemode | codemode.run.finish, codemode.run.start | — | — | — | — |
+| context | context.assemble, context.setFirmPolicy, context.setLawyerProfile | — | — | — | — |
+| custom-fields | customField.acceptSuggestion, customField.define, customField.getValues, customField.list, customField.setValue, customField.suggestDefinition, customField.suggestions, customField.updateDefinition | — | — | — | — |
+| dashboard | dashboard.summary, today.queue | — | — | — | — |
 | documents | document.anchor.create, document.anchor.list, document.anchor.reply, document.anchor.resolve, document.applyMerge, document.approve, document.diff, document.exportPdf, document.fork, document.history, document.list, document.merge.list, document.merge.reject, document.proposeMerge, document.register, document.resolvePath, document.saveBytes, document.sync | documents | document-preview | — | document.history, document.list |
 | editor | editor.adapters, editor.close, editor.getInfo, editor.open, editor.saveBytes | editor, viewer | — | — | — |
-| matters | matter.archive, matter.assign, matter.assignments, matter.caseManager, matter.close, matter.context, matter.create_draft, matter.edit_own_draft, matter.extract_text, matter.folder, matter.get, matter.legalContext.get, matter.list, matter.list_assigned_files, matter.open, matter.propose_document_change, matter.proposeLegalContext, matter.read_document, matter.read_evidence, matter.resolveContext, matter.setLegalContext, matter.submit_for_approval, matter.summarize, matter.unassign | knowledge, overview, settings | — | — | — |
+| extensions | extension.candidate.create, extension.contributions, extension.disable, extension.enable, extension.inspect, extension.install, extension.list, extension.propose, extension.rollback, extension.stage, extension.validate | — | — | — | — |
+| jobs | jobs.cancel, jobs.get, jobs.list, jobs.result, jobs.submit, jobs.submitWorker | — | — | — | — |
+| knowledge | knowledge.indexDocument, knowledge.query, knowledge.removeDocument, knowledge.status | — | — | — | — |
+| legal-sources | authority.compare, authority.list, authority.record, authority.resolveCitation | — | — | — | — |
+| matters | matter.archive, matter.assign, matter.assignments, matter.caseManager, matter.close, matter.context, matter.create_draft, matter.edit_own_draft, matter.extract_text, matter.folder, matter.get, matter.legalContext.get, matter.list, matter.list_assigned_files, matter.open, matter.propose_document_change, matter.proposeLegalContext, matter.read_document, matter.read_evidence, matter.resolveContext, matter.setLegalContext, matter.submit_for_approval, matter.summarize, matter.unassign, matterType.create, matterType.list, matterType.update, practiceArea.create, practiceArea.list, practiceArea.update | knowledge, overview, settings | — | — | — |
+| memory | memory.list, memory.promote, memory.propose | — | — | — | — |
+| notes | note.add, note.list | — | — | — | — |
+| parties | party.create, party.linkToMatter, party.list | — | — | — | — |
+| practice | practice.install, practice.plan, provider.list, provider.route | — | — | — | — |
 | review-tables | reviewTable.addRow, reviewTable.approve, reviewTable.create, reviewTable.get, reviewTable.list, reviewTable.updateRow | reviewTables | — | — | — |
+| scheduling | calendar.upcoming, hearing.list, hearing.recordOutcome, hearing.upsert, schedule.agenda, schedule.cancel, schedule.create, schedule.list | — | — | — | — |
+| system | service.start, service.status, service.stop, system.status | — | — | — | — |
+| tasks | task.assign, task.list, task.listAll, task.reschedule, task.status, task.today | tasks | — | tasks | — |
+| threads | thread.close, thread.create, thread.get, thread.linkMatter, thread.list, thread.updateSummary | threads | — | threads | — |
 | verification | verification.decide, verification.get, verification.list, verification.request, verification.submitEvidence | verification | verification | — | — |
+| workspace | workspace.init, workspace.status | — | — | — | — |
+| workspace-sessions | workspaceSession.close, workspaceSession.create, workspaceSession.get, workspaceSession.list, workspaceSession.update | — | — | — | — |
 
 <!-- END GENERATED FEATURE MAP -->

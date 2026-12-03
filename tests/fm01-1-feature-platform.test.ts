@@ -38,11 +38,36 @@ describe("FM-01.1 feature map", () => {
     expect(generated.items).toHaveLength(35)
     expect(generated.items.map((item) => item.id)).toEqual(source.items.map((item) => item.id))
     expect(generated.runtimeFeatures.map((feature) => feature.id)).toEqual([
+      "actors",
+      "agents",
+      "approvals",
+      "audit",
+      "auth",
+      "capabilities",
+      "clients",
+      "codemode",
+      "context",
+      "custom-fields",
+      "dashboard",
       "documents",
       "editor",
+      "extensions",
+      "jobs",
+      "knowledge",
+      "legal-sources",
       "matters",
+      "memory",
+      "notes",
+      "parties",
+      "practice",
       "review-tables",
-      "verification"
+      "scheduling",
+      "system",
+      "tasks",
+      "threads",
+      "verification",
+      "workspace",
+      "workspace-sessions"
     ])
     expect(markdown).toContain("<!-- BEGIN GENERATED FEATURE MAP -->")
     expect(markdown).toContain("<!-- END GENERATED FEATURE MAP -->")

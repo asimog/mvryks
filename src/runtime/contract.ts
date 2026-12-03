@@ -1,6 +1,6 @@
 /**
  * Canonical typed Runtime Control Contract (`effect/Schema`) between the
- * `mvryks` daemon (`MaverickSupervisor`) and `@mvryks/maverick-runtime`.
+ * `mvryks` daemon (`MaverickProcessManager`) and `@mvryks/maverick-runtime`.
  *
  * Pure schema + type contract: zero imports from `maverick` or
  * `@mvryks/maverick-runtime`.
@@ -78,6 +78,7 @@ export const RuntimeAssembledContextSchema = Schema.Struct({
   recommendedCapabilities: Schema.optional(Schema.Array(Schema.String)),
   activeCapabilities: Schema.optional(Schema.Array(Schema.String))
 })
+
 export type RuntimeAssembledContext = typeof RuntimeAssembledContextSchema.Type
 
 export const RuntimeCreateSessionRequestSchema = Schema.Struct({

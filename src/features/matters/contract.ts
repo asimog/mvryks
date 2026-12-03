@@ -1,31 +1,8 @@
 /** Capability descriptors owned by the matters feature. */
 import { Schema } from "effect"
 import type { CapabilityContract } from "../../capabilities/catalogue-core.ts"
-import {
-  BrokerAssignedFileEntrySchema,
-  BrokerExtractTextOutputSchema,
-  BrokerReadFileOutputSchema,
-  DocumentWithVersionsOutputSchema,
-  EmptyInputSchema,
-  GenericRecordOutputSchema,
-  MatterAssignInputSchema,
-  MatterAssignmentListOutputSchema,
-  MatterBrokerCreateDraftInputSchema,
-  MatterBrokerEditDraftInputSchema,
-  MatterBrokerExtractTextInputSchema,
-  MatterBrokerProposeChangeInputSchema,
-  MatterBrokerReadInputSchema,
-  MatterBrokerSubmitApprovalInputSchema,
-  MatterCloseInputSchema,
-  MatterContextOutputSchema,
-  MatterIdInputSchema,
-  MatterLegalContextSetInputSchema,
-  MatterListOutputSchema,
-  MatterResolveContextInputSchema,
-  MatterSummaryOutputSchema,
-  MatterUnassignOutputSchema,
-  OpenMatterInputSchema
-} from "../../capabilities/schemas.ts"
+import { DocumentWithVersionsOutputSchema, EmptyInputSchema, GenericArrayOutputSchema, GenericRecordOutputSchema, MatterIdInputSchema } from "../../capabilities/schemas.ts"
+import { BrokerAssignedFileEntrySchema, BrokerExtractTextOutputSchema, BrokerReadFileOutputSchema, MatterAssignInputSchema, MatterAssignmentListOutputSchema, MatterBrokerCreateDraftInputSchema, MatterBrokerEditDraftInputSchema, MatterBrokerExtractTextInputSchema, MatterBrokerProposeChangeInputSchema, MatterBrokerReadInputSchema, MatterBrokerSubmitApprovalInputSchema, MatterCloseInputSchema, MatterContextOutputSchema, MatterLegalContextSetInputSchema, MatterListOutputSchema, MatterResolveContextInputSchema, MatterSummaryOutputSchema, MatterTypeCreateInputSchema, MatterTypeUpdateInputSchema, MatterUnassignOutputSchema, OpenMatterInputSchema, PracticeAreaCreateInputSchema, PracticeAreaUpdateInputSchema } from "./schemas.ts"
 import { Approval, DocumentVersion, Matter, MatterAssignment } from "../../domain/models.ts"
 
 const BrokerAssignedFilesOutputSchema = Schema.Array(BrokerAssignedFileEntrySchema)
@@ -454,3 +431,90 @@ export const matterProposeLegalContextContract: CapabilityContract<
   mcpTool: "matter_propose_legal_context",
   mcpExposedByDefault: true
 }
+
+export const capabilityNamespaces = ["matter", "matterType", "practiceArea"] as const
+export const matterTypeListContract: CapabilityContract<typeof EmptyInputSchema, typeof GenericArrayOutputSchema> = {
+      name: "matterType.list",
+      category: "matterType",
+      description: "List configurable matter types",
+      inputSchema: EmptyInputSchema,
+      outputSchema: GenericArrayOutputSchema,
+      errorTags: ["StorageError"],
+      permissions: { actorRequired: false, ownerOnly: false, approvalRequired: false },
+      executionType: "sync",
+      supportsCancellation: false,
+      cliAlias: "mvryks matter-type list",
+      desktopChannel: "mvryks:matterType:list",
+      mcpExposedByDefault: false
+    }
+
+export const matterTypeCreateContract: CapabilityContract<typeof MatterTypeCreateInputSchema, typeof GenericRecordOutputSchema> = {
+      name: "matterType.create",
+      category: "matterType",
+      description: "Create a configurable matter type without a schema change (owner only)",
+      inputSchema: MatterTypeCreateInputSchema,
+      outputSchema: GenericRecordOutputSchema,
+      errorTags: ["Unauthorized", "ValidationFailed", "StorageError"],
+      permissions: { actorRequired: true, ownerOnly: true, approvalRequired: false },
+      executionType: "sync",
+      supportsCancellation: false,
+      cliAlias: "mvryks matter-type add",
+      mcpExposedByDefault: false
+    }
+
+export const matterTypeUpdateContract: CapabilityContract<typeof MatterTypeUpdateInputSchema, typeof GenericRecordOutputSchema> = {
+      name: "matterType.update",
+      category: "matterType",
+      description: "Rename, reorder, or deactivate a matter type (owner only)",
+      inputSchema: MatterTypeUpdateInputSchema,
+      outputSchema: GenericRecordOutputSchema,
+      errorTags: ["NotFound", "Unauthorized", "ValidationFailed", "StorageError"],
+      permissions: { actorRequired: true, ownerOnly: true, approvalRequired: false },
+      executionType: "sync",
+      supportsCancellation: false,
+      cliAlias: "mvryks call matterType.update",
+      mcpExposedByDefault: false
+    }
+
+export const practiceAreaListContract: CapabilityContract<typeof EmptyInputSchema, typeof GenericArrayOutputSchema> = {
+      name: "practiceArea.list",
+      category: "practiceArea",
+      description: "List configurable practice areas",
+      inputSchema: EmptyInputSchema,
+      outputSchema: GenericArrayOutputSchema,
+      errorTags: ["StorageError"],
+      permissions: { actorRequired: false, ownerOnly: false, approvalRequired: false },
+      executionType: "sync",
+      supportsCancellation: false,
+      cliAlias: "mvryks practice-area list",
+      desktopChannel: "mvryks:practiceArea:list",
+      mcpExposedByDefault: false
+    }
+
+export const practiceAreaCreateContract: CapabilityContract<typeof PracticeAreaCreateInputSchema, typeof GenericRecordOutputSchema> = {
+      name: "practiceArea.create",
+      category: "practiceArea",
+      description: "Create a configurable practice area (owner only)",
+      inputSchema: PracticeAreaCreateInputSchema,
+      outputSchema: GenericRecordOutputSchema,
+      errorTags: ["Unauthorized", "ValidationFailed", "StorageError"],
+      permissions: { actorRequired: true, ownerOnly: true, approvalRequired: false },
+      executionType: "sync",
+      supportsCancellation: false,
+      cliAlias: "mvryks practice-area add",
+      mcpExposedByDefault: false
+    }
+
+export const practiceAreaUpdateContract: CapabilityContract<typeof PracticeAreaUpdateInputSchema, typeof GenericRecordOutputSchema> = {
+      name: "practiceArea.update",
+      category: "practiceArea",
+      description: "Rename or deactivate a practice area (owner only)",
+      inputSchema: PracticeAreaUpdateInputSchema,
+      outputSchema: GenericRecordOutputSchema,
+      errorTags: ["NotFound", "Unauthorized", "ValidationFailed", "StorageError"],
+      permissions: { actorRequired: true, ownerOnly: true, approvalRequired: false },
+      executionType: "sync",
+      supportsCancellation: false,
+      cliAlias: "mvryks call practiceArea.update",
+      mcpExposedByDefault: false
+    }

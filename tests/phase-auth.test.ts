@@ -4,9 +4,9 @@ import * as fs from "node:fs"
 import * as os from "node:os"
 import * as path from "node:path"
 import { makeCoreAppLayer } from "../src/services/AppLayer.ts"
-import { ActorService } from "../src/services/ActorService.ts"
-import { AuthService } from "../src/services/AuthService.ts"
-import { WorkspaceService } from "../src/services/WorkspaceService.ts"
+import { ActorService } from "../src/features/actors/public.ts"
+import { AuthService } from "../src/features/auth/public.ts"
+import { WorkspaceService } from "../src/features/workspace/public.ts"
 
 describe("per-user bearer tokens", () => {
   it.effect("issues, resolves, and revokes user tokens", () => {

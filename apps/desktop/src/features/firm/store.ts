@@ -1,6 +1,6 @@
 import { createStore, type Store } from "@mvryks/client-framework"
-import type { ClientItem, PartyItem } from "../../../shared/ipc"
-import type { DesktopClient } from "../../client/desktop-client"
+import type { ClientItem, MatterInfo, PartyItem } from "../../../shared/ipc"
+import type { DesktopCommands } from "../../client/desktopCommands"
 import type { SessionModel } from "../../client/session"
 
 export interface FirmState {
@@ -24,7 +24,7 @@ export interface FirmModel {
 }
 
 export function createFirmModel(
-  client: DesktopClient,
+  commands: DesktopCommands,
   session: SessionModel,
   hooks?: { readonly onMatterMutated?: (actor: string, matterId: string) => Promise<void> }
 ): FirmModel {
@@ -38,8 +38,8 @@ export function createFirmModel(
     const actor = explicitActor ?? session.store.getSnapshot().actor
     try {
       const [clients, parties] = await Promise.all([
-        client.client.list({ actor }),
-        client.party.list({ actor })
+        commands.call<ReadonlyArray<ClientItem>>("client.list", { actor }),
+        commands.call<ReadonlyArray<PartyItem>>("party.list", { actor })
       ])
       store.setState((prev) => ({ ...prev, clients, parties }))
     } catch (err) {
@@ -50,7 +50,7 @@ export function createFirmModel(
   const createClient = async (name: string) => {
     const actor = session.store.getSnapshot().actor
     try {
-      await client.client.create({ actor, name })
+      await commands.call("client.create", { actor, name })
       await refresh(actor)
     } catch (err) {
       session.setError(err)
@@ -65,7 +65,7 @@ export function createFirmModel(
   }) => {
     const state = session.store.getSnapshot()
     try {
-      await client.party.create({ actor: state.actor, ...input })
+      await commands.call("party.create", { actor: state.actor, ...input })
       await refresh(state.actor)
       if (state.activeMatterId && hooks?.onMatterMutated) {
         await hooks.onMatterMutated(state.actor, state.activeMatterId)
@@ -79,7 +79,7 @@ export function createFirmModel(
     if (!title.trim()) return
     const actor = session.store.getSnapshot().actor
     try {
-      const created = await client.matter.open({ actor, title })
+      const created = await commands.call<MatterInfo>("matter.open", { actor, title })
       await session.refreshCore(actor)
       await session.switchMatter(created.id)
     } catch (err) {

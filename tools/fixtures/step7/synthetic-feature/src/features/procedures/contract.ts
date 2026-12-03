@@ -1,5 +1,7 @@
 import { Schema } from "effect"
 
+export const capabilityNamespaces = ["procedure"] as const
+
 export const procedureListContract = {
   name: "procedure.list",
   category: "matter",

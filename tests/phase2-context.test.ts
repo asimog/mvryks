@@ -3,7 +3,7 @@ import * as fs from "node:fs"
 import * as os from "node:os"
 import * as path from "node:path"
 import { normalizeMatterTypeSelection } from "../src/domain/matterTypeRefs.ts"
-import { selectFirmPolicyFields } from "../src/services/ContextAssembler.ts"
+import { selectFirmPolicyFields } from "../src/features/context/public.ts"
 import { isPathInside, resolveDocPath } from "../packages/maverick-runtime/src/extensions/mvryks-skills.ts"
 
 const tempDirs: Array<string> = []

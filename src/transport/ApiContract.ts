@@ -8,26 +8,10 @@ import {
   HttpApiSecurity
 } from "effect/http-api"
 import { CurrentAuth } from "../domain/auth.ts"
-import {
-  AgentMessageInputSchema,
-  AgentPromptInputSchema,
-  AgentRunInputSchema,
-  AgentStartInputSchema,
-  CapabilityDescriptorOutputSchema,
-  CapabilityEnvelopeSchema,
-  CapabilitySummaryOutputSchema,
-  CodemodeRunFinishInputSchema,
-  CodemodeRunOutputSchema,
-  CodemodeRunStartInputSchema,
-  EditorCloseOutputSchema,
-  EditorOpenInputSchema,
-  EditorOpenOutputSchema,
-  EditorSaveInputSchema,
-  EditorSessionInfoOutputSchema,
-  EditorTokenInputSchema,
-  GenericArrayOutputSchema,
-  GenericRecordOutputSchema
-} from "../capabilities/schemas.ts"
+import { CapabilityDescriptorOutputSchema, CapabilityEnvelopeSchema, CapabilitySummaryOutputSchema, GenericArrayOutputSchema, GenericRecordOutputSchema } from "../capabilities/schemas.ts"
+import { AgentMessageInputSchema, AgentPromptInputSchema, AgentRunInputSchema, AgentStartInputSchema } from "../features/agents/public.ts"
+import { CodemodeRunFinishInputSchema, CodemodeRunOutputSchema, CodemodeRunStartInputSchema } from "../features/codemode/public.ts"
+import { EditorCloseOutputSchema, EditorOpenInputSchema, EditorOpenOutputSchema, EditorSaveInputSchema, EditorSessionInfoOutputSchema, EditorTokenInputSchema } from "../features/editor/public.ts"
 import {
   ApprovalRequired,
   FileConflict,

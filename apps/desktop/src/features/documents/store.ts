@@ -1,12 +1,13 @@
 import { createStore, type Store } from "@mvryks/client-framework"
 import type {
   DocItem,
+  MvryksBridge,
   DocVersionItem,
   DocumentAnchorItem,
   DocumentDiffItem,
   DocumentMergeItem
 } from "../../../shared/ipc"
-import type { DesktopClient } from "../../client/desktop-client"
+import type { DesktopCommands } from "../../client/desktopCommands"
 import type { SessionModel } from "../../client/session"
 
 export interface DocumentHistoryView {
@@ -50,7 +51,8 @@ export interface DocumentsModel {
 }
 
 export function createDocumentsModel(
-  client: DesktopClient,
+  bridge: MvryksBridge,
+  commands: DesktopCommands,
   session: SessionModel,
   hooks: { readonly openDocument: (documentId: string, readOnly: boolean, mode?: "view" | "edit") => Promise<void> }
 ): DocumentsModel {
@@ -69,8 +71,8 @@ export function createDocumentsModel(
   const refresh = async (actor: string, matterId: string) => {
     try {
       const [docs, merges] = await Promise.all([
-        client.document.list({ actor, matterId }),
-        client.document.mergeList({ actor, matterId }).catch(() => [])
+        commands.call<ReadonlyArray<DocItem>>("document.list", { actor, matterId }),
+        commands.call<ReadonlyArray<DocumentMergeItem>>("document.merge.list", { actor, matterId }).catch(() => [])
       ])
       store.setState((prev) => ({ ...prev, docs, merges }))
     } catch (err) {
@@ -84,7 +86,7 @@ export function createDocumentsModel(
     const title = store.getSnapshot().docTitle.trim() || "New Draft"
     const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "draft"
     try {
-      const result = await client.document.register({
+      const result = await commands.call<{ readonly document: DocItem }>("document.register", {
         actor: state.actor,
         matterId: state.activeMatterId,
         relativePath: `Drafts/${slug}-${Date.now().toString(36)}.docx`,
@@ -104,11 +106,11 @@ export function createDocumentsModel(
     const state = session.store.getSnapshot()
     if (!state.activeMatterId) return
     try {
-      const picked = await client.document.pickFile()
+      const picked = await bridge.pickDocumentFile()
       if (!picked) return
       const fileName = picked.fileName || "document.docx"
       const isPdf = fileName.toLowerCase().endsWith(".pdf")
-      const result = await client.document.register({
+      const result = await commands.call<{ readonly document: DocItem }>("document.register", {
         actor: state.actor,
         matterId: state.activeMatterId,
         relativePath: `${isPdf ? "Orders" : "Drafts"}/${fileName}`,
@@ -126,7 +128,7 @@ export function createDocumentsModel(
   const showHistory = async (documentId: string) => {
     const actor = session.store.getSnapshot().actor
     try {
-      const history = await client.document.history({ actor, documentId })
+      const history = await commands.call<DocumentHistoryView>("document.history", { actor, documentId })
       store.setState((prev) => ({ ...prev, history }))
     } catch (err) {
       session.setError(err)
@@ -136,7 +138,7 @@ export function createDocumentsModel(
   const exportPdf = async (documentId: string) => {
     const state = session.store.getSnapshot()
     try {
-      await client.document.exportPdf({ actor: state.actor, documentId })
+      await commands.call("document.exportPdf", { actor: state.actor, documentId })
       if (state.activeMatterId) await refresh(state.actor, state.activeMatterId)
     } catch (err) {
       session.setError(err)
@@ -146,7 +148,7 @@ export function createDocumentsModel(
   const loadAnchors = async (documentId: string) => {
     const actor = session.store.getSnapshot().actor
     try {
-      const anchors = await client.document.anchorList({ actor, documentId })
+      const anchors = await commands.call<ReadonlyArray<DocumentAnchorItem>>("document.anchor.list", { actor, documentId })
       store.setState((prev) => ({ ...prev, selectedAnchorDocId: documentId, anchors }))
     } catch (err) {
       session.setError(err)
@@ -162,7 +164,7 @@ export function createDocumentsModel(
     const quote = (overrideQuote ?? store.getSnapshot().anchorQuoteInput).trim()
     if (!quote) return
     try {
-      await client.document.anchorCreate({
+      await commands.call("document.anchor.create", {
         actor,
         documentId,
         kind: locatorExtra?.pageNumber !== undefined ? "page_region" : "text_range",
@@ -185,7 +187,7 @@ export function createDocumentsModel(
     if (!body) return
     const actor = session.store.getSnapshot().actor
     try {
-      await client.document.anchorReply({ actor, anchorId, body })
+      await commands.call("document.anchor.reply", { actor, anchorId, body })
       store.setState((prev) => ({
         ...prev,
         anchorReplyInputs: { ...prev.anchorReplyInputs, [anchorId]: "" }
@@ -200,7 +202,7 @@ export function createDocumentsModel(
     const actor = session.store.getSnapshot().actor
     const docId = store.getSnapshot().selectedAnchorDocId
     try {
-      await client.document.anchorResolve({ actor, anchorId, resolved })
+      await commands.call("document.anchor.resolve", { actor, anchorId, resolved })
       if (docId) await loadAnchors(docId)
     } catch (err) {
       session.setError(err)
@@ -210,7 +212,7 @@ export function createDocumentsModel(
   const compareDocument = async (documentId: string, baseVersionNo?: number, targetVersionNo?: number) => {
     const actor = session.store.getSnapshot().actor
     try {
-      const diff = await client.document.diff({
+      const diff = await commands.call<DocumentDiffItem>("document.diff", {
         actor,
         documentId,
         ...(baseVersionNo !== undefined ? { baseVersionNo } : {}),
@@ -230,7 +232,7 @@ export function createDocumentsModel(
     const base = extIdx > 0 ? source.relativePath.slice(0, extIdx) : source.relativePath
     const ext = extIdx > 0 ? source.relativePath.slice(extIdx) : ".docx"
     try {
-      const forked = await client.document.fork({
+      const forked = await commands.call<{ readonly document: DocItem }>("document.fork", {
         actor: state.actor,
         documentId,
         relativePath: `${base}.fork-${Date.now().toString(36)}${ext}`,
@@ -246,7 +248,7 @@ export function createDocumentsModel(
   const proposeMerge = async (sourceDocumentId: string, targetDocumentId: string) => {
     const state = session.store.getSnapshot()
     try {
-      await client.document.proposeMerge({
+      await commands.call("document.proposeMerge", {
         actor: state.actor,
         sourceDocumentId,
         targetDocumentId,
@@ -261,7 +263,7 @@ export function createDocumentsModel(
   const applyMerge = async (mergeId: string, expectedTargetSha256: string) => {
     const state = session.store.getSnapshot()
     try {
-      await client.document.applyMerge({
+      await commands.call("document.applyMerge", {
         actor: state.actor,
         mergeId,
         expectedTargetSha256
@@ -275,7 +277,7 @@ export function createDocumentsModel(
   const rejectMerge = async (mergeId: string) => {
     const state = session.store.getSnapshot()
     try {
-      await client.document.mergeReject({
+      await commands.call("document.merge.reject", {
         actor: state.actor,
         mergeId,
         reason: "Rejected from desktop workspace"

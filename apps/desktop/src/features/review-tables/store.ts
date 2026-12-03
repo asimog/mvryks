@@ -1,6 +1,6 @@
 import { createStore, type Store } from "@mvryks/client-framework"
 import type { ReviewTableItem } from "../../../shared/ipc"
-import type { DesktopClient } from "../../client/desktop-client"
+import type { DesktopCommands } from "../../client/desktopCommands"
 import type { SessionModel } from "../../client/session"
 
 export interface ReviewTablesState {
@@ -18,7 +18,7 @@ export interface ReviewTablesModel {
   readonly approveTable: (tableId: string) => Promise<void>
 }
 
-export function createReviewTablesModel(client: DesktopClient, session: SessionModel): ReviewTablesModel {
+export function createReviewTablesModel(commands: DesktopCommands, session: SessionModel): ReviewTablesModel {
   const store = createStore<ReviewTablesState>({
     tables: [],
     selectedTableId: null
@@ -26,7 +26,7 @@ export function createReviewTablesModel(client: DesktopClient, session: SessionM
 
   const refresh = async (actor: string, matterId: string) => {
     try {
-      const tables = await client.reviewTable.list({ actor, matterId })
+      const tables = await commands.call<ReadonlyArray<ReviewTableItem>>("reviewTable.list", { actor, matterId })
       store.setState((prev) => ({ ...prev, tables }))
     } catch (err) {
       session.setError(err)
@@ -37,7 +37,7 @@ export function createReviewTablesModel(client: DesktopClient, session: SessionM
     const state = session.store.getSnapshot()
     if (!state.activeMatterId) return
     try {
-      const table = await client.reviewTable.create({
+      const table = await commands.call<ReviewTableItem>("reviewTable.create", {
         actor: state.actor,
         matterId: state.activeMatterId,
         title: title || "Review table",
@@ -60,7 +60,7 @@ export function createReviewTablesModel(client: DesktopClient, session: SessionM
     if (!table) return
     try {
       const cells = JSON.parse(rowJson) as Record<string, unknown>
-      await client.reviewTable.addRow({
+      await commands.call("reviewTable.addRow", {
         actor: state.actor,
         tableId: table.id,
         cells,
@@ -75,7 +75,7 @@ export function createReviewTablesModel(client: DesktopClient, session: SessionM
   const setRowStatus = async (rowId: string, status: string) => {
     const state = session.store.getSnapshot()
     try {
-      await client.reviewTable.updateRow({ actor: state.actor, rowId, status })
+      await commands.call("reviewTable.updateRow", { actor: state.actor, rowId, status })
       if (state.activeMatterId) await refresh(state.actor, state.activeMatterId)
     } catch (err) {
       session.setError(err)
@@ -85,7 +85,7 @@ export function createReviewTablesModel(client: DesktopClient, session: SessionM
   const approveTable = async (tableId: string) => {
     const state = session.store.getSnapshot()
     try {
-      await client.reviewTable.approve({ actor: state.actor, tableId })
+      await commands.call("reviewTable.approve", { actor: state.actor, tableId })
       if (state.activeMatterId) await refresh(state.actor, state.activeMatterId)
     } catch (err) {
       session.setError(err)

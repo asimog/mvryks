@@ -9,3 +9,16 @@ export type {
 } from "./service.ts"
 export { viewerContractForKind, contractForEditorKind } from "./adapters.ts"
 export type { EditorAdapter, EditorAdapterDescriptor, EditorHostKind, EditorMode } from "./adapters.ts"
+export {
+  EditorAdapterDescriptorSchema,
+  EditorAdaptersInputSchema,
+  EditorAdaptersOutputSchema,
+  EditorCloseOutputSchema,
+  EditorDocKindSchema,
+  EditorModeSchema,
+  EditorOpenInputSchema,
+  EditorOpenOutputSchema,
+  EditorSaveInputSchema,
+  EditorSessionInfoOutputSchema,
+  EditorTokenInputSchema
+} from "./schemas.ts"

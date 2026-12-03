@@ -9,7 +9,7 @@ export function App(props: { readonly bridge?: MvryksBridge }) {
 
   return (
     <DesktopClientProvider runtime={runtime}>
-      <ClientEventBridge client={runtime.client} session={runtime.session} />
+      <ClientEventBridge bridge={runtime.bridge} session={runtime.session} />
       <AppShell />
     </DesktopClientProvider>
   )

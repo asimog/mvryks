@@ -6,7 +6,7 @@ import { ApprovalRequired, FileConflict, NotFound, StorageError, Unauthorized, V
 import type { ActorContext, Document, DocumentVersion } from "../../domain/models.ts"
 import { ConverterService } from "../../services/ConverterService.ts"
 import { detectEditorDocKind, type EditorDocKind } from "../../services/EuroOfficePlatform.ts"
-import { ExtensionRegistryService } from "../../services/ExtensionRegistryService.ts"
+import { ExtensionRegistryService } from "../extensions/public.ts"
 import { DocumentService } from "../documents/public.ts"
 import {
   contractForEditorKind,

@@ -1,15 +1,6 @@
 /** Capability descriptors owned by the verification feature. */
 import type { CapabilityContract } from "../../capabilities/catalogue-core.ts"
-import {
-  VerificationDecideInputSchema,
-  VerificationDetailOutputSchema,
-  VerificationGetInputSchema,
-  VerificationListInputSchema,
-  VerificationListOutputSchema,
-  VerificationRecord,
-  VerificationRequestInputSchema,
-  VerificationSubmitEvidenceInputSchema
-} from "../../capabilities/schemas.ts"
+import { VerificationDecideInputSchema, VerificationDetailOutputSchema, VerificationGetInputSchema, VerificationListInputSchema, VerificationListOutputSchema, VerificationRecord, VerificationRequestInputSchema, VerificationSubmitEvidenceInputSchema } from "./schemas.ts"
 
 export const verificationRequestContract: CapabilityContract<
   typeof VerificationRequestInputSchema,
@@ -100,3 +91,5 @@ export const verificationGetContract: CapabilityContract<
   desktopChannel: "mvryks:verification:get",
   mcpExposedByDefault: true
 }
+
+export const capabilityNamespaces = ["verification"] as const

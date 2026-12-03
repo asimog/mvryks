@@ -28,6 +28,8 @@ const STATIC_IMPORT_RE =
   /(?:^|\n)[ \t]*(import|export)\s+(type\s+)?(?:[^"'`;]*?\s+from\s+)?["']([^"']+)["']/g
 const DYNAMIC_IMPORT_RE = /\bimport\s*\(\s*["']([^"']+)["']\s*\)/g
 const CAPABILITY_NAME_RE = /\bname:\s*"([^"]+)"/g
+const CAPABILITY_NAMESPACES_RE = /export\s+const\s+capabilityNamespaces\s*=\s*\[([\s\S]*?)\]\s*as\s+const/
+const QUOTED_STRING_RE = /["']([^"']+)["']/g
 const APP_LAYER_FACTORY_RE = /\bmake(DatabaseLayer|CoreAppLayer|RuntimeAppLayer|AppLayer)\b/
 
 export const normalizePath = (value) => String(value ?? "").replaceAll("\\", "/")
@@ -113,6 +115,14 @@ const isPublicSurface = (relPath) => path.posix.basename(relPath) === "public.ts
 
 const capabilityNamesIn = (content) =>
   [...content.matchAll(CAPABILITY_NAME_RE)].flatMap((match) => (match[1] === undefined ? [] : [match[1]]))
+
+const declaredNamespaces = (content) => {
+  const match = content.match(CAPABILITY_NAMESPACES_RE)
+  if (match === null) return null
+  return [...match[1].matchAll(QUOTED_STRING_RE)]
+    .flatMap((entry) => (entry[1] === undefined ? [] : [entry[1].trim()]))
+    .filter((entry) => entry.length > 0)
+}
 
 export function findFeatureViolations(root) {
   const violations = []
@@ -253,7 +263,7 @@ export function findFeatureViolations(root) {
     if ((state.get(node) ?? 0) === 0) visit(node)
   }
 
-  // Feature anatomy and capability ownership for every feature folder.
+  // Feature anatomy and declared capability ownership for every feature folder.
   const featuresDir = path.join(root, "src/features")
   const featureDirs = existsSync(featuresDir)
     ? readdirSync(featuresDir, { withFileTypes: true })
@@ -261,8 +271,7 @@ export function findFeatureViolations(root) {
         .map((entry) => entry.name)
         .sort()
     : []
-  const featureNamespaces = new Map()
-  const ownedNames = new Map()
+  const records = []
   for (const feature of featureDirs) {
     const featureDir = path.join(featuresDir, feature)
     for (const file of FEATURE_FILES) {
@@ -280,35 +289,116 @@ export function findFeatureViolations(root) {
     if (!existsSync(contractPath)) continue
     const contractRel = normalizePath(path.relative(root, contractPath))
     const contractContent = readFileSync(contractPath, "utf8")
-    const names = capabilityNamesIn(contractContent)
-    const namespaces = new Set(names.map((name) => name.split(".")[0]))
-    if (namespaces.size > 1) {
+    records.push({
+      feature,
+      contractRel,
+      contractContent,
+      names: capabilityNamesIn(contractContent),
+      namespaces: declaredNamespaces(contractContent)
+    })
+  }
+
+  const prefixOwner = new Map()
+  for (const record of records) {
+    if (record.namespaces === null) {
       push(
-        contractRel,
+        record.contractRel,
         0,
         "feature-capability-ownership",
-        feature,
-        `Feature ${feature} mixes capability namespaces: ${[...namespaces].sort((left, right) => left.localeCompare(right)).join(", ")}`
+        record.feature,
+        `Feature ${record.feature} must export capabilityNamespaces`
+      )
+      record.namespaces = []
+    }
+    for (const prefix of record.namespaces) {
+      if (!prefix) {
+        push(
+          record.contractRel,
+          0,
+          "feature-capability-ownership",
+          record.feature,
+          `Feature ${record.feature} declares an empty capability prefix`
+        )
+        continue
+      }
+      const previous = prefixOwner.get(prefix)
+      if (previous !== undefined && previous !== record.feature) {
+        push(
+          record.contractRel,
+          0,
+          "feature-capability-duplicate",
+          prefix,
+          `Capability prefix "${prefix}" is declared by both ${previous} and ${record.feature}`
+        )
+        continue
+      }
+      prefixOwner.set(prefix, record.feature)
+    }
+    if (record.names.length > 0 && record.namespaces.length === 0) {
+      push(
+        record.contractRel,
+        0,
+        "feature-capability-ownership",
+        record.feature,
+        `Feature ${record.feature} owns capabilities but declares no capability prefix`
       )
     }
-    const namespace = [...namespaces][0]
-    if (namespace !== undefined) featureNamespaces.set(feature, namespace)
-    for (const name of names) {
-      const previous = ownedNames.get(name)
-      if (previous !== undefined && previous !== feature) {
-        push(
-          contractRel,
-          lineOf(contractContent, contractContent.indexOf(`"${name}"`)),
-          "feature-capability-duplicate",
-          name,
-          `Capability ${name} is owned by both ${previous} and ${feature}`
-        )
-      }
-      ownedNames.set(name, feature)
+    if (record.names.length === 0 && record.namespaces.length > 0) {
+      push(
+        record.contractRel,
+        0,
+        "feature-capability-ownership",
+        record.feature,
+        `Feature ${record.feature} declares capability prefixes but owns no capabilities`
+      )
     }
   }
 
-  const ownedNamespaces = new Set(featureNamespaces.values())
+  const ownerOf = (name) => {
+    let match = null
+    for (const prefix of prefixOwner.keys()) {
+      if ((name === prefix || name.startsWith(`${prefix}.`)) && (match === null || prefix.length > match.length)) {
+        match = prefix
+      }
+    }
+    return match === null ? null : prefixOwner.get(match) ?? null
+  }
+
+  const ownedNames = new Map()
+  for (const record of records) {
+    for (const name of record.names) {
+      const previous = ownedNames.get(name)
+      if (previous !== undefined && previous !== record.feature) {
+        push(
+          record.contractRel,
+          lineOf(record.contractContent, record.contractContent.indexOf(`"${name}"`)),
+          "feature-capability-duplicate",
+          name,
+          `Capability ${name} is owned by both ${previous} and ${record.feature}`
+        )
+      }
+      ownedNames.set(name, record.feature)
+      const owner = ownerOf(name)
+      if (owner === null) {
+        push(
+          record.contractRel,
+          lineOf(record.contractContent, record.contractContent.indexOf(`"${name}"`)),
+          "feature-capability-ownership",
+          name,
+          `Capability ${name} does not match any declared capability prefix`
+        )
+      } else if (owner !== record.feature) {
+        push(
+          record.contractRel,
+          lineOf(record.contractContent, record.contractContent.indexOf(`"${name}"`)),
+          "feature-capability-ownership",
+          name,
+          `Capability ${name} is declared in ${record.feature} but owned by ${owner}`
+        )
+      }
+    }
+  }
+
   const legacyDir = path.join(root, "src/capabilities/domains")
   if (existsSync(legacyDir)) {
     const legacyFiles = readdirSync(legacyDir)
@@ -318,8 +408,7 @@ export function findFeatureViolations(root) {
       const relative = `src/capabilities/domains/${file}`
       const content = readFileSync(path.join(legacyDir, file), "utf8")
       for (const name of capabilityNamesIn(content)) {
-        const namespace = name.split(".")[0]
-        if (ownedNamespaces.has(namespace)) {
+        if (ownerOf(name) !== null) {
           push(
             relative,
             lineOf(content, content.indexOf(`"${name}"`)),

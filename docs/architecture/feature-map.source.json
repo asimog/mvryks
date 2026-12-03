@@ -326,8 +326,8 @@
       "sequence": 6,
       "name": "Migrate remaining capabilities into features",
       "tier": "Slice 7B",
-      "readiness": "Requires extension",
-      "status": "target",
+      "readiness": "Implemented",
+      "status": "current",
       "prerequisites": [
         "FM-01.1"
       ],
@@ -335,11 +335,11 @@
         "src/features/*"
       ],
       "publicContract": [
-        "preserve all 183 capability names, schemas, permissions, aliases, MCP exposure",
+        "preserve all 187 capability names, schemas, permissions, aliases, MCP exposure",
         "each feature exposes public.ts"
       ],
       "stateOwnership": [
-        "migrate 127 legacy capabilities from 22 files into owning features",
+        "migrate 129 legacy capabilities from 22 files into owning features",
         "no feature imports another feature internal"
       ],
       "surfaces": [
@@ -384,8 +384,8 @@
       "sequence": 7,
       "name": "Retire duplicate composition and surfaces",
       "tier": "Slice 7C",
-      "readiness": "Requires extension",
-      "status": "target",
+      "readiness": "Implemented",
+      "status": "current",
       "prerequisites": [
         "FM-01.2"
       ],

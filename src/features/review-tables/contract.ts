@@ -1,14 +1,7 @@
 /** Capability descriptors owned by the review-tables feature. */
 import type { CapabilityContract } from "../../capabilities/catalogue-core.ts"
-import {
-  GenericArrayOutputSchema,
-  GenericRecordOutputSchema,
-  ReviewTableAddRowInputSchema,
-  ReviewTableCreateInputSchema,
-  ReviewTableIdInputSchema,
-  ReviewTableListInputSchema,
-  ReviewTableUpdateRowInputSchema
-} from "../../capabilities/schemas.ts"
+import { GenericArrayOutputSchema, GenericRecordOutputSchema } from "../../capabilities/schemas.ts"
+import { ReviewTableAddRowInputSchema, ReviewTableCreateInputSchema, ReviewTableIdInputSchema, ReviewTableListInputSchema, ReviewTableUpdateRowInputSchema } from "./schemas.ts"
 
 export const reviewTableCreateContract: CapabilityContract<
   typeof ReviewTableCreateInputSchema,
@@ -117,3 +110,5 @@ export const reviewTableApproveContract: CapabilityContract<
   desktopChannel: "mvryks:reviewTable:approve",
   mcpExposedByDefault: false
 }
+
+export const capabilityNamespaces = ["reviewTable"] as const

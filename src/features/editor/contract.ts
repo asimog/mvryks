@@ -1,15 +1,6 @@
 /** Capability descriptors owned by the editor feature. */
 import type { CapabilityContract } from "../../capabilities/catalogue-core.ts"
-import {
-  EditorAdaptersInputSchema,
-  EditorAdaptersOutputSchema,
-  EditorCloseOutputSchema,
-  EditorOpenInputSchema,
-  EditorOpenOutputSchema,
-  EditorSaveInputSchema,
-  EditorSessionInfoOutputSchema,
-  EditorTokenInputSchema
-} from "../../capabilities/schemas.ts"
+import { EditorAdaptersInputSchema, EditorAdaptersOutputSchema, EditorCloseOutputSchema, EditorOpenInputSchema, EditorOpenOutputSchema, EditorSaveInputSchema, EditorSessionInfoOutputSchema, EditorTokenInputSchema } from "./schemas.ts"
 import { DocumentVersion } from "../../domain/models.ts"
 
 export const editorOpenContract: CapabilityContract<
@@ -97,3 +88,5 @@ export const editorAdaptersContract: CapabilityContract<
   desktopChannel: "mvryks:editor:adapters",
   mcpExposedByDefault: true
 }
+
+export const capabilityNamespaces = ["editor"] as const

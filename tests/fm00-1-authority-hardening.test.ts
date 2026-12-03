@@ -17,12 +17,12 @@ import { DocumentService } from "../src/features/documents/public.ts"
 import { EditorSessionService } from "../src/features/editor/public.ts"
 import { MatterService } from "../src/features/matters/public.ts"
 import { ReviewTableService } from "../src/features/review-tables/public.ts"
-import { ActorService } from "../src/services/ActorService.ts"
+import { ActorService } from "../src/features/actors/public.ts"
 import { makeCoreAppLayer } from "../src/services/AppLayer.ts"
 import { ApprovalService } from "../src/services/ApprovalService.ts"
 import { AuditService } from "../src/services/AuditService.ts"
 import { evaluatePolicyDecision } from "../src/services/PolicyService.ts"
-import { WorkspaceService } from "../src/services/WorkspaceService.ts"
+import { WorkspaceService } from "../src/features/workspace/public.ts"
 
 const makeTempDir = (prefix: string): string => fs.mkdtempSync(path.join(os.tmpdir(), prefix))
 

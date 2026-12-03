@@ -1,6 +1,6 @@
 import { createStore, type Store } from "@mvryks/client-framework"
 import type { ProviderCredentialItem } from "../../../shared/ipc"
-import type { DesktopClient } from "../../client/desktop-client"
+import type { DesktopCommands } from "../../client/desktopCommands"
 import type { SessionModel } from "../../client/session"
 
 export interface SettingsState {
@@ -22,7 +22,7 @@ export interface SettingsModel {
   readonly removeProvider: (id: string) => Promise<void>
 }
 
-export function createSettingsModel(client: DesktopClient, session: SessionModel): SettingsModel {
+export function createSettingsModel(commands: DesktopCommands, session: SessionModel): SettingsModel {
   const store = createStore<SettingsState>({
     extensions: [],
     providerId: "anthropic",
@@ -35,7 +35,7 @@ export function createSettingsModel(client: DesktopClient, session: SessionModel
   const refreshExtensions = async (explicitActor?: string) => {
     const actor = explicitActor ?? session.store.getSnapshot().actor
     try {
-      const extensions = await client.extension.list({ actor })
+      const extensions = await commands.call<ReadonlyArray<Record<string, unknown>>>("extension.list", { actor })
       store.setState((prev) => ({ ...prev, extensions }))
     } catch (err) {
       session.setError(err)
@@ -44,7 +44,7 @@ export function createSettingsModel(client: DesktopClient, session: SessionModel
 
   const refreshProviders = async () => {
     try {
-      const result = await client.provider.list()
+      const result = await commands.empty<{ readonly sharedAgentDir: string; readonly credentials: ReadonlyArray<ProviderCredentialItem> }>("provider.credentials.list")
       store.setState((prev) => ({
         ...prev,
         sharedAgentDir: result.sharedAgentDir,
@@ -59,7 +59,7 @@ export function createSettingsModel(client: DesktopClient, session: SessionModel
     const actor = session.store.getSnapshot().actor
     const { providerId, apiKey } = store.getSnapshot()
     try {
-      await client.provider.set({ actor, providerId, apiKey })
+      await commands.call("provider.credentials.set", { actor, providerId, apiKey })
       store.setState((prev) => ({
         ...prev,
         apiKey: "",
@@ -74,7 +74,7 @@ export function createSettingsModel(client: DesktopClient, session: SessionModel
   const removeProvider = async (id: string) => {
     const actor = session.store.getSnapshot().actor
     try {
-      await client.provider.remove({ actor, providerId: id })
+      await commands.call("provider.credentials.remove", { actor, providerId: id })
       await refreshProviders()
     } catch (err) {
       session.setError(err)

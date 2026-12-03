@@ -9,16 +9,13 @@ import { JobStatus, TaskStatus } from "../domain/models.ts"
 import { emitErrorSync, emitSuccess, makeJsonSafePresenterLayer } from "./format.ts"
 import {
   allCliGlobalFlags,
-  callLiveAgentEndpoint,
   ensureLiveService,
-  executeAgentSessionOp,
   executeCapability,
   getServiceStatusSnapshot,
   pickBoolean,
   pickFinite,
   pickString,
   readCliContext,
-  requestServiceJson,
   requireActorInput,
   requireString,
   startServiceDaemonProcess,
@@ -1338,11 +1335,10 @@ const capabilitiesList = Command.make(
     const ctx = yield* readCliContext
     const category = pickString(opts.category, ctx.inputData, "category")?.trim()
     const live = yield* ensureLiveService(ctx)
-    const sp = new URLSearchParams()
-    if (category) sp.set("category", category)
-    if (ctx.actorInput) sp.set("actor", ctx.actorInput)
-    const qs = sp.toString()
-    const items = yield* requestServiceJson(live, "GET", `/capabilities${qs ? `?${qs}` : ""}`)
+    const items = yield* live.client.listCapabilities({
+      ...(category !== undefined ? { category } : {}),
+      ...(ctx.actorInput ? { actor: ctx.actorInput } : {})
+    })
     yield* emitSuccess(items, ctx.json)
   })
 ).pipe(Command.withDescription("List available mvryks capabilities"))
@@ -1357,9 +1353,10 @@ const capabilitiesSearch = Command.make(
     const ctx = yield* readCliContext
     const query = (yield* requireString(opts.queryFlag, ctx.inputData, "query", "<query>", opts.queryArg)).trim()
     const live = yield* ensureLiveService(ctx)
-    const sp = new URLSearchParams({ query })
-    if (ctx.actorInput) sp.set("actor", ctx.actorInput)
-    const matches = yield* requestServiceJson(live, "GET", `/capabilities?${sp.toString()}`)
+    const matches = yield* live.client.listCapabilities({
+      query,
+      ...(ctx.actorInput ? { actor: ctx.actorInput } : {})
+    })
     yield* emitSuccess(matches, ctx.json)
   })
 ).pipe(Command.withDescription("Search capabilities by keyword"))
@@ -1374,13 +1371,9 @@ const capabilitiesDescribe = Command.make(
     const ctx = yield* readCliContext
     const key = (yield* requireString(opts.nameFlag, ctx.inputData, "name", "<name>", opts.nameArg)).trim()
     const live = yield* ensureLiveService(ctx)
-    const sp = new URLSearchParams()
-    if (ctx.actorInput) sp.set("actor", ctx.actorInput)
-    const qs = sp.toString()
-    const desc = yield* requestServiceJson(
-      live,
-      "GET",
-      `/capabilities/${encodeURIComponent(key)}${qs ? `?${qs}` : ""}`
+    const desc = yield* live.client.describeCapability(
+      key,
+      ctx.actorInput ? { actor: ctx.actorInput } : undefined
     )
     yield* emitSuccess(desc, ctx.json)
   })
@@ -1409,7 +1402,8 @@ const capabilitiesCmd = Command.make("capabilities").pipe(
 
 const agentStatus = Command.make("status", {}, Effect.fn("cli.agent.status")(function*() {
   const ctx = yield* readCliContext
-  const data = yield* callLiveAgentEndpoint({ method: "GET", endpoint: "/agent/status" })
+  const live = yield* ensureLiveService(ctx)
+  const data = yield* live.client.agentStatus()
   yield* emitSuccess(data, ctx.json)
 })).pipe(Command.withDescription("Show supervised Maverick agent status (requires running mvryks service)"))
 
@@ -1438,19 +1432,16 @@ const agentStart = Command.make(
     const agentDir = pickString(opts.agentDir, ctx.inputData, "agentDir")
     const noExtensions = pickBoolean(opts.noExtensions, ctx.inputData, "noExtensions", false)
     const noSession = pickBoolean(opts.noSession, ctx.inputData, "noSession", false)
+    const live = yield* ensureLiveService(ctx)
 
-    const data = yield* callLiveAgentEndpoint({
-      method: "POST",
-      endpoint: "/agent/start",
-      body: {
-        actor,
-        workspaceCwd,
-        dbPath: ctx.dbPath,
-        ...(matterId !== undefined ? { matterId } : {}),
-        ...(agentDir !== undefined ? { agentDir } : {}),
-        ...(noExtensions ? { noExtensions: true } : {}),
-        ...(noSession ? { noSession: true } : {})
-      }
+    const data = yield* live.client.agentStart({
+      actor,
+      workspaceCwd,
+      dbPath: ctx.dbPath,
+      ...(matterId !== undefined ? { matterId } : {}),
+      ...(agentDir !== undefined ? { agentDir } : {}),
+      ...(noExtensions ? { noExtensions: true } : {}),
+      ...(noSession ? { noSession: true } : {})
     })
     yield* emitSuccess(data, ctx.json)
   })
@@ -1458,13 +1449,15 @@ const agentStart = Command.make(
 
 const agentStop = Command.make("stop", {}, Effect.fn("cli.agent.stop")(function*() {
   const ctx = yield* readCliContext
-  const data = yield* callLiveAgentEndpoint({ method: "POST", endpoint: "/agent/stop" })
+  const live = yield* ensureLiveService(ctx)
+  const data = yield* live.client.agentStop()
   yield* emitSuccess(data, ctx.json)
 })).pipe(Command.withDescription("Stop supervised Maverick runtime session"))
 
 const agentNewSession = Command.make("new-session", {}, Effect.fn("cli.agent.newSession")(function*() {
   const ctx = yield* readCliContext
-  const data = yield* callLiveAgentEndpoint({ method: "POST", endpoint: "/agent/newSession" })
+  const live = yield* ensureLiveService(ctx)
+  const data = yield* live.client.agentNewSession()
   yield* emitSuccess(data, ctx.json)
 })).pipe(Command.withDescription("Start a new session inside active Maverick runtime"))
 
@@ -1477,10 +1470,8 @@ const agentRunStatus = Command.make(
   Effect.fn("cli.agent.run.status")(function*(opts) {
     const ctx = yield* readCliContext
     const runId = yield* requireString(opts.runId, ctx.inputData, "runId", "<runId>", opts.runIdArg)
-    const data = yield* callLiveAgentEndpoint({
-      method: "GET",
-      endpoint: `/agent/runs/${encodeURIComponent(runId)}`
-    })
+    const live = yield* ensureLiveService(ctx)
+    const data = yield* live.client.getAgentRunStatus(runId)
     yield* emitSuccess(data, ctx.json)
   })
 ).pipe(Command.withDescription("Check status of a Maverick agent run"))
@@ -1494,10 +1485,8 @@ const agentRunAbort = Command.make(
   Effect.fn("cli.agent.run.abort")(function*(opts) {
     const ctx = yield* readCliContext
     const runId = yield* requireString(opts.runId, ctx.inputData, "runId", "<runId>", opts.runIdArg)
-    const data = yield* callLiveAgentEndpoint({
-      method: "POST",
-      endpoint: `/agent/runs/${encodeURIComponent(runId)}/abort`
-    })
+    const live = yield* ensureLiveService(ctx)
+    const data = yield* live.client.abortAgentRun(runId)
     yield* emitSuccess(data, ctx.json)
   })
 ).pipe(Command.withDescription("Abort a specific Maverick agent run"))
@@ -1519,8 +1508,9 @@ const agentRun = Command.make(
     const assignmentId = pickString(opts.assignmentId, ctx.inputData, "assignmentId")
     const sessionId = pickString(opts.sessionId, ctx.inputData, "sessionId")
     const wait = pickBoolean(opts.wait, ctx.inputData, "wait", true)
+    const live = yield* ensureLiveService(ctx)
     if (!assignmentId) {
-      const current = (yield* callLiveAgentEndpoint({ method: "GET", endpoint: "/agent/status" })) as {
+      const current = (yield* live.client.agentStatus()) as {
         readonly status?: string
       }
 
@@ -1529,29 +1519,21 @@ const agentRun = Command.make(
         const matterId = pickString(opts.matter, ctx.inputData, "matterId")
         const workspaceCwd = pickString(opts.cwd, ctx.inputData, "workspaceCwd") ?? process.cwd()
         const agentDir = pickString(opts.agentDir, ctx.inputData, "agentDir")
-        yield* callLiveAgentEndpoint({
-          method: "POST",
-          endpoint: "/agent/start",
-          body: {
-            actor,
-            workspaceCwd,
-            dbPath: ctx.dbPath,
-            ...(matterId !== undefined ? { matterId } : {}),
-            ...(agentDir !== undefined ? { agentDir } : {})
-          }
+        yield* live.client.agentStart({
+          actor,
+          workspaceCwd,
+          dbPath: ctx.dbPath,
+          ...(matterId !== undefined ? { matterId } : {}),
+          ...(agentDir !== undefined ? { agentDir } : {})
         })
       }
     }
 
-    const data = yield* callLiveAgentEndpoint({
-      method: "POST",
-      endpoint: "/agent/runs",
-      body: {
-        prompt: message,
-        wait,
-        ...(assignmentId !== undefined ? { assignmentId } : {}),
-        ...(sessionId !== undefined ? { sessionId } : {})
-      }
+    const data = yield* live.client.submitAgentRun({
+      prompt: message,
+      wait,
+      ...(assignmentId !== undefined ? { assignmentId } : {}),
+      ...(sessionId !== undefined ? { sessionId } : {})
     })
     yield* emitSuccess(data, ctx.json)
   })
@@ -1570,11 +1552,8 @@ const agentSteer = Command.make(
     const ctx = yield* readCliContext
     const message = yield* requireString(opts.message, ctx.inputData, "message", "--message")
     const sessionId = pickString(opts.sessionId, ctx.inputData, "sessionId")
-    const data = yield* callLiveAgentEndpoint({
-      method: "POST",
-      endpoint: "/agent/steer",
-      body: { message, ...(sessionId !== undefined ? { sessionId } : {}) }
-    })
+    const live = yield* ensureLiveService(ctx)
+    const data = yield* live.client.steerAgent(message, sessionId)
     yield* emitSuccess(data, ctx.json)
   })
 ).pipe(Command.withDescription("Send a steering message into an active Maverick session"))
@@ -1589,18 +1568,16 @@ const agentFollowUp = Command.make(
     const ctx = yield* readCliContext
     const message = yield* requireString(opts.message, ctx.inputData, "message", "--message")
     const sessionId = pickString(opts.sessionId, ctx.inputData, "sessionId")
-    const data = yield* callLiveAgentEndpoint({
-      method: "POST",
-      endpoint: "/agent/follow-up",
-      body: { message, ...(sessionId !== undefined ? { sessionId } : {}) }
-    })
+    const live = yield* ensureLiveService(ctx)
+    const data = yield* live.client.followUpAgent(message, sessionId)
     yield* emitSuccess(data, ctx.json)
   })
 ).pipe(Command.withDescription("Queue a follow-up message in an active Maverick session"))
 
 const agentAbort = Command.make("abort", {}, Effect.fn("cli.agent.abort")(function*() {
   const ctx = yield* readCliContext
-  const data = yield* callLiveAgentEndpoint({ method: "POST", endpoint: "/agent/abort" })
+  const live = yield* ensureLiveService(ctx)
+  const data = yield* live.client.agentAbort()
   yield* emitSuccess(data, ctx.json)
 })).pipe(Command.withDescription("Abort active Maverick turn"))
 
@@ -1621,10 +1598,9 @@ const agentSessionList = Command.make(
       ...(agentDir !== undefined ? { agentDir } : {}),
       ...(all ? { all: true } : {})
     }
-    yield* executeAgentSessionOp({
-      endpoint: "/agent/sessions/list",
-      body
-    })
+    const live = yield* ensureLiveService(ctx)
+    const data = yield* live.client.listAgentSessions(body)
+    yield* emitSuccess(data, ctx.json)
   })
 ).pipe(Command.withDescription("List Maverick JSONL sessions"))
 
@@ -1646,10 +1622,12 @@ const agentSessionShow = Command.make(
       ...(cwd !== undefined ? { cwd } : {}),
       ...(agentDir !== undefined ? { agentDir } : {})
     }
-    yield* executeAgentSessionOp({
-      endpoint: "/agent/sessions/show",
-      body
+    const live = yield* ensureLiveService(ctx)
+    const session = yield* live.client.getAgentSession(body.sessionId, {
+      ...(cwd !== undefined ? { cwd } : {}),
+      ...(agentDir !== undefined ? { agentDir } : {})
     })
+    yield* emitSuccess(session, ctx.json)
   })
 ).pipe(Command.withDescription("Inspect a Maverick session"))
 
@@ -1674,10 +1652,13 @@ const agentSessionFork = Command.make(
       ...(targetCwd !== undefined ? { targetCwd } : {}),
       ...(agentDir !== undefined ? { agentDir } : {})
     }
-    yield* executeAgentSessionOp({
-      endpoint: "/agent/sessions/fork",
-      body
+    const live = yield* ensureLiveService(ctx)
+    const forked = yield* live.client.forkAgentSession(body.sessionId, {
+      ...(cwd !== undefined ? { cwd } : {}),
+      ...(targetCwd !== undefined ? { targetCwd } : {}),
+      ...(agentDir !== undefined ? { agentDir } : {})
     })
+    yield* emitSuccess(forked, ctx.json)
   })
 ).pipe(Command.withDescription("Fork a Maverick session into a new session file"))
 
@@ -1690,10 +1671,8 @@ const agentSessionDispose = Command.make(
   Effect.fn("cli.agent.session.dispose")(function*(opts) {
     const ctx = yield* readCliContext
     const sessionId = yield* requireString(opts.sessionId, ctx.inputData, "sessionId", "<id>", opts.idArg)
-    const data = yield* callLiveAgentEndpoint({
-      method: "DELETE",
-      endpoint: `/agent/sessions/${encodeURIComponent(sessionId)}`
-    })
+    const live = yield* ensureLiveService(ctx)
+    const data = yield* live.client.disposeAgentSession(sessionId)
     yield* emitSuccess(data, ctx.json)
   })
 ).pipe(Command.withDescription("Dispose an active Maverick session"))

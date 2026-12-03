@@ -524,8 +524,12 @@ export default {
         const allowlisted =
           filename.endsWith("/src/services/ActorService.ts") ||
           filename === "src/services/ActorService.ts" ||
+          filename.endsWith("/src/features/actors/service.ts") ||
+          filename === "src/features/actors/service.ts" ||
           filename.endsWith("/src/services/WorkspaceService.ts") ||
           filename === "src/services/WorkspaceService.ts" ||
+          filename.endsWith("/src/features/workspace/service.ts") ||
+          filename === "src/features/workspace/service.ts" ||
           filename.endsWith("/src/services/WorkerWorkspaceService.ts") ||
           filename === "src/services/WorkerWorkspaceService.ts" ||
           filename.endsWith("/src/services/ApprovalService.ts") ||

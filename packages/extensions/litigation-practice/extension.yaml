@@ -10,7 +10,7 @@ publisher: mvryks
 keywords: [litigation, evidence, chronology, pleadings, issues, arguments, hearing]
 requires: []
 provides:
-  - contract: practice.litigation
+  - contract: practiceArea.config
     id: mvryks.litigation-practice
     priority: 100
   - contract: workflow.provider

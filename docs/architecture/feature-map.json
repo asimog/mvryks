@@ -102,7 +102,7 @@
       "sequence": 3,
       "name": "Extension provider correctness",
       "tier": "Foundational correction",
-      "readiness": "Partially implemented",
+      "readiness": "Implemented",
       "status": "current",
       "prerequisites": ["FM-00.1", "FM-00.2"],
       "owner": ["extensions", "practice"],

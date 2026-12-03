@@ -46,6 +46,7 @@ export const MCP_TOOL_CAPABILITIES: Readonly<Record<string, string>> = {
   "matter_summarize": "matter.summarize",
   "note_add": "note.add",
   "note_list": "note.list",
+  "provider_list": "provider.list",
   "task_assign": "task.assign",
   "task_list": "task.list",
   "task_reschedule": "task.reschedule",

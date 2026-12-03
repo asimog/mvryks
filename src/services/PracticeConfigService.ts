@@ -10,6 +10,7 @@ import type { ActorContext } from "../domain/models.ts"
 import { sha256Hex } from "../extensions/artifact.ts"
 import { canonicalJson } from "../extensions/canonical.ts"
 import type { ExtensionManifest } from "../extensions/manifest.ts"
+import { PROVIDER_CONTRACT_KEYS } from "../extensions/sdk.ts"
 import { AuditService } from "./AuditService.ts"
 import { ApprovalService } from "./ApprovalService.ts"
 import { ExtensionRegistryService, type InstallPlan, type InstalledExtensionRecord } from "./ExtensionRegistryService.ts"
@@ -41,6 +42,32 @@ export interface PracticeInstallationPlan {
   readonly conflicts: ReadonlyArray<string>
   readonly permissionReview: ReadonlyArray<PermissionReviewEntry>
   readonly planHash: string
+}
+
+export interface ProviderListEntry {
+  readonly contract: string
+  readonly providers: ReadonlyArray<{
+    readonly id: string
+    readonly label: string
+    readonly extensionId: string
+    readonly version: string
+    readonly priority: number
+    readonly source: "builtin" | "installed"
+  }>
+  readonly routedProviderId: string | null
+  readonly selectedProviderId: string | null
+  readonly selection: "auto" | "routed" | "ambiguous" | "none" | "invalid_route"
+}
+
+const PROVIDER_CONTRACTS = new Set<string>(PROVIDER_CONTRACT_KEYS)
+
+const providerLabel = (payload: unknown, fallback: string): string => {
+  if (typeof payload === "object" && payload !== null) {
+    const record = payload as Record<string, unknown>
+    if (typeof record.label === "string" && record.label.trim()) return record.label
+    if (typeof record.name === "string" && record.name.trim()) return record.name
+  }
+  return fallback
 }
 
 const STOP_WORDS = new Set([
@@ -108,6 +135,14 @@ export class PracticeConfigService extends Context.Service<
       readonly actor: ActorContext
       readonly description: string
     }) => Effect.Effect<PracticeInstallationPlan, ValidationFailed | StorageError>
+    readonly providers: (input?: {
+      readonly contract?: string
+    }) => Effect.Effect<ReadonlyArray<ProviderListEntry>, StorageError>
+    readonly routeProvider: (input: {
+      readonly actor: ActorContext
+      readonly contract: string
+      readonly providerId: string
+    }) => Effect.Effect<{ readonly contract: string; readonly providerId: string }, ValidationFailed | StorageError>
     readonly install: (input: {
       readonly actor: ActorContext
       readonly planJson: string
@@ -222,8 +257,19 @@ export class PracticeConfigService extends Context.Service<
           permissionReview.push(...reviewPermissions(entry.manifest))
         }
 
-        const jurisdictions = tokens.filter((token) =>
-          ["india", "ontario", "canada", "delhi", "mumbai", "toronto"].includes(token)
+        const declaredJurisdictions = proposed.flatMap(
+          (proposal) => byId.get(proposal.id)?.manifest.legalScope?.jurisdictions ?? []
+        )
+        const jurisdictionByLower = new Map<string, string>()
+        for (const declared of declaredJurisdictions) {
+          const trimmed = declared.trim()
+          if (!trimmed || trimmed === "*") continue
+          const lower = trimmed.toLowerCase()
+          if (!tokens.includes(lower)) continue
+          if (!jurisdictionByLower.has(lower)) jurisdictionByLower.set(lower, trimmed)
+        }
+        const jurisdictions = Array.from(jurisdictionByLower.values()).sort((left, right) =>
+          left.localeCompare(right)
         )
         const matterTypes = proposed.flatMap((proposal) => byId.get(proposal.id)?.manifest.legalScope?.matterTypes ?? [])
         const practiceAreas = proposed.flatMap((proposal) => byId.get(proposal.id)?.manifest.legalScope?.practiceAreas ?? [])
@@ -254,6 +300,71 @@ export class PracticeConfigService extends Context.Service<
           ...basePlan,
           planHash: sha256Hex(canonicalJson(basePlan))
         } satisfies PracticeInstallationPlan
+      })
+
+      const providers = Effect.fn("PracticeConfigService.providers")(function*(input?: {
+        readonly contract?: string
+      }) {
+        const entries = yield* registry.contributions()
+        const contracts = Array.from(new Set(entries.map((entry) => entry.contract)))
+          .filter((contract) => PROVIDER_CONTRACTS.has(contract))
+          .filter((contract) => input?.contract === undefined || contract === input.contract)
+          .sort((left, right) => left.localeCompare(right))
+        const result: Array<ProviderListEntry> = []
+        for (const contract of contracts) {
+          const byId = new Map<string, (typeof entries)[number]>()
+          for (const entry of entries) {
+            if (entry.contract !== contract) continue
+            if (!byId.has(entry.contributionId)) byId.set(entry.contributionId, entry)
+          }
+          const providerEntries = Array.from(byId.values())
+            .sort(
+              (left, right) =>
+                right.priority - left.priority || left.contributionId.localeCompare(right.contributionId)
+            )
+            .map((entry) => ({
+              id: entry.contributionId,
+              label: providerLabel(entry.payload, entry.contributionId),
+              extensionId: entry.extensionId,
+              version: entry.version,
+              priority: entry.priority,
+              source: entry.source
+            }))
+          const routedProviderId = yield* registry.providerRouting(contract)
+          const selected = yield* registry.selectProvider(contract).pipe(Effect.option)
+          const selectedProviderId = selected._tag === "Some" ? selected.value : null
+          const selection: ProviderListEntry["selection"] =
+            providerEntries.length === 0
+              ? "none"
+              : routedProviderId !== null
+                ? selectedProviderId === null
+                  ? "invalid_route"
+                  : "routed"
+                : providerEntries.length === 1
+                  ? "auto"
+                  : "ambiguous"
+          result.push({
+            contract,
+            providers: providerEntries,
+            routedProviderId,
+            selectedProviderId,
+            selection
+          })
+        }
+        return result
+      })
+
+      const routeProvider = Effect.fn("PracticeConfigService.routeProvider")(function*(input: {
+        readonly actor: ActorContext
+        readonly contract: string
+        readonly providerId: string
+      }) {
+        yield* registry.setProviderRouting({
+          actor: input.actor,
+          contract: input.contract,
+          providerId: input.providerId
+        })
+        return { contract: input.contract, providerId: input.providerId }
       })
 
       const install = Effect.fn("PracticeConfigService.install")(function*(input: {
@@ -325,7 +436,7 @@ export class PracticeConfigService extends Context.Service<
         return { planHash, activated }
       })
 
-      return PracticeConfigService.of({ plan, install })
+      return PracticeConfigService.of({ plan, providers, routeProvider, install })
     })
   )
 }

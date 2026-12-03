@@ -19,18 +19,19 @@ import { entries as entries11 } from "../capabilities/domains/jobs.ts"
 import { entries as entries12 } from "../capabilities/domains/maverick-agent-runtime-runtime.ts"
 import { entries as entries13 } from "../capabilities/domains/note.ts"
 import { entries as entries14 } from "../capabilities/domains/practice-configuration-knowledge-stage-13.ts"
-import { entries as entries15 } from "../capabilities/domains/service-daemon-lifecycle-runtime.ts"
-import { entries as entries16 } from "../capabilities/domains/structured-memory-stage-15.ts"
-import { entries as entries17 } from "../capabilities/domains/supervised-heavy-worker-jobs-stage-16.ts"
-import { entries as entries18 } from "../capabilities/domains/system-today.ts"
-import { entries as entries19 } from "../capabilities/domains/task.ts"
-import { entries as entries20 } from "../capabilities/domains/threads-workspace-sessions-stage-17.ts"
-import { entries as entries21 } from "../capabilities/domains/workspace.ts"
-import { entries as entries22 } from "../features/documents/capabilities.ts"
-import { entries as entries23 } from "../features/editor/capabilities.ts"
-import { entries as entries24 } from "../features/matters/capabilities.ts"
-import { entries as entries25 } from "../features/review-tables/capabilities.ts"
-import { entries as entries26 } from "../features/verification/capabilities.ts"
+import { entries as entries15 } from "../capabilities/domains/provider-routing.ts"
+import { entries as entries16 } from "../capabilities/domains/service-daemon-lifecycle-runtime.ts"
+import { entries as entries17 } from "../capabilities/domains/structured-memory-stage-15.ts"
+import { entries as entries18 } from "../capabilities/domains/supervised-heavy-worker-jobs-stage-16.ts"
+import { entries as entries19 } from "../capabilities/domains/system-today.ts"
+import { entries as entries20 } from "../capabilities/domains/task.ts"
+import { entries as entries21 } from "../capabilities/domains/threads-workspace-sessions-stage-17.ts"
+import { entries as entries22 } from "../capabilities/domains/workspace.ts"
+import { entries as entries23 } from "../features/documents/capabilities.ts"
+import { entries as entries24 } from "../features/editor/capabilities.ts"
+import { entries as entries25 } from "../features/matters/capabilities.ts"
+import { entries as entries26 } from "../features/review-tables/capabilities.ts"
+import { entries as entries27 } from "../features/verification/capabilities.ts"
 
 export const CAPABILITY_ENTRIES: ReadonlyArray<CapabilityEntry> = [
   ...entries0,
@@ -60,6 +61,7 @@ export const CAPABILITY_ENTRIES: ReadonlyArray<CapabilityEntry> = [
   ...entries24,
   ...entries25,
   ...entries26,
+  ...entries27,
 ]
 
 export const CAPABILITY_DEFINITIONS: ReadonlyArray<CapabilityContract> = CAPABILITY_ENTRIES.map(
@@ -129,6 +131,7 @@ export const MCP_SAFE_TOOLS: ReadonlyArray<McpToolProjection> = [
   { tool: "matter_summarize", capability: "matter.summarize" },
   { tool: "note_add", capability: "note.add" },
   { tool: "note_list", capability: "note.list" },
+  { tool: "provider_list", capability: "provider.list" },
   { tool: "task_assign", capability: "task.assign" },
   { tool: "task_list", capability: "task.list" },
   { tool: "task_reschedule", capability: "task.reschedule" },

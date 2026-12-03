@@ -3,6 +3,7 @@ import { JsonSchema, Schema } from "effect"
 import YAML from "yaml"
 import { CustomFieldDataType } from "../capabilities/schemas.ts"
 import { ValidationFailed } from "../domain/errors.ts"
+import { PROVIDER_CONTRACT_KEYS } from "./sdk.ts"
 import { isSemver } from "./semver.ts"
 
 export const ExtensionKind = Schema.Literals(["atomic", "domain-package", "practice-profile"])
@@ -182,12 +183,19 @@ export const validateManifestObject = (
       })
     }
     const providerKeys = new Set<string>()
+    const canonicalProviderContracts = new Set<string>(PROVIDER_CONTRACT_KEYS)
     for (const provider of manifest.provides ?? []) {
       const key = `${provider.contract}:${provider.id}`
       if (providerKeys.has(key)) {
         return yield* new ValidationFailed({
           field: "manifest.provides",
           reason: `Duplicate provider declaration "${key}"`
+        })
+      }
+      if (!canonicalProviderContracts.has(provider.contract)) {
+        return yield* new ValidationFailed({
+          field: "manifest.provides",
+          reason: `Unknown provider contract "${provider.contract}" (expected one of: ${PROVIDER_CONTRACT_KEYS.join(", ")})`
         })
       }
       providerKeys.add(key)

@@ -10,11 +10,8 @@ publisher: mvryks
 keywords: [contract, clause, drafting, review, redline, obligation, commercial, saas]
 requires: []
 provides:
-  - contract: practice.contracts
+  - contract: practiceArea.config
     id: mvryks.contract-practice
-    priority: 100
-  - contract: contract.type
-    id: mvryks.contract-practice.types
     priority: 100
 permissions:
   capabilities: [matter.read_document, document.history]

@@ -6,18 +6,48 @@
  * OS-isolated worker, never in the `mvryks` backend process.
  */
 
-export const CONTRACT_KEYS = [
+export const PROVIDER_CONTRACT_KEYS = [
   "jurisdiction.provider",
   "court.adapter",
   "legal.source",
   "citation.resolver",
   "procedure.provider",
-  "contract.type",
+  "practiceArea.config",
   "workflow.provider",
   "document.processor",
   "knowledge.retrieval",
+  "research.provider",
+  "editor.engine",
+  "editor.engine.word",
+  "editor.engine.cell",
+  "editor.engine.pdf",
+  "editor.engine.text",
+  "viewer.engine.word",
+  "viewer.engine.cell",
+  "viewer.engine.pdf",
+  "viewer.engine.text",
+  "extension.runtime"
+] as const
+
+export type ProviderContractKey = (typeof PROVIDER_CONTRACT_KEYS)[number]
+
+export const CONTRIBUTION_CONTRACT_KEYS = [
+  "skill",
+  "tool",
+  "command",
+  "hook",
+  "ui.panel",
+  "contract.type",
   "reviewTable.schema",
-  "event.type"
+  "event.type",
+  "customField.seed",
+  "matterType.seed",
+  "practiceArea.seed"
+] as const
+
+export const CONTRACT_KEYS = [
+  ...PROVIDER_CONTRACT_KEYS,
+  ...CONTRIBUTION_CONTRACT_KEYS
 ] as const
 
 export type ContractKey = (typeof CONTRACT_KEYS)[number]

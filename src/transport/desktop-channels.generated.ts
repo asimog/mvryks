@@ -243,6 +243,16 @@ export const CAPABILITY_CHANNEL_MAP = {
     actorRequired: false,
     emptyPayload: false
   },
+  "mvryks:provider:registry:list": {
+    capability: "provider.list",
+    actorRequired: true,
+    emptyPayload: false
+  },
+  "mvryks:provider:registry:route": {
+    capability: "provider.route",
+    actorRequired: true,
+    emptyPayload: false
+  },
   "mvryks:provider:remove": {
     capability: "provider.credentials.remove",
     actorRequired: true,
@@ -464,6 +474,8 @@ export const CAPABILITY_DESKTOP_CHANNELS = [
   "mvryks:party:list",
   "mvryks:practiceArea:list",
   "mvryks:provider:list",
+  "mvryks:provider:registry:list",
+  "mvryks:provider:registry:route",
   "mvryks:provider:remove",
   "mvryks:provider:set",
   "mvryks:reviewTable:addRow",

@@ -721,6 +721,15 @@ export const ProviderCredentialRemoveInputSchema = Schema.Struct({
   sharedAgentDir: Schema.optional(Schema.String)
 })
 
+export const ProviderListInputSchema = Schema.Struct({
+  contract: Schema.optional(Schema.NullOr(Schema.String))
+})
+
+export const ProviderRouteInputSchema = Schema.Struct({
+  contract: Schema.String,
+  providerId: Schema.String
+})
+
 export const MatterResolveContextInputSchema = Schema.Struct({
   matterId: Schema.optional(Schema.NullOr(Schema.String))
 })

@@ -55,6 +55,7 @@ export interface ExtensionContributionRecord {
   readonly priority: number
   readonly payload: unknown
   readonly active: boolean
+  readonly source: "builtin" | "installed"
 }
 
 export interface InstallPlan {
@@ -128,7 +129,8 @@ const mapContribution = (row: ContributionRow): ExtensionContributionRecord => (
   contributionId: row.contribution_id,
   priority: row.priority,
   payload: JSON.parse(row.payload_json) as unknown,
-  active: row.active === 1
+  active: row.active === 1,
+  source: "installed"
 })
 
 const PROVIDER_ROUTING_EXTENSION = "mvryks.core"
@@ -142,7 +144,8 @@ const BUILTIN_CONTRIBUTIONS: ReadonlyArray<ExtensionContributionRecord> = [
     contributionId: "mvryks.viewer.mammoth",
     priority: 100,
     payload: { id: "mvryks.viewer.mammoth", label: "Mammoth DOCX Reader", formats: ["docx", "doc", "odt", "rtf"] },
-    active: true
+    active: true,
+    source: "builtin"
   },
   {
     extensionId: "mvryks.core.editor",
@@ -151,7 +154,8 @@ const BUILTIN_CONTRIBUTIONS: ReadonlyArray<ExtensionContributionRecord> = [
     contributionId: "mvryks.viewer.sheet-grid",
     priority: 100,
     payload: { id: "mvryks.viewer.sheet-grid", label: "Spreadsheet Grid Viewer", formats: ["xlsx", "xls", "ods", "csv"] },
-    active: true
+    active: true,
+    source: "builtin"
   },
   {
     extensionId: "mvryks.core.editor",
@@ -160,7 +164,8 @@ const BUILTIN_CONTRIBUTIONS: ReadonlyArray<ExtensionContributionRecord> = [
     contributionId: "mvryks.viewer.pdfjs",
     priority: 100,
     payload: { id: "mvryks.viewer.pdfjs", label: "PDF.js Embedded Reader", formats: ["pdf"] },
-    active: true
+    active: true,
+    source: "builtin"
   },
   {
     extensionId: "mvryks.core.editor",
@@ -173,7 +178,8 @@ const BUILTIN_CONTRIBUTIONS: ReadonlyArray<ExtensionContributionRecord> = [
       label: "Plain Text / Markdown Reader",
       formats: ["txt", "md", "json", "xml", "yaml", "yml", "log", "html", "htm"]
     },
-    active: true
+    active: true,
+    source: "builtin"
   },
   {
     extensionId: "mvryks.core.editor",
@@ -186,7 +192,8 @@ const BUILTIN_CONTRIBUTIONS: ReadonlyArray<ExtensionContributionRecord> = [
       label: "Euro-Office 9.3.8",
       formats: ["docx", "xlsx", "pdf", "doc", "odt", "rtf", "xls", "ods", "csv"]
     },
-    active: true
+    active: true,
+    source: "builtin"
   },
   {
     extensionId: "mvryks.core.editor",
@@ -195,7 +202,8 @@ const BUILTIN_CONTRIBUTIONS: ReadonlyArray<ExtensionContributionRecord> = [
     contributionId: "mvryks.editor.euro-office",
     priority: 100,
     payload: { id: "mvryks.editor.euro-office", label: "Euro-Office 9.3.8 (Word)" },
-    active: true
+    active: true,
+    source: "builtin"
   },
   {
     extensionId: "mvryks.core.editor",
@@ -204,7 +212,8 @@ const BUILTIN_CONTRIBUTIONS: ReadonlyArray<ExtensionContributionRecord> = [
     contributionId: "mvryks.editor.euro-office",
     priority: 100,
     payload: { id: "mvryks.editor.euro-office", label: "Euro-Office 9.3.8 (Spreadsheet)" },
-    active: true
+    active: true,
+    source: "builtin"
   },
   {
     extensionId: "mvryks.core.editor",
@@ -213,7 +222,8 @@ const BUILTIN_CONTRIBUTIONS: ReadonlyArray<ExtensionContributionRecord> = [
     contributionId: "mvryks.editor.euro-office",
     priority: 100,
     payload: { id: "mvryks.editor.euro-office", label: "Euro-Office 9.3.8 (PDF Editor)", formats: ["pdf"] },
-    active: true
+    active: true,
+    source: "builtin"
   },
   {
     extensionId: "mvryks.core.editor",
@@ -226,7 +236,8 @@ const BUILTIN_CONTRIBUTIONS: ReadonlyArray<ExtensionContributionRecord> = [
       label: "Plain Text / Markdown Editor",
       formats: ["txt", "md", "json", "xml", "yaml", "yml", "log", "html", "htm"]
     },
-    active: true
+    active: true,
+    source: "builtin"
   }
 ]
 
@@ -280,6 +291,7 @@ export class ExtensionRegistryService extends Context.Service<
     readonly selectProvider: (
       contract: string
     ) => Effect.Effect<string, ValidationFailed | StorageError>
+    readonly providerRouting: (contract: string) => Effect.Effect<string | null, StorageError>
     readonly setProviderRouting: (input: {
       readonly contract: string
       readonly providerId: string
@@ -436,6 +448,12 @@ export class ExtensionRegistryService extends Context.Service<
           const list = byContract.get(row.contract) ?? []
           if (!list.includes(row.contribution_id)) list.push(row.contribution_id)
           byContract.set(row.contract, list)
+        }
+        for (const entry of BUILTIN_CONTRIBUTIONS) {
+          if (!entry.active) continue
+          const list = byContract.get(entry.contract) ?? []
+          if (!list.includes(entry.contributionId)) list.push(entry.contributionId)
+          byContract.set(entry.contract, list)
         }
         return byContract
       })
@@ -762,10 +780,21 @@ export class ExtensionRegistryService extends Context.Service<
           LIMIT 1
         `.pipe(Effect.mapError(toStorageError("ExtensionRegistry.readRouting")))
 
-      const selectProvider = Effect.fn("ExtensionRegistryService.selectProvider")(function*(
+      const providerRouting = Effect.fn("ExtensionRegistryService.providerRouting")(function*(
         contract: string
       ) {
-        const active = yield* contributions(contract)
+        const rows = yield* readRouting(contract)
+        const row = rows[0]
+        if (!row) return null
+        const parsed = JSON.parse(row.value_json) as { readonly providerId?: string }
+        return typeof parsed.providerId === "string" && parsed.providerId.length > 0
+          ? parsed.providerId
+          : null
+      })
+
+      const selectProvider = Effect.fn("ExtensionRegistryService.selectProvider")(function*(
+        contract: string
+      ) {        const active = yield* contributions(contract)
         const ids = Array.from(new Set(active.map((entry) => entry.contributionId)))
         const routing = yield* readRouting(contract)
         const routed = routing[0]
@@ -866,6 +895,7 @@ export class ExtensionRegistryService extends Context.Service<
         rollback,
         contributions,
         selectProvider,
+        providerRouting,
         setProviderRouting,
         lockfile,
         verifyLockfile

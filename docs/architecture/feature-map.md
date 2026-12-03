@@ -37,7 +37,7 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 |---|---|---|---|---|---|---|
 | 1 | FM-00.1 | Authority hardening | Foundational correction | Implemented | current | none |
 | 2 | FM-00.2 | Integrity hardening | Foundational correction | Implemented | current | FM-00.1 |
-| 3 | FM-00.3 | Extension provider correctness | Foundational correction | Partially implemented | current | FM-00.1, FM-00.2 |
+| 3 | FM-00.3 | Extension provider correctness | Foundational correction | Implemented | current | FM-00.1, FM-00.2 |
 | 4 | FM-00.4 | Thread binding, case manager, approval coordinator | Foundational correction | Partially implemented | current | FM-00.1, FM-00.2 |
 | 5 | FM-01.1 | Feature platform, generator, feature map, generated UI | Slice 7A | Requires extension | target | FM-00.1–00.4 |
 | 6 | FM-01.2 | Migrate remaining capabilities into features | Slice 7B | Requires extension | target | FM-01.1 |
@@ -107,7 +107,7 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 
 ## FM-00.3 — Extension Provider Correctness
 
-**Sequence:** 3 · **Tier:** Foundational correction · **Readiness:** Partially implemented · **Status:** current
+**Sequence:** 3 · **Tier:** Foundational correction · **Readiness:** Implemented · **Status:** current
 **Prerequisites:** FM-00.1, FM-00.2
 **Owner:** `extensions`, `practice`; manifest, registry, lifecycle, and the editor/knowledge consumers.
 **Public contract:** `provider.list` / `provider.route` (owner-only route); canonical provider keys; `selectProvider`; install materializes `provides`.

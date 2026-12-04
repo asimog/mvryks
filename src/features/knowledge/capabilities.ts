@@ -10,7 +10,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
         s
           .indexDocument({
             actor: requireActor(actor, "knowledge.indexDocument"),
-            matterId: input.matterId,
+            ...(input.matterId !== undefined ? { matterId: input.matterId } : {}),
             documentId: input.documentId,
             ...(input.providerId !== undefined ? { providerId: input.providerId } : {})
           })
@@ -20,7 +20,9 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
       KnowledgeService.use((s) =>
         s.query({
           actor: requireActor(actor, "knowledge.query"),
-          matterId: input.matterId,
+          ...(input.scopeKind !== undefined ? { scopeKind: input.scopeKind } : {}),
+          ...(input.matterId !== undefined ? { matterId: input.matterId } : {}),
+          ...(input.legalSourceId !== undefined ? { legalSourceId: input.legalSourceId } : {}),
           query: input.query,
           ...(input.limit !== undefined ? { limit: input.limit } : {}),
           ...(input.providerId !== undefined ? { providerId: input.providerId } : {})
@@ -38,7 +40,9 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
         s
           .status({
             actor: requireActor(actor, "knowledge.status"),
-            ...(input.matterId !== undefined ? { matterId: input.matterId } : {})
+            ...(input.scopeKind !== undefined ? { scopeKind: input.scopeKind } : {}),
+            ...(input.matterId !== undefined ? { matterId: input.matterId } : {}),
+            ...(input.legalSourceId !== undefined ? { legalSourceId: input.legalSourceId } : {})
           })
           .pipe(Effect.map((status) => ({ ...status })))
       )),

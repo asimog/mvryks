@@ -31,7 +31,9 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
     ({ input, actor, assignment }) =>
       DocumentService.use((s) =>
         s.registerDocument(requireActor(actor, "document.register"), {
-          matterId: input.matterId,
+          ...(input.scopeKind !== undefined ? { scopeKind: input.scopeKind } : {}),
+          ...(input.matterId !== undefined ? { matterId: input.matterId } : {}),
+          ...(input.legalSourceId !== undefined ? { legalSourceId: input.legalSourceId } : {}),
           relativePath: input.relativePath,
           title: input.title,
           docType: input.docType,
@@ -40,6 +42,7 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
             : {}),
           ...(input.content !== undefined ? { content: input.content } : {}),
           ...(input.template !== undefined ? { template: input.template } : {}),
+          ...(input.artifactRole !== undefined ? { artifactRole: input.artifactRole } : {}),
           ...(input.lifecycleState !== undefined ? { lifecycleState: input.lifecycleState } : {}),
           ...(assignment !== undefined ? { assignment } : {})
         })
@@ -64,7 +67,13 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
     }
   ),
   defineExecutable(documentListContract, ({ input, actor }) =>
-    DocumentService.use((s) => s.listDocuments(requireActor(actor, "document.list"), input.matterId))
+    DocumentService.use((s) =>
+      s.listDocuments(requireActor(actor, "document.list"), {
+        ...(input.scopeKind !== undefined ? { scopeKind: input.scopeKind } : {}),
+        ...(input.matterId !== undefined ? { matterId: input.matterId } : {}),
+        ...(input.legalSourceId !== undefined ? { legalSourceId: input.legalSourceId } : {})
+      })
+    )
   ),
   defineExecutable(documentHistoryContract, ({ input, actor }) =>
     DocumentService.use((s) => s.getDocumentHistory(requireActor(actor, "document.history"), input.documentId))
@@ -185,7 +194,9 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
     DocumentService.use((s) =>
       s.listMerges(requireActor(actor, "document.merge.list"), {
         ...(input.documentId !== undefined ? { documentId: input.documentId } : {}),
+        ...(input.scopeKind !== undefined ? { scopeKind: input.scopeKind } : {}),
         ...(input.matterId !== undefined ? { matterId: input.matterId } : {}),
+        ...(input.legalSourceId !== undefined ? { legalSourceId: input.legalSourceId } : {}),
         ...(input.status !== undefined ? { status: input.status } : {})
       })
     )

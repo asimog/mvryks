@@ -6,6 +6,7 @@ export function deriveChatKey(
   if (area === "matter" && activeThreadId) return `thread:${activeThreadId}`
   if (area === "matter" && activeMatterId) return `matter:${activeMatterId}`
   if (area === "firm") return "firm"
+  if (area === "personal") return "personal"
   return "home"
 }
 

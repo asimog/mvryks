@@ -1,6 +1,7 @@
 import { createStore, type Store } from "@mvryks/client-framework"
 import type {
   DocItem,
+  DocumentScopeSelection,
   MvryksBridge,
   DocVersionItem,
   DocumentAnchorItem,
@@ -34,7 +35,7 @@ export interface DocumentsModel {
   readonly setAnchorReplyInput: (anchorId: string, body: string) => void
   readonly clearHistory: () => void
   readonly clearDiff: () => void
-  readonly refresh: (actor: string, matterId: string) => Promise<void>
+  readonly refresh: (actor: string, scope: DocumentScopeSelection) => Promise<void>
   readonly createDraft: () => Promise<void>
   readonly importDocument: () => Promise<void>
   readonly showHistory: (documentId: string) => Promise<void>
@@ -68,11 +69,21 @@ export function createDocumentsModel(
     merges: []
   })
 
-  const refresh = async (actor: string, matterId: string) => {
+  const currentScope = (): DocumentScopeSelection => {
+    const state = session.store.getSnapshot()
+    if (state.area === "firm") return { scopeKind: "firm" }
+    if (state.area === "personal") return { scopeKind: "personal" }
+    return {
+      scopeKind: "matter",
+      ...(state.activeMatterId !== null ? { matterId: state.activeMatterId } : {})
+    }
+  }
+
+  const refresh = async (actor: string, scope: DocumentScopeSelection) => {
     try {
       const [docs, merges] = await Promise.all([
-        commands.call<ReadonlyArray<DocItem>>("document.list", { actor, matterId }),
-        commands.call<ReadonlyArray<DocumentMergeItem>>("document.merge.list", { actor, matterId }).catch(() => [])
+        commands.call<ReadonlyArray<DocItem>>("document.list", { actor, ...scope }),
+        commands.call<ReadonlyArray<DocumentMergeItem>>("document.merge.list", { actor, ...scope }).catch(() => [])
       ])
       store.setState((prev) => ({ ...prev, docs, merges }))
     } catch (err) {
@@ -82,20 +93,21 @@ export function createDocumentsModel(
 
   const createDraft = async () => {
     const state = session.store.getSnapshot()
-    if (!state.activeMatterId) return
+    const scope = currentScope()
+    if (scope.scopeKind === "matter" && scope.matterId === undefined) return
     const title = store.getSnapshot().docTitle.trim() || "New Draft"
     const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "draft"
     try {
       const result = await commands.call<{ readonly document: DocItem }>("document.register", {
         actor: state.actor,
-        matterId: state.activeMatterId,
+        ...scope,
         relativePath: `Drafts/${slug}-${Date.now().toString(36)}.docx`,
         title,
         docType: "pleading",
         template: "docx"
       })
       store.setState((prev) => ({ ...prev, docTitle: "" }))
-      await refresh(state.actor, state.activeMatterId)
+      await refresh(state.actor, scope)
       await hooks.openDocument(result.document.id, false, "edit")
     } catch (err) {
       session.setError(err)
@@ -104,7 +116,8 @@ export function createDocumentsModel(
 
   const importDocument = async () => {
     const state = session.store.getSnapshot()
-    if (!state.activeMatterId) return
+    const scope = currentScope()
+    if (scope.scopeKind === "matter" && scope.matterId === undefined) return
     try {
       const picked = await bridge.pickDocumentFile()
       if (!picked) return
@@ -112,13 +125,13 @@ export function createDocumentsModel(
       const isPdf = fileName.toLowerCase().endsWith(".pdf")
       const result = await commands.call<{ readonly document: DocItem }>("document.register", {
         actor: state.actor,
-        matterId: state.activeMatterId,
+        ...scope,
         relativePath: `${isPdf ? "Orders" : "Drafts"}/${fileName}`,
         title: fileName,
         docType: isPdf ? "order" : "pleading",
         bytesBase64: picked.bytesBase64
       })
-      await refresh(state.actor, state.activeMatterId)
+      await refresh(state.actor, scope)
       await hooks.openDocument(result.document.id, isPdf, isPdf ? "view" : "edit")
     } catch (err) {
       session.setError(err)
@@ -139,7 +152,7 @@ export function createDocumentsModel(
     const state = session.store.getSnapshot()
     try {
       await commands.call("document.exportPdf", { actor: state.actor, documentId })
-      if (state.activeMatterId) await refresh(state.actor, state.activeMatterId)
+      await refresh(state.actor, currentScope())
     } catch (err) {
       session.setError(err)
     }
@@ -238,7 +251,7 @@ export function createDocumentsModel(
         relativePath: `${base}.fork-${Date.now().toString(36)}${ext}`,
         title: `${source.title} (Fork)`
       })
-      if (state.activeMatterId) await refresh(state.actor, state.activeMatterId)
+      await refresh(state.actor, currentScope())
       await hooks.openDocument(forked.document.id, false, "edit")
     } catch (err) {
       session.setError(err)
@@ -254,7 +267,7 @@ export function createDocumentsModel(
         targetDocumentId,
         summary: "Proposed working draft merge"
       })
-      if (state.activeMatterId) await refresh(state.actor, state.activeMatterId)
+      await refresh(state.actor, currentScope())
     } catch (err) {
       session.setError(err)
     }
@@ -268,7 +281,7 @@ export function createDocumentsModel(
         mergeId,
         expectedTargetSha256
       })
-      if (state.activeMatterId) await refresh(state.actor, state.activeMatterId)
+      await refresh(state.actor, currentScope())
     } catch (err) {
       session.setError(err)
     }
@@ -282,7 +295,7 @@ export function createDocumentsModel(
         mergeId,
         reason: "Rejected from desktop workspace"
       })
-      if (state.activeMatterId) await refresh(state.actor, state.activeMatterId)
+      await refresh(state.actor, currentScope())
     } catch (err) {
       session.setError(err)
     }

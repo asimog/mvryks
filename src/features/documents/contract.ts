@@ -1,8 +1,8 @@
 /** Capability descriptors owned by the documents feature. */
 import { Schema } from "effect"
 import type { CapabilityContract } from "../../capabilities/catalogue-core.ts"
-import { DocumentWithVersionsOutputSchema, MatterIdInputSchema } from "../../capabilities/schemas.ts"
-import { DocumentAnchorCreateInputSchema, DocumentAnchorListOutputSchema, DocumentAnchorReplyInputSchema, DocumentAnchorResolveInputSchema, DocumentApplyMergeInputSchema, DocumentApplyMergeOutputSchema, DocumentApproveInputSchema, DocumentDiffInputSchema, DocumentDiffOutputSchema, DocumentExportPdfInputSchema, DocumentForkInputSchema, DocumentIdInputSchema, DocumentListOutputSchema, DocumentMergeListInputSchema, DocumentMergeListOutputSchema, DocumentMergeRejectInputSchema, DocumentProposeMergeInputSchema, DocumentSaveBytesInputSchema, RegisterDocumentInputSchema } from "./schemas.ts"
+import { DocumentWithVersionsOutputSchema } from "../../capabilities/schemas.ts"
+import { DocumentAnchorCreateInputSchema, DocumentAnchorListOutputSchema, DocumentAnchorReplyInputSchema, DocumentAnchorResolveInputSchema, DocumentApplyMergeInputSchema, DocumentApplyMergeOutputSchema, DocumentApproveInputSchema, DocumentDiffInputSchema, DocumentDiffOutputSchema, DocumentExportPdfInputSchema, DocumentForkInputSchema, DocumentIdInputSchema, DocumentListInputSchema, DocumentListOutputSchema, DocumentMergeListInputSchema, DocumentMergeListOutputSchema, DocumentMergeRejectInputSchema, DocumentProposeMergeInputSchema, DocumentSaveBytesInputSchema, RegisterDocumentInputSchema } from "./schemas.ts"
 import {
   Document,
   DocumentAnchor,
@@ -30,15 +30,15 @@ export const documentRegisterContract: CapabilityContract<
 }
 
 export const documentListContract: CapabilityContract<
-  typeof MatterIdInputSchema,
+  typeof DocumentListInputSchema,
   typeof DocumentListOutputSchema
 > = {
   name: "document.list",
   category: "document",
-  description: "List tracked documents on an authorized Matter",
-  inputSchema: MatterIdInputSchema,
+  description: "List tracked documents in a matter, personal, firm, or legal-source scope",
+  inputSchema: DocumentListInputSchema,
   outputSchema: DocumentListOutputSchema,
-  errorTags: ["Unauthorized", "NotFound", "StorageError"],
+  errorTags: ["Unauthorized", "NotFound", "ValidationFailed", "StorageError"],
   permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
   executionType: "sync",
   supportsCancellation: false,

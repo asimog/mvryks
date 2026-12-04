@@ -42,8 +42,8 @@ export function createDesktopRuntime(bridge: MvryksBridge): DesktopRuntime {
 
   let documentsRef: DocumentsModel | null = null
   const editor = createEditorModel(bridge, commands, session, {
-    onSaved: async (actor, matterId) => {
-      await documentsRef?.refresh(actor, matterId)
+    onSaved: async (actor, scope) => {
+      await documentsRef?.refresh(actor, scope)
     }
   })
 
@@ -55,7 +55,7 @@ export function createDesktopRuntime(bridge: MvryksBridge): DesktopRuntime {
   const refreshMatterAll = async (actor: string, matterId: string) => {
     await Promise.all([
       matters.refresh(actor, matterId),
-      documents.refresh(actor, matterId),
+      documents.refresh(actor, { scopeKind: "matter", matterId }),
       reviewTables.refresh(actor, matterId),
       verification.refresh(actor, matterId),
       editor.refreshAdapters(actor)
@@ -79,7 +79,11 @@ export function createDesktopRuntime(bridge: MvryksBridge): DesktopRuntime {
         break
       case "firmArea":
         void firm.refresh(event.actor)
+        void documents.refresh(event.actor, { scopeKind: "firm" })
         void settings.refreshExtensions(event.actor)
+        break
+      case "personalArea":
+        void documents.refresh(event.actor, { scopeKind: "personal" })
         break
       case "optionsArea":
         void settings.refreshExtensions(event.actor)

@@ -1,4 +1,4 @@
-import type { MvryksBridge } from "../../shared/ipc"
+import type { DocItem, MvryksBridge, ReviewTableItem } from "../../shared/ipc"
 import { AGENT_CHANNELS, CAPABILITY_CHANNEL_MAP } from "../../shared/channels"
 
 export interface RecordedCall {
@@ -47,12 +47,26 @@ export function createFakeBridge(options?: {
       active: true
     }
   ]
-  const docs = [
-    { id: "doc_1", relativePath: "Drafts/motion.docx", title: "Motion.docx", docType: "pleading", status: "draft" }
+  const docs: ReadonlyArray<DocItem> = [
+    {
+      id: "doc_1",
+      scopeKind: "matter",
+      matterId: "mat_1",
+      scopeOwnerId: null,
+      legalSourceId: null,
+      relativePath: "Drafts/motion.docx",
+      title: "Motion.docx",
+      docType: "pleading",
+      artifactRole: "working_draft",
+      reviewStatus: "draft",
+      status: "draft"
+    }
   ]
-  const tables = [
+  const tables: ReadonlyArray<ReviewTableItem> = [
     {
       id: "rt_1",
+      scopeKind: "matter",
+      matterId: "mat_1",
       title: "Diligence grid",
       tableKind: "general",
       status: "draft",
@@ -168,7 +182,21 @@ export function createFakeBridge(options?: {
         case "document.list":
           return docs
         case "document.register":
-          return { document: { id: "doc_2", relativePath: "Drafts/new.docx", title: "New Draft", docType: "pleading", status: "draft" } }
+          return {
+            document: {
+              id: "doc_2",
+              scopeKind: "matter",
+              matterId: "mat_1",
+              scopeOwnerId: null,
+              legalSourceId: null,
+              relativePath: "Drafts/new.docx",
+              title: "New Draft",
+              docType: "pleading",
+              artifactRole: "working_draft",
+              reviewStatus: "draft",
+              status: "draft"
+            }
+          }
         case "document.history":
           return {
             document: docs[0],
@@ -259,9 +287,15 @@ export function createFakeBridge(options?: {
           return {
             document: {
               id: "doc_fork_1",
+              scopeKind: "matter",
+              matterId: "mat_1",
+              scopeOwnerId: null,
+              legalSourceId: null,
               relativePath: "Drafts/motion.fork.docx",
               title: "Motion.docx (Fork)",
               docType: "pleading",
+              artifactRole: "working_draft",
+              reviewStatus: "draft",
               status: "draft"
             }
           }

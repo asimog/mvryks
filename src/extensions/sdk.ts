@@ -54,7 +54,10 @@ export type ContractKey = (typeof CONTRACT_KEYS)[number]
 
 export interface KnowledgeHit {
   readonly documentId: string
-  readonly matterId: string
+  readonly scopeKind: "matter" | "personal" | "firm" | "legal_source"
+  readonly matterId: string | null
+  readonly scopeOwnerId: string | null
+  readonly legalSourceId: string | null
   readonly title: string
   readonly chunkNo: number
   readonly score: number

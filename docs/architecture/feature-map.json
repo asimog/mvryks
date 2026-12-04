@@ -445,8 +445,8 @@
       "sequence": 8,
       "name": "Document/knowledge scope and artifact roles",
       "tier": "Legal foundation",
-      "readiness": "Architectural conflict",
-      "status": "target",
+      "readiness": "Implemented",
+      "status": "current",
       "prerequisites": [
         "FM-01.2"
       ],
@@ -2149,12 +2149,16 @@
       ],
       "desktop": {
         "tabs": [
-          "documents"
+          "documents",
+          "firmLibrary",
+          "personalLibrary"
         ],
         "cards": [
           "document-preview"
         ],
-        "navItems": [],
+        "navItems": [
+          "personal"
+        ],
         "commands": [
           "document.history",
           "document.list"

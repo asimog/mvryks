@@ -39,6 +39,7 @@ export interface RegisteredNavItem {
 }
 
 export const TABS: ReadonlyArray<RegisteredTab> = [
+  { id: "personalLibrary", label: "Personal library", featureId: "documents", area: "personal", order: 10, component: FeatureComponent1 },
   { id: "firm", label: "Directory", featureId: "firm", area: "firm", order: 10, component: FeatureComponent4 },
   { id: "overview", label: "Overview", featureId: "home", area: "home", order: 10, component: FeatureComponent5 },
   { id: "overview", label: "Overview", featureId: "matters", area: "matter", order: 10, component: FeatureComponent6 },
@@ -47,6 +48,7 @@ export const TABS: ReadonlyArray<RegisteredTab> = [
   { id: "tasks", label: "Worklist", featureId: "tasks", area: "tasks", order: 10, component: FeatureComponent12 },
   { id: "threads", label: "Conversations", featureId: "threads", area: "threads", order: 10, component: FeatureComponent13 },
   { id: "documents", label: "Files & Documents", featureId: "documents", area: "matter", order: 20, component: FeatureComponent1 },
+  { id: "firmLibrary", label: "Firm library", featureId: "documents", area: "firm", order: 20, component: FeatureComponent1 },
   { id: "reviewTables", label: "Review Tables", featureId: "review-tables", area: "matter", order: 30, component: FeatureComponent9 },
   { id: "verification", label: "Verification", featureId: "verification", area: "matter", order: 40, component: FeatureComponent14 },
   { id: "knowledge", label: "Knowledge", featureId: "matters", area: "matter", order: 50, component: FeatureComponent7 },
@@ -63,6 +65,7 @@ export const NAV_ITEMS: ReadonlyArray<RegisteredNavItem> = [
   { id: "threads", label: "Recent threads", featureId: "threads", area: "threads", order: 40, short: "R" },
   { id: "options", label: "Global options", featureId: "settings", area: "options", order: 50, short: "O" },
   { id: "settings", label: "Settings", featureId: "settings", area: "settings", order: 60, short: "S" },
+  { id: "personal", label: "Personal", featureId: "documents", area: "personal", order: 70, short: "P" },
 ]
 
 export const tabsForArea = (area: string): ReadonlyArray<RegisteredTab> =>

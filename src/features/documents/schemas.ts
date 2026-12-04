@@ -2,23 +2,36 @@ import { Schema } from "effect"
 import {
   AnchorKind,
   AnchorLocator,
+  ArtifactRole,
   Document,
   DocumentAnchor,
   DocumentLifecycleState,
   DocumentMerge,
+  DocumentScopeKind,
   DocumentVersion
 } from "../../domain/models.ts"
 
 export const DocumentTemplateKindSchema = Schema.Literals(["docx", "xlsx"])
 
+const documentScopeFields = {
+  scopeKind: Schema.optional(DocumentScopeKind),
+  matterId: Schema.optional(Schema.String),
+  legalSourceId: Schema.optional(Schema.String)
+} as const
+
+export const DocumentScopeInput = Schema.Struct(documentScopeFields)
+
+export const DocumentListInputSchema = Schema.Struct(documentScopeFields)
+
 export const RegisterDocumentInputSchema = Schema.Struct({
-  matterId: Schema.String,
+  ...documentScopeFields,
   relativePath: Schema.String,
   title: Schema.String,
   docType: Schema.String,
   bytesBase64: Schema.optional(Schema.String),
   content: Schema.optional(Schema.String),
   template: Schema.optional(DocumentTemplateKindSchema),
+  artifactRole: Schema.optional(ArtifactRole),
   lifecycleState: Schema.optional(DocumentLifecycleState)
 })
 
@@ -125,7 +138,7 @@ export const DocumentApplyMergeOutputSchema = Schema.Struct({
 
 export const DocumentMergeListInputSchema = Schema.Struct({
   documentId: Schema.optional(Schema.String),
-  matterId: Schema.optional(Schema.String),
+  ...documentScopeFields,
   status: Schema.optional(Schema.Literals(["proposed", "applied", "rejected"]))
 })
 

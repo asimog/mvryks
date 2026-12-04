@@ -1,5 +1,11 @@
 import { createStore, type Store } from "@mvryks/client-framework"
-import type { EditorAdapterItem, EditorRefItem, MvryksBridge, OpenEditorSession } from "../../../shared/ipc"
+import type {
+  DocumentScopeSelection,
+  EditorAdapterItem,
+  EditorRefItem,
+  MvryksBridge,
+  OpenEditorSession
+} from "../../../shared/ipc"
 import type { DesktopCommands } from "../../client/desktopCommands"
 import type { SessionModel } from "../../client/session"
 
@@ -252,7 +258,7 @@ export function createEditorModel(
   bridge: MvryksBridge,
   commands: DesktopCommands,
   session: SessionModel,
-  hooks?: { readonly onSaved?: (actor: string, matterId: string) => Promise<void> }
+  hooks?: { readonly onSaved?: (actor: string, scope: DocumentScopeSelection) => Promise<void> }
 ): EditorModel {
   const store = createStore<EditorState>({
     session: null,
@@ -406,9 +412,18 @@ export function createEditorModel(
       }))
       if (appState.activeMatterId) {
         await session.persistEditorRefs(appState.activeMatterId, [buildEditorRef(nextOpened)])
-        if (hooks?.onSaved) {
-          await hooks.onSaved(appState.actor, appState.activeMatterId)
-        }
+      }
+      if (hooks?.onSaved) {
+        const scope: DocumentScopeSelection =
+          appState.area === "firm"
+            ? { scopeKind: "firm" }
+            : appState.area === "personal"
+              ? { scopeKind: "personal" }
+              : {
+                  scopeKind: "matter",
+                  ...(appState.activeMatterId !== null ? { matterId: appState.activeMatterId } : {})
+                }
+        await hooks.onSaved(appState.actor, scope)
       }
       return { ok: true as const, result: saved }
     } catch (err) {

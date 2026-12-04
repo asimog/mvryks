@@ -18,6 +18,7 @@ import {
 import type {
   ActorContext,
   DocumentLifecycleState,
+  DocumentScopeKind,
   ExecutionChannel,
   PolicyDecision,
   Role
@@ -41,6 +42,8 @@ export interface PolicyResource {
   readonly kind: string
   readonly id?: string | null
   readonly matterId?: string | null
+  readonly scopeKind?: DocumentScopeKind | null
+  readonly scopeOwnerId?: string | null
   readonly relativePath?: string | null
   readonly docState?: DocumentLifecycleState | null
   readonly docStatus?: string | null
@@ -83,6 +86,20 @@ const ADMIN_CONFIDENTIAL_MATTER_ACTION_SET = new Set<string>(ADMIN_CONFIDENTIAL_
 
 const matchesPrefix = (value: string, prefixes: ReadonlyArray<string>): boolean =>
   prefixes.some((p) => (p.endsWith(".") ? value.startsWith(p) : value === p))
+
+const isScopeWriteOperation = (op: string): boolean =>
+  op === "document.register" ||
+  op.includes("commit") ||
+  op.includes("save") ||
+  op.includes("write") ||
+  op.includes("edit") ||
+  op.includes("sync") ||
+  op.includes("approve") ||
+  op.includes("modify") ||
+  op.includes("delete") ||
+  op.includes("fork") ||
+  op.includes("merge") ||
+  op.includes("export")
 
 export const evaluatePolicyDecision = (input: PolicyEvaluationInput): PolicyDecisionResult => {
   const { assignment, actor, capability, action, resource, ownership } = input
@@ -138,6 +155,34 @@ export const evaluatePolicyDecision = (input: PolicyEvaluationInput): PolicyDeci
       reason: `Agent cannot register document directly in protected state "${resource.docState}"`,
       policyVersion,
       ruleId: "doc.agent_cannot_forge_protected_state"
+    }
+  }
+
+  // 2c. Content-scope authority: personal is workspace-owner-only; firm/legal-source writes are owner-only
+  if (resource?.scopeKind === "personal") {
+    if (
+      actor.role !== "owner" ||
+      actor.performerKind !== "human" ||
+      (resource.scopeOwnerId != null && resource.scopeOwnerId !== actor.userId)
+    ) {
+      return {
+        decision: "DENY",
+        reason: "Personal content is accessible only by its human workspace owner",
+        policyVersion,
+        ruleId: "doc.personal_owner_only"
+      }
+    }
+  }
+  if (
+    (resource?.scopeKind === "firm" || resource?.scopeKind === "legal_source") &&
+    isScopeWriteOperation(op) &&
+    (actor.role !== "owner" || actor.performerKind !== "human")
+  ) {
+    return {
+      decision: "DENY",
+      reason: `Scope "${resource.scopeKind}" writes require the human workspace owner`,
+      policyVersion,
+      ruleId: "doc.scope_owner_write_only"
     }
   }
 

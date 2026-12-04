@@ -285,8 +285,18 @@ export interface ReviewRowItem {
   readonly provenance: ReadonlyArray<unknown>
 }
 
+export type DocumentScopeKind = "matter" | "personal" | "firm" | "legal_source"
+
+export interface DocumentScopeSelection {
+  readonly scopeKind: DocumentScopeKind
+  readonly matterId?: string
+  readonly legalSourceId?: string
+}
+
 export interface ReviewTableItem {
   readonly id: string
+  readonly scopeKind: "matter" | "firm"
+  readonly matterId: string | null
   readonly title: string
   readonly tableKind: string
   readonly status: string
@@ -317,9 +327,15 @@ export interface PartyItem {
 
 export interface DocItem {
   readonly id: string
+  readonly scopeKind: DocumentScopeKind
+  readonly matterId: string | null
+  readonly scopeOwnerId: string | null
+  readonly legalSourceId: string | null
   readonly relativePath: string
   readonly title: string
   readonly docType: string
+  readonly artifactRole: string
+  readonly reviewStatus: string
   readonly status: string
 }
 
@@ -381,4 +397,4 @@ export interface ChatMessage {
   readonly cards?: ReadonlyArray<ChatConversationCard>
 }
 
-export type Area = "home" | "firm" | "tasks" | "threads" | "options" | "settings" | "matter"
+export type Area = "home" | "firm" | "personal" | "tasks" | "threads" | "options" | "settings" | "matter"

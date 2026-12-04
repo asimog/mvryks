@@ -2821,9 +2821,46 @@
                 "type": "string",
                 "minLength": 1
               },
-              "matterId": {
+              "scopeKind": {
                 "type": "string",
-                "minLength": 1
+                "enum": [
+                  "matter",
+                  "personal",
+                  "firm",
+                  "legal_source"
+                ]
+              },
+              "matterId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "scopeOwnerId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "legalSourceId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "relativePath": {
                 "type": "string",
@@ -2836,6 +2873,25 @@
               "docType": {
                 "type": "string",
                 "minLength": 1
+              },
+              "artifactRole": {
+                "type": "string",
+                "enum": [
+                  "original_evidence",
+                  "working_draft",
+                  "proposed_change",
+                  "approved_artifact",
+                  "filed_final",
+                  "legal_source"
+                ]
+              },
+              "reviewStatus": {
+                "type": "string",
+                "enum": [
+                  "draft",
+                  "in_review",
+                  "approved"
+                ]
               },
               "status": {
                 "type": "string",
@@ -2938,10 +2994,15 @@
             },
             "required": [
               "id",
+              "scopeKind",
               "matterId",
+              "scopeOwnerId",
+              "legalSourceId",
               "relativePath",
               "title",
               "docType",
+              "artifactRole",
+              "reviewStatus",
               "status",
               "createdBy",
               "createdAt",
@@ -2960,9 +3021,46 @@
                 "type": "string",
                 "minLength": 1
               },
-              "matterId": {
+              "scopeKind": {
                 "type": "string",
-                "minLength": 1
+                "enum": [
+                  "matter",
+                  "personal",
+                  "firm",
+                  "legal_source"
+                ]
+              },
+              "matterId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "scopeOwnerId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "legalSourceId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "relativePath": {
                 "type": "string",
@@ -2975,6 +3073,25 @@
               "docType": {
                 "type": "string",
                 "minLength": 1
+              },
+              "artifactRole": {
+                "type": "string",
+                "enum": [
+                  "original_evidence",
+                  "working_draft",
+                  "proposed_change",
+                  "approved_artifact",
+                  "filed_final",
+                  "legal_source"
+                ]
+              },
+              "reviewStatus": {
+                "type": "string",
+                "enum": [
+                  "draft",
+                  "in_review",
+                  "approved"
+                ]
               },
               "status": {
                 "type": "string",
@@ -3077,10 +3194,15 @@
             },
             "required": [
               "id",
+              "scopeKind",
               "matterId",
+              "scopeOwnerId",
+              "legalSourceId",
               "relativePath",
               "title",
               "docType",
+              "artifactRole",
+              "reviewStatus",
               "status",
               "createdBy",
               "createdAt",
@@ -3497,9 +3619,46 @@
                     "type": "string",
                     "minLength": 1
                   },
-                  "matterId": {
+                  "scopeKind": {
                     "type": "string",
-                    "minLength": 1
+                    "enum": [
+                      "matter",
+                      "personal",
+                      "firm",
+                      "legal_source"
+                    ]
+                  },
+                  "matterId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "scopeOwnerId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "legalSourceId": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "relativePath": {
                     "type": "string",
@@ -3512,6 +3671,25 @@
                   "docType": {
                     "type": "string",
                     "minLength": 1
+                  },
+                  "artifactRole": {
+                    "type": "string",
+                    "enum": [
+                      "original_evidence",
+                      "working_draft",
+                      "proposed_change",
+                      "approved_artifact",
+                      "filed_final",
+                      "legal_source"
+                    ]
+                  },
+                  "reviewStatus": {
+                    "type": "string",
+                    "enum": [
+                      "draft",
+                      "in_review",
+                      "approved"
+                    ]
                   },
                   "status": {
                     "type": "string",
@@ -3614,10 +3792,15 @@
                 },
                 "required": [
                   "id",
+                  "scopeKind",
                   "matterId",
+                  "scopeOwnerId",
+                  "legalSourceId",
                   "relativePath",
                   "title",
                   "docType",
+                  "artifactRole",
+                  "reviewStatus",
                   "status",
                   "createdBy",
                   "createdAt",
@@ -3755,9 +3938,46 @@
                     "type": "string",
                     "minLength": 1
                   },
-                  "matterId": {
+                  "scopeKind": {
                     "type": "string",
-                    "minLength": 1
+                    "enum": [
+                      "matter",
+                      "personal",
+                      "firm",
+                      "legal_source"
+                    ]
+                  },
+                  "matterId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "scopeOwnerId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "legalSourceId": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "relativePath": {
                     "type": "string",
@@ -3770,6 +3990,25 @@
                   "docType": {
                     "type": "string",
                     "minLength": 1
+                  },
+                  "artifactRole": {
+                    "type": "string",
+                    "enum": [
+                      "original_evidence",
+                      "working_draft",
+                      "proposed_change",
+                      "approved_artifact",
+                      "filed_final",
+                      "legal_source"
+                    ]
+                  },
+                  "reviewStatus": {
+                    "type": "string",
+                    "enum": [
+                      "draft",
+                      "in_review",
+                      "approved"
+                    ]
                   },
                   "status": {
                     "type": "string",
@@ -3872,10 +4111,15 @@
                 },
                 "required": [
                   "id",
+                  "scopeKind",
                   "matterId",
+                  "scopeOwnerId",
+                  "legalSourceId",
                   "relativePath",
                   "title",
                   "docType",
+                  "artifactRole",
+                  "reviewStatus",
                   "status",
                   "createdBy",
                   "createdAt",
@@ -4148,9 +4392,46 @@
                     "type": "string",
                     "minLength": 1
                   },
-                  "matterId": {
+                  "scopeKind": {
                     "type": "string",
-                    "minLength": 1
+                    "enum": [
+                      "matter",
+                      "personal",
+                      "firm",
+                      "legal_source"
+                    ]
+                  },
+                  "matterId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "scopeOwnerId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "legalSourceId": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "relativePath": {
                     "type": "string",
@@ -4163,6 +4444,25 @@
                   "docType": {
                     "type": "string",
                     "minLength": 1
+                  },
+                  "artifactRole": {
+                    "type": "string",
+                    "enum": [
+                      "original_evidence",
+                      "working_draft",
+                      "proposed_change",
+                      "approved_artifact",
+                      "filed_final",
+                      "legal_source"
+                    ]
+                  },
+                  "reviewStatus": {
+                    "type": "string",
+                    "enum": [
+                      "draft",
+                      "in_review",
+                      "approved"
+                    ]
                   },
                   "status": {
                     "type": "string",
@@ -4265,10 +4565,15 @@
                 },
                 "required": [
                   "id",
+                  "scopeKind",
                   "matterId",
+                  "scopeOwnerId",
+                  "legalSourceId",
                   "relativePath",
                   "title",
                   "docType",
+                  "artifactRole",
+                  "reviewStatus",
                   "status",
                   "createdBy",
                   "createdAt",
@@ -4406,9 +4711,46 @@
                     "type": "string",
                     "minLength": 1
                   },
-                  "matterId": {
+                  "scopeKind": {
                     "type": "string",
-                    "minLength": 1
+                    "enum": [
+                      "matter",
+                      "personal",
+                      "firm",
+                      "legal_source"
+                    ]
+                  },
+                  "matterId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "scopeOwnerId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "legalSourceId": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "relativePath": {
                     "type": "string",
@@ -4421,6 +4763,25 @@
                   "docType": {
                     "type": "string",
                     "minLength": 1
+                  },
+                  "artifactRole": {
+                    "type": "string",
+                    "enum": [
+                      "original_evidence",
+                      "working_draft",
+                      "proposed_change",
+                      "approved_artifact",
+                      "filed_final",
+                      "legal_source"
+                    ]
+                  },
+                  "reviewStatus": {
+                    "type": "string",
+                    "enum": [
+                      "draft",
+                      "in_review",
+                      "approved"
+                    ]
                   },
                   "status": {
                     "type": "string",
@@ -4523,10 +4884,15 @@
                 },
                 "required": [
                   "id",
+                  "scopeKind",
                   "matterId",
+                  "scopeOwnerId",
+                  "legalSourceId",
                   "relativePath",
                   "title",
                   "docType",
+                  "artifactRole",
+                  "reviewStatus",
                   "status",
                   "createdBy",
                   "createdAt",
@@ -4725,9 +5091,46 @@
                     "type": "string",
                     "minLength": 1
                   },
-                  "matterId": {
+                  "scopeKind": {
                     "type": "string",
-                    "minLength": 1
+                    "enum": [
+                      "matter",
+                      "personal",
+                      "firm",
+                      "legal_source"
+                    ]
+                  },
+                  "matterId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "scopeOwnerId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "legalSourceId": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "relativePath": {
                     "type": "string",
@@ -4740,6 +5143,25 @@
                   "docType": {
                     "type": "string",
                     "minLength": 1
+                  },
+                  "artifactRole": {
+                    "type": "string",
+                    "enum": [
+                      "original_evidence",
+                      "working_draft",
+                      "proposed_change",
+                      "approved_artifact",
+                      "filed_final",
+                      "legal_source"
+                    ]
+                  },
+                  "reviewStatus": {
+                    "type": "string",
+                    "enum": [
+                      "draft",
+                      "in_review",
+                      "approved"
+                    ]
                   },
                   "status": {
                     "type": "string",
@@ -4842,10 +5264,15 @@
                 },
                 "required": [
                   "id",
+                  "scopeKind",
                   "matterId",
+                  "scopeOwnerId",
+                  "legalSourceId",
                   "relativePath",
                   "title",
                   "docType",
+                  "artifactRole",
+                  "reviewStatus",
                   "status",
                   "createdBy",
                   "createdAt",
@@ -4983,9 +5410,46 @@
                     "type": "string",
                     "minLength": 1
                   },
-                  "matterId": {
+                  "scopeKind": {
                     "type": "string",
-                    "minLength": 1
+                    "enum": [
+                      "matter",
+                      "personal",
+                      "firm",
+                      "legal_source"
+                    ]
+                  },
+                  "matterId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "scopeOwnerId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "legalSourceId": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "relativePath": {
                     "type": "string",
@@ -4998,6 +5462,25 @@
                   "docType": {
                     "type": "string",
                     "minLength": 1
+                  },
+                  "artifactRole": {
+                    "type": "string",
+                    "enum": [
+                      "original_evidence",
+                      "working_draft",
+                      "proposed_change",
+                      "approved_artifact",
+                      "filed_final",
+                      "legal_source"
+                    ]
+                  },
+                  "reviewStatus": {
+                    "type": "string",
+                    "enum": [
+                      "draft",
+                      "in_review",
+                      "approved"
+                    ]
                   },
                   "status": {
                     "type": "string",
@@ -5100,10 +5583,15 @@
                 },
                 "required": [
                   "id",
+                  "scopeKind",
                   "matterId",
+                  "scopeOwnerId",
+                  "legalSourceId",
                   "relativePath",
                   "title",
                   "docType",
+                  "artifactRole",
+                  "reviewStatus",
                   "status",
                   "createdBy",
                   "createdAt",
@@ -5234,7 +5722,7 @@
     {
       "name": "document.list",
       "category": "document",
-      "description": "List tracked documents on an authorized Matter",
+      "description": "List tracked documents in a matter, personal, firm, or legal-source scope",
       "permissions": {
         "actorRequired": true,
         "ownerOnly": false,
@@ -5245,6 +5733,7 @@
       "errorTags": [
         "Unauthorized",
         "NotFound",
+        "ValidationFailed",
         "StorageError"
       ],
       "executionType": "sync",
@@ -5253,7 +5742,9 @@
       "desktopChannel": "mvryks:document:list",
       "mcpExposedByDefault": true,
       "inputFields": [
-        "matterId"
+        "scopeKind",
+        "matterId",
+        "legalSourceId"
       ],
       "inputJsonSchema": {
         "draft2020_12": {
@@ -5261,13 +5752,43 @@
           "schema": {
             "type": "object",
             "properties": {
+              "scopeKind": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "matter",
+                      "personal",
+                      "firm",
+                      "legal_source"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "matterId": {
-                "type": "string"
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "legalSourceId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
-            "required": [
-              "matterId"
-            ],
             "additionalProperties": true
           },
           "definitions": {}
@@ -5277,13 +5798,43 @@
           "schema": {
             "type": "object",
             "properties": {
+              "scopeKind": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "matter",
+                      "personal",
+                      "firm",
+                      "legal_source"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "matterId": {
-                "type": "string"
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "legalSourceId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
-            "required": [
-              "matterId"
-            ],
             "additionalProperties": true
           },
           "definitions": {}
@@ -5301,9 +5852,46 @@
                   "type": "string",
                   "minLength": 1
                 },
-                "matterId": {
+                "scopeKind": {
                   "type": "string",
-                  "minLength": 1
+                  "enum": [
+                    "matter",
+                    "personal",
+                    "firm",
+                    "legal_source"
+                  ]
+                },
+                "matterId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "scopeOwnerId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "legalSourceId": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "relativePath": {
                   "type": "string",
@@ -5316,6 +5904,25 @@
                 "docType": {
                   "type": "string",
                   "minLength": 1
+                },
+                "artifactRole": {
+                  "type": "string",
+                  "enum": [
+                    "original_evidence",
+                    "working_draft",
+                    "proposed_change",
+                    "approved_artifact",
+                    "filed_final",
+                    "legal_source"
+                  ]
+                },
+                "reviewStatus": {
+                  "type": "string",
+                  "enum": [
+                    "draft",
+                    "in_review",
+                    "approved"
+                  ]
                 },
                 "status": {
                   "type": "string",
@@ -5418,10 +6025,15 @@
               },
               "required": [
                 "id",
+                "scopeKind",
                 "matterId",
+                "scopeOwnerId",
+                "legalSourceId",
                 "relativePath",
                 "title",
                 "docType",
+                "artifactRole",
+                "reviewStatus",
                 "status",
                 "createdBy",
                 "createdAt",
@@ -5443,9 +6055,46 @@
                   "type": "string",
                   "minLength": 1
                 },
-                "matterId": {
+                "scopeKind": {
                   "type": "string",
-                  "minLength": 1
+                  "enum": [
+                    "matter",
+                    "personal",
+                    "firm",
+                    "legal_source"
+                  ]
+                },
+                "matterId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "scopeOwnerId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "legalSourceId": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "relativePath": {
                   "type": "string",
@@ -5458,6 +6107,25 @@
                 "docType": {
                   "type": "string",
                   "minLength": 1
+                },
+                "artifactRole": {
+                  "type": "string",
+                  "enum": [
+                    "original_evidence",
+                    "working_draft",
+                    "proposed_change",
+                    "approved_artifact",
+                    "filed_final",
+                    "legal_source"
+                  ]
+                },
+                "reviewStatus": {
+                  "type": "string",
+                  "enum": [
+                    "draft",
+                    "in_review",
+                    "approved"
+                  ]
                 },
                 "status": {
                   "type": "string",
@@ -5560,10 +6228,15 @@
               },
               "required": [
                 "id",
+                "scopeKind",
                 "matterId",
+                "scopeOwnerId",
+                "legalSourceId",
                 "relativePath",
                 "title",
                 "docType",
+                "artifactRole",
+                "reviewStatus",
                 "status",
                 "createdBy",
                 "createdAt",
@@ -5599,7 +6272,9 @@
       "mcpExposedByDefault": true,
       "inputFields": [
         "documentId",
+        "scopeKind",
         "matterId",
+        "legalSourceId",
         "status"
       ],
       "inputJsonSchema": {
@@ -5618,7 +6293,33 @@
                   }
                 ]
               },
+              "scopeKind": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "matter",
+                      "personal",
+                      "firm",
+                      "legal_source"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "matterId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "legalSourceId": {
                 "anyOf": [
                   {
                     "type": "string"
@@ -5663,7 +6364,33 @@
                   }
                 ]
               },
+              "scopeKind": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "matter",
+                      "personal",
+                      "firm",
+                      "legal_source"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "matterId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "legalSourceId": {
                 "anyOf": [
                   {
                     "type": "string"
@@ -6625,13 +7352,16 @@
       "desktopChannel": "mvryks:document:register",
       "mcpExposedByDefault": true,
       "inputFields": [
+        "scopeKind",
         "matterId",
+        "legalSourceId",
         "relativePath",
         "title",
         "docType",
         "bytesBase64",
         "content",
         "template",
+        "artifactRole",
         "lifecycleState"
       ],
       "inputJsonSchema": {
@@ -6640,8 +7370,41 @@
           "schema": {
             "type": "object",
             "properties": {
+              "scopeKind": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "matter",
+                      "personal",
+                      "firm",
+                      "legal_source"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "matterId": {
-                "type": "string"
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "legalSourceId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "relativePath": {
                 "type": "string"
@@ -6686,6 +7449,24 @@
                   }
                 ]
               },
+              "artifactRole": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "original_evidence",
+                      "working_draft",
+                      "proposed_change",
+                      "approved_artifact",
+                      "filed_final",
+                      "legal_source"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "lifecycleState": {
                 "anyOf": [
                   {
@@ -6705,7 +7486,6 @@
               }
             },
             "required": [
-              "matterId",
               "relativePath",
               "title",
               "docType"
@@ -6719,8 +7499,41 @@
           "schema": {
             "type": "object",
             "properties": {
+              "scopeKind": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "matter",
+                      "personal",
+                      "firm",
+                      "legal_source"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "matterId": {
-                "type": "string"
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "legalSourceId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "relativePath": {
                 "type": "string"
@@ -6765,6 +7578,24 @@
                   }
                 ]
               },
+              "artifactRole": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "original_evidence",
+                      "working_draft",
+                      "proposed_change",
+                      "approved_artifact",
+                      "filed_final",
+                      "legal_source"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "lifecycleState": {
                 "anyOf": [
                   {
@@ -6784,7 +7615,6 @@
               }
             },
             "required": [
-              "matterId",
               "relativePath",
               "title",
               "docType"
@@ -6807,9 +7637,46 @@
                     "type": "string",
                     "minLength": 1
                   },
-                  "matterId": {
+                  "scopeKind": {
                     "type": "string",
-                    "minLength": 1
+                    "enum": [
+                      "matter",
+                      "personal",
+                      "firm",
+                      "legal_source"
+                    ]
+                  },
+                  "matterId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "scopeOwnerId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "legalSourceId": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "relativePath": {
                     "type": "string",
@@ -6822,6 +7689,25 @@
                   "docType": {
                     "type": "string",
                     "minLength": 1
+                  },
+                  "artifactRole": {
+                    "type": "string",
+                    "enum": [
+                      "original_evidence",
+                      "working_draft",
+                      "proposed_change",
+                      "approved_artifact",
+                      "filed_final",
+                      "legal_source"
+                    ]
+                  },
+                  "reviewStatus": {
+                    "type": "string",
+                    "enum": [
+                      "draft",
+                      "in_review",
+                      "approved"
+                    ]
                   },
                   "status": {
                     "type": "string",
@@ -6924,10 +7810,15 @@
                 },
                 "required": [
                   "id",
+                  "scopeKind",
                   "matterId",
+                  "scopeOwnerId",
+                  "legalSourceId",
                   "relativePath",
                   "title",
                   "docType",
+                  "artifactRole",
+                  "reviewStatus",
                   "status",
                   "createdBy",
                   "createdAt",
@@ -7065,9 +7956,46 @@
                     "type": "string",
                     "minLength": 1
                   },
-                  "matterId": {
+                  "scopeKind": {
                     "type": "string",
-                    "minLength": 1
+                    "enum": [
+                      "matter",
+                      "personal",
+                      "firm",
+                      "legal_source"
+                    ]
+                  },
+                  "matterId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "scopeOwnerId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "legalSourceId": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "relativePath": {
                     "type": "string",
@@ -7080,6 +8008,25 @@
                   "docType": {
                     "type": "string",
                     "minLength": 1
+                  },
+                  "artifactRole": {
+                    "type": "string",
+                    "enum": [
+                      "original_evidence",
+                      "working_draft",
+                      "proposed_change",
+                      "approved_artifact",
+                      "filed_final",
+                      "legal_source"
+                    ]
+                  },
+                  "reviewStatus": {
+                    "type": "string",
+                    "enum": [
+                      "draft",
+                      "in_review",
+                      "approved"
+                    ]
                   },
                   "status": {
                     "type": "string",
@@ -7182,10 +8129,15 @@
                 },
                 "required": [
                   "id",
+                  "scopeKind",
                   "matterId",
+                  "scopeOwnerId",
+                  "legalSourceId",
                   "relativePath",
                   "title",
                   "docType",
+                  "artifactRole",
+                  "reviewStatus",
                   "status",
                   "createdBy",
                   "createdAt",

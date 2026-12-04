@@ -1,7 +1,10 @@
 import { Schema } from "effect"
 
+const reviewTableScopeKind = Schema.Literals(["matter", "firm"])
+
 export const ReviewTableCreateInputSchema = Schema.Struct({
-  matterId: Schema.String,
+  scopeKind: Schema.optional(reviewTableScopeKind),
+  matterId: Schema.optional(Schema.String),
   title: Schema.String,
   tableKind: Schema.optional(Schema.String),
   schema: Schema.optional(Schema.Record(Schema.String, Schema.Unknown)),
@@ -21,6 +24,7 @@ export const ReviewTableCreateInputSchema = Schema.Struct({
 })
 
 export const ReviewTableListInputSchema = Schema.Struct({
+  scopeKind: Schema.optional(reviewTableScopeKind),
   matterId: Schema.optional(Schema.String)
 })
 

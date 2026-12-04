@@ -1,7 +1,13 @@
 /** Cross-feature surface for the documents feature. */
-export { DocumentService } from "./service.ts"
+export {
+  DocumentService,
+  contentScopeForDocument,
+  normalizeDocumentScope,
+  scopeSelectionFor
+} from "./service.ts"
 export { reanchorLocator, computeLineDiff } from "./anchors.ts"
 export type {
+  DocumentScopeSelection,
   ApplyMergeInput,
   ApplyMergeResult,
   BrokerAssignedFileEntry,

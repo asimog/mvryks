@@ -82,3 +82,47 @@ export const requireMatterAccess = (
 
     return mapMatterRow(row)
   })
+
+export type ContentScope =
+  | { readonly kind: "matter"; readonly matterId: string }
+  | { readonly kind: "personal"; readonly ownerId: string }
+  | { readonly kind: "firm" }
+  | { readonly kind: "legal_source"; readonly legalSourceId: string }
+
+export const requireContentScopeAccess = (
+  sql: SqlClient.SqlClient,
+  actor: ActorContext,
+  scope: ContentScope,
+  mode: "read" | "write",
+  action: string
+): Effect.Effect<Matter | null, NotFound | Unauthorized | StorageError> => {
+  if (scope.kind === "matter") {
+    return requireMatterAccess(sql, actor, scope.matterId, action)
+  }
+  if (scope.kind === "personal") {
+    if (
+      actor.role !== "owner" ||
+      actor.performerKind !== "human" ||
+      actor.userId !== scope.ownerId
+    ) {
+      return Effect.fail(
+        new Unauthorized({
+          actorId: actor.userId,
+          action,
+          reason: "Personal content is accessible only by its human workspace owner"
+        })
+      )
+    }
+    return Effect.succeed(null)
+  }
+  if (scope.kind === "firm") {
+    if (mode === "write") {
+      return requireOwner(actor, action).pipe(Effect.as(null))
+    }
+    return Effect.succeed(null)
+  }
+  if (mode === "write") {
+    return requireOwner(actor, action).pipe(Effect.as(null))
+  }
+  return Effect.succeed(null)
+}

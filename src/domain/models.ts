@@ -200,12 +200,33 @@ export const DocumentLifecycleState = Schema.Literals([
 ])
 export type DocumentLifecycleState = typeof DocumentLifecycleState.Type
 
+export const DocumentScopeKind = Schema.Literals(["matter", "personal", "firm", "legal_source"])
+export type DocumentScopeKind = typeof DocumentScopeKind.Type
+
+export const ArtifactRole = Schema.Literals([
+  "original_evidence",
+  "working_draft",
+  "proposed_change",
+  "approved_artifact",
+  "filed_final",
+  "legal_source"
+])
+export type ArtifactRole = typeof ArtifactRole.Type
+
+export const DocumentReviewStatus = Schema.Literals(["draft", "in_review", "approved"])
+export type DocumentReviewStatus = typeof DocumentReviewStatus.Type
+
 export const Document = Schema.Struct({
   id: DocumentId,
-  matterId: MatterId,
+  scopeKind: DocumentScopeKind,
+  matterId: Schema.NullOr(MatterId),
+  scopeOwnerId: Schema.NullOr(UserId),
+  legalSourceId: Schema.NullOr(Schema.String),
   relativePath: Schema.NonEmptyString,
   title: Schema.NonEmptyString,
   docType: Schema.NonEmptyString,
+  artifactRole: ArtifactRole,
+  reviewStatus: DocumentReviewStatus,
   status: DocumentStatus,
   lifecycleState: Schema.optional(DocumentLifecycleState),
   originKind: Schema.optional(Schema.String),

@@ -26,8 +26,9 @@ import { migration0017 } from "./migrations/0017_agent_sessions.ts"
 import { migration0018 } from "./migrations/0018_anchored_documents_and_verification.ts"
 import { migration0019 } from "./migrations/0019_persistent_approval_interrupts.ts"
 import { migration0020 } from "./migrations/0020_thread_binding_and_case_manager.ts"
+import { migration0021 } from "./migrations/0021_document_knowledge_review_scope.ts"
 
-export const migrations: Record<string, Effect.Effect<void, SqlError, SqlClient.SqlClient>> = {
+export const migrations: Record<string, Effect.Effect<void, unknown, SqlClient.SqlClient>> = {
   "0001_workspace_and_staff": migration0001,
   "0002_clients_matters_assignments": migration0002,
   "0003_notes_tasks_hearings": migration0003,
@@ -47,7 +48,8 @@ export const migrations: Record<string, Effect.Effect<void, SqlError, SqlClient.
   "0017_agent_sessions": migration0017,
   "0018_anchored_documents_and_verification": migration0018,
   "0019_persistent_approval_interrupts": migration0019,
-  "0020_thread_binding_and_case_manager": migration0020
+  "0020_thread_binding_and_case_manager": migration0020,
+  "0021_document_knowledge_review_scope": migration0021
 }
 
 const configureConnection = Layer.effectDiscard(
@@ -73,9 +75,16 @@ export const makeDatabaseLayer = (
     clientLayer,
     configureConnection.pipe(Layer.provide(clientLayer))
   )
-  const migratorLayer = SqliteMigrator.layer({
-    loader: Migrator.fromRecord(migrations)
-  }).pipe(Layer.provide(configuredClientLayer))
+  const migratorLayer = Layer.effectDiscard(
+    Effect.gen(function*() {
+      const sql = yield* SqlClient.SqlClient
+      yield* sql`PRAGMA foreign_keys = OFF`
+      yield* Effect.ensuring(
+        SqliteMigrator.run({ loader: Migrator.fromRecord(migrations) }),
+        Effect.ignore(sql`PRAGMA foreign_keys = ON`)
+      )
+    })
+  ).pipe(Layer.provide(configuredClientLayer))
 
   return Layer.mergeAll(configuredClientLayer, migratorLayer)
 }

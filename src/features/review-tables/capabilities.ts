@@ -17,7 +17,8 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
     ReviewTableService.use((s) =>
       s
         .create(requireActor(actor, "reviewTable.create"), {
-          matterId: input.matterId,
+          ...(input.scopeKind !== undefined ? { scopeKind: input.scopeKind } : {}),
+          ...(input.matterId !== undefined ? { matterId: input.matterId } : {}),
           title: input.title,
           ...(input.tableKind !== undefined ? { tableKind: input.tableKind } : {}),
           ...(input.schema !== undefined ? { schema: input.schema } : {}),
@@ -38,10 +39,10 @@ export const entries: ReadonlyArray<CapabilityEntry> = [
   ),
   defineExecutable(reviewTableListContract, ({ input, actor }) =>
     ReviewTableService.use((s) =>
-      s.list(
-        requireActor(actor, "reviewTable.list"),
-        input.matterId !== undefined ? { matterId: input.matterId } : undefined
-      )
+      s.list(requireActor(actor, "reviewTable.list"), {
+        ...(input.scopeKind !== undefined ? { scopeKind: input.scopeKind } : {}),
+        ...(input.matterId !== undefined ? { matterId: input.matterId } : {})
+      })
     )
   ),
   defineExecutable(reviewTableGetContract, ({ input, actor }) =>

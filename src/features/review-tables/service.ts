@@ -17,9 +17,12 @@ const AGENT_WRITABLE_ROW_STATUSES: ReadonlySet<ReviewRowStatus> = new Set([
   "flagged"
 ])
 
+export type ReviewTableScopeKind = "matter" | "firm"
+
 export interface ReviewTableRecord {
   readonly id: string
-  readonly matterId: string
+  readonly scopeKind: ReviewTableScopeKind
+  readonly matterId: string | null
   readonly title: string
   readonly tableKind: string
   readonly schema: Readonly<Record<string, unknown>>
@@ -49,7 +52,8 @@ export interface ReviewRowRecord {
 
 interface TableRow {
   readonly id: string
-  readonly matter_id: string
+  readonly scope_kind: ReviewTableScopeKind
+  readonly matter_id: string | null
   readonly title: string
   readonly table_kind: string
   readonly schema_json: string
@@ -93,6 +97,7 @@ const mapRow = (row: RowRow): ReviewRowRecord => ({
 
 const mapTable = (row: TableRow, rows: ReadonlyArray<ReviewRowRecord>): ReviewTableRecord => ({
   id: row.id,
+  scopeKind: row.scope_kind,
   matterId: row.matter_id,
   title: row.title,
   tableKind: row.table_kind,
@@ -112,7 +117,8 @@ export class ReviewTableService extends Context.Service<
     readonly create: (
       actor: ActorContext,
       input: {
-        readonly matterId: string
+        readonly scopeKind?: ReviewTableScopeKind
+        readonly matterId?: string
         readonly title: string
         readonly tableKind?: string
         readonly schema?: Readonly<Record<string, unknown>>
@@ -127,8 +133,8 @@ export class ReviewTableService extends Context.Service<
     ) => Effect.Effect<ReviewTableRecord, NotFound | Unauthorized | ValidationFailed | StorageError>
     readonly list: (
       actor: ActorContext,
-      filter?: { readonly matterId?: string }
-    ) => Effect.Effect<ReadonlyArray<ReviewTableRecord>, NotFound | Unauthorized | StorageError>
+      filter?: { readonly scopeKind?: ReviewTableScopeKind; readonly matterId?: string }
+    ) => Effect.Effect<ReadonlyArray<ReviewTableRecord>, NotFound | Unauthorized | ValidationFailed | StorageError>
     readonly get: (
       actor: ActorContext,
       tableId: string
@@ -170,7 +176,7 @@ export class ReviewTableService extends Context.Service<
       const loadTableRow = (tableId: string) =>
         Effect.gen(function*() {
           const rows = yield* sql<TableRow>`
-            SELECT id, matter_id, title, table_kind, schema_json, source_kind, source_ref, status,
+            SELECT id, scope_kind, matter_id, title, table_kind, schema_json, source_kind, source_ref, status,
                    created_by, created_at, updated_at
             FROM review_tables WHERE id = ${tableId} LIMIT 1
           `.pipe(Effect.mapError(toStorageError("ReviewTableService.loadTable")))
@@ -192,7 +198,12 @@ export class ReviewTableService extends Context.Service<
       const loadTable = (actor: ActorContext, tableId: string) =>
         Effect.gen(function*() {
           const row = yield* loadTableRow(tableId)
-          yield* requireMatterAccess(sql, actor, row.matter_id, "reviewTable")
+          if (row.scope_kind === "matter") {
+            if (row.matter_id === null) {
+              return yield* new NotFound({ entity: "ReviewTable", id: tableId })
+            }
+            yield* requireMatterAccess(sql, actor, row.matter_id, "reviewTable")
+          }
           return mapTable(row, yield* loadRows(tableId))
         })
 
@@ -235,7 +246,8 @@ export class ReviewTableService extends Context.Service<
         })
 
       const create = Effect.fn("ReviewTableService.create")(function*(actor: ActorContext, input: {
-        readonly matterId: string
+        readonly scopeKind?: ReviewTableScopeKind
+        readonly matterId?: string
         readonly title: string
         readonly tableKind?: string
         readonly schema?: Readonly<Record<string, unknown>>
@@ -247,7 +259,21 @@ export class ReviewTableService extends Context.Service<
           readonly confidence?: string
         }>
       }) {
-        const matter = yield* requireMatterAccess(sql, actor, input.matterId, "reviewTable.create")
+        const scopeKind: ReviewTableScopeKind = input.scopeKind ?? "matter"
+        let matterId: string | null = null
+        if (scopeKind === "matter") {
+          const requested = input.matterId?.trim()
+          if (!requested) {
+            return yield* new ValidationFailed({ field: "matterId", reason: "matterId is required for matter scope" })
+          }
+          const matter = yield* requireMatterAccess(sql, actor, requested, "reviewTable.create")
+          matterId = matter.id
+        } else {
+          if (input.matterId !== undefined) {
+            return yield* new ValidationFailed({ field: "matterId", reason: "firm scope does not accept matterId" })
+          }
+          yield* requireOwner(actor, "reviewTable.create")
+        }
         const title = input.title.trim()
         if (!title) return yield* new ValidationFailed({ field: "title", reason: "Table title is required" })
         const id = makeId("rtb")
@@ -272,10 +298,10 @@ export class ReviewTableService extends Context.Service<
             Effect.gen(function*() {
               yield* sql`
                 INSERT INTO review_tables (
-                  id, matter_id, title, table_kind, schema_json, source_kind, source_ref, status,
+                  id, scope_kind, matter_id, title, table_kind, schema_json, source_kind, source_ref, status,
                   created_by, created_at, updated_at
                 ) VALUES (
-                  ${id}, ${matter.id}, ${title}, ${input.tableKind?.trim() || "general"},
+                  ${id}, ${scopeKind}, ${matterId}, ${title}, ${input.tableKind?.trim() || "general"},
                   ${JSON.stringify(input.schema ?? { columns: [] })}, ${sourceKind}, ${input.sourceRef?.trim() || null},
                   'draft', ${actor.userId}, ${now}, ${now}
                 )
@@ -295,11 +321,11 @@ export class ReviewTableService extends Context.Service<
               yield* audit.append({
                 actorUserId: actor.userId,
                 performerKind: actor.performerKind,
-                matterId: matter.id,
+                matterId,
                 action: "reviewTable.created",
                 subjectKind: "ReviewTable",
                 subjectId: id,
-                detail: { title, tableKind: input.tableKind ?? "general", rows: createdRows.length, sourceKind }
+                detail: { scopeKind, title, tableKind: input.tableKind ?? "general", rows: createdRows.length, sourceKind }
               })
               return createdRows
             })
@@ -311,7 +337,8 @@ export class ReviewTableService extends Context.Service<
           )
         return {
           id,
-          matterId: matter.id,
+          scopeKind,
+          matterId,
           title,
           tableKind: input.tableKind?.trim() || "general",
           schema: input.schema ?? { columns: [] },
@@ -325,19 +352,30 @@ export class ReviewTableService extends Context.Service<
         }
       })
 
-      const list = Effect.fn("ReviewTableService.list")(function*(actor: ActorContext, filter?: { readonly matterId?: string }) {
-        const matterId = filter?.matterId ?? null
-        if (matterId) {
+      const list = Effect.fn("ReviewTableService.list")(function*(
+        actor: ActorContext,
+        filter?: { readonly scopeKind?: ReviewTableScopeKind; readonly matterId?: string }
+      ) {
+        const scopeKind = filter?.scopeKind ?? null
+        const matterId = filter?.matterId?.trim() || null
+        if (scopeKind === "firm" && matterId !== null) {
+          return yield* new ValidationFailed({ field: "matterId", reason: "firm scope does not accept matterId" })
+        }
+        if (matterId !== null) {
           yield* requireMatterAccess(sql, actor, matterId, "reviewTable.list")
         }
         const actorFilter = actor.role === "owner" ? null : actor.userId
         const rows = yield* sql<TableRow>`
-          SELECT id, matter_id, title, table_kind, schema_json, source_kind, source_ref, status,
+          SELECT id, scope_kind, matter_id, title, table_kind, schema_json, source_kind, source_ref, status,
                  created_by, created_at, updated_at
           FROM review_tables t
-          WHERE (${matterId} IS NULL OR t.matter_id = ${matterId})
+          WHERE (${scopeKind} IS NULL OR t.scope_kind = ${scopeKind})
+            AND (${matterId} IS NULL OR t.matter_id = ${matterId})
             AND (${actorFilter} IS NULL
-                 OR t.matter_id IN (SELECT matter_id FROM matter_assignments WHERE user_id = ${actorFilter}))
+                 OR t.scope_kind = 'firm'
+                 OR (t.scope_kind = 'matter' AND t.matter_id IN (
+                   SELECT matter_id FROM matter_assignments WHERE user_id = ${actorFilter}
+                 )))
           ORDER BY t.updated_at DESC
         `.pipe(Effect.mapError(toStorageError("ReviewTableService.list")))
         const out: Array<ReviewTableRecord> = []
@@ -359,6 +397,13 @@ export class ReviewTableService extends Context.Service<
         readonly confidence?: string
       }) {
         const table = yield* loadTable(actor, input.tableId)
+        if (table.scopeKind === "firm" && actor.performerKind === "human" && actor.role !== "owner") {
+          return yield* new Unauthorized({
+            actorId: actor.userId,
+            action: "reviewTable.addRow",
+            reason: "Firm review tables are writable only by the human workspace owner"
+          })
+        }
         if (actor.performerKind === "agent") {
           if (!AGENT_WRITABLE_ROW_STATUSES.has(input.status ?? "unreviewed")) {
             return yield* new ValidationFailed({
@@ -389,7 +434,7 @@ export class ReviewTableService extends Context.Service<
         yield* audit.append({
           actorUserId: actor.userId,
           performerKind: actor.performerKind,
-          matterId: table.matterId,
+          matterId: table.matterId ?? null,
           action: "reviewTable.row_added",
           subjectKind: "ReviewTableRow",
           subjectId: row.id,
@@ -415,7 +460,18 @@ export class ReviewTableService extends Context.Service<
         const row = rows[0]
         if (!row) return yield* new NotFound({ entity: "ReviewTableRow", id: input.rowId })
         const tableRow = yield* loadTableRow(row.table_id)
-        yield* requireMatterAccess(sql, actor, tableRow.matter_id, "reviewTable.updateRow")
+        if (tableRow.scope_kind === "matter") {
+          if (tableRow.matter_id === null) {
+            return yield* new NotFound({ entity: "ReviewTable", id: tableRow.id })
+          }
+          yield* requireMatterAccess(sql, actor, tableRow.matter_id, "reviewTable.updateRow")
+        } else if (actor.performerKind === "human" && actor.role !== "owner") {
+          return yield* new Unauthorized({
+            actorId: actor.userId,
+            action: "reviewTable.updateRow",
+            reason: "Firm review tables are writable only by the human workspace owner"
+          })
+        }
 
         if (actor.performerKind === "agent") {
           if (row.status === "accepted" || row.status === "rejected") {
@@ -469,7 +525,7 @@ export class ReviewTableService extends Context.Service<
         yield* audit.append({
           actorUserId: actor.userId,
           performerKind: actor.performerKind,
-          matterId: tableRow.matter_id,
+          matterId: tableRow.matter_id ?? null,
           action: "reviewTable.row_updated",
           subjectKind: "ReviewTableRow",
           subjectId: row.id,
@@ -501,7 +557,7 @@ export class ReviewTableService extends Context.Service<
         yield* audit.append({
           actorUserId: actor.userId,
           performerKind: actor.performerKind,
-          matterId: table.matterId,
+          matterId: table.matterId ?? null,
           action: "reviewTable.approved",
           subjectKind: "ReviewTable",
           subjectId: table.id,

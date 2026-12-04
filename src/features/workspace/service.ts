@@ -121,10 +121,15 @@ export class WorkspaceService extends Context.Service<
           })
         }
 
-        const mattersDir = path.join(rootPath, "Matters")
-        yield* fs.makeDirectory(mattersDir, { recursive: true }).pipe(
-          Effect.mapError(toStorageError("WorkspaceService.initWorkspace.mkdir"))
-        )
+        for (const dir of [
+          path.join(rootPath, "Matters"),
+          path.join(rootPath, "Libraries", "firm"),
+          path.join(rootPath, "LegalSources")
+        ]) {
+          yield* fs.makeDirectory(dir, { recursive: true }).pipe(
+            Effect.mapError(toStorageError("WorkspaceService.initWorkspace.mkdir"))
+          )
+        }
 
         const now = new Date().toISOString()
 
@@ -156,6 +161,10 @@ export class WorkspaceService extends Context.Service<
               err instanceof StorageError ? err : toStorageError("WorkspaceService.initWorkspace.tx")(err)
             )
           )
+
+        yield* fs.makeDirectory(path.join(rootPath, "Libraries", "personal", owner.id), { recursive: true }).pipe(
+          Effect.mapError(toStorageError("WorkspaceService.initWorkspace.mkdirPersonal"))
+        )
 
         const workspace: Workspace = {
           id: 1,

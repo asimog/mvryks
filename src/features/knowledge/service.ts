@@ -5,15 +5,18 @@ import * as SqlClient from "effect/sql/SqlClient"
 import { toStorageError } from "../../domain/storageErrors.ts"
 import { NotFound, StorageError, Unauthorized, ValidationFailed } from "../../domain/errors.ts"
 import { makeId } from "../../domain/ids.ts"
-import type { ActorContext } from "../../domain/models.ts"
+import type { ActorContext, DocumentScopeKind } from "../../domain/models.ts"
 import { sha256Hex } from "../../extensions/artifact.ts"
-import { requireMatterAccess } from "../../services/Authorization.ts"
-import { DocumentService } from "../documents/public.ts"
+import { type ContentScope, requireContentScopeAccess } from "../../services/Authorization.ts"
+import { DocumentService, normalizeDocumentScope } from "../documents/public.ts"
 import { ExtensionRegistryService } from "../extensions/public.ts"
 
 export interface KnowledgeHit {
   readonly documentId: string
-  readonly matterId: string
+  readonly scopeKind: DocumentScopeKind
+  readonly matterId: string | null
+  readonly scopeOwnerId: string | null
+  readonly legalSourceId: string | null
   readonly title: string
   readonly chunkNo: number
   readonly score: number
@@ -27,16 +30,11 @@ export interface KnowledgeStatus {
   readonly providerId: string
 }
 
-interface DocumentRow {
-  readonly id: string
-  readonly matter_id: string
-  readonly slug: string
-  readonly title: string
-  readonly relative_path: string
-}
-
-interface VersionRow {
-  readonly sha256: string
+interface KnowledgeScopeRow {
+  readonly scope_kind: DocumentScopeKind
+  readonly matter_id: string | null
+  readonly scope_owner_id: string | null
+  readonly legal_source_id: string | null
 }
 
 interface ChunkRow {
@@ -79,12 +77,19 @@ const chunkText = (
   return chunks
 }
 
+const scopeFromKnowledgeRow = (row: KnowledgeScopeRow): ContentScope => {
+  if (row.scope_kind === "matter") return { kind: "matter", matterId: row.matter_id ?? "" }
+  if (row.scope_kind === "personal") return { kind: "personal", ownerId: row.scope_owner_id ?? "" }
+  if (row.scope_kind === "firm") return { kind: "firm" }
+  return { kind: "legal_source", legalSourceId: row.legal_source_id ?? "" }
+}
+
 export class KnowledgeService extends Context.Service<
   KnowledgeService,
   {
     readonly indexDocument: (input: {
       readonly actor: ActorContext
-      readonly matterId: string
+      readonly matterId?: string
       readonly documentId: string
       readonly providerId?: string
     }) => Effect.Effect<
@@ -94,18 +99,22 @@ export class KnowledgeService extends Context.Service<
     readonly removeDocument: (input: {
       readonly actor: ActorContext
       readonly documentId: string
-    }) => Effect.Effect<{ readonly removed: boolean }, NotFound | Unauthorized | StorageError>
+    }) => Effect.Effect<{ readonly removed: boolean }, NotFound | Unauthorized | ValidationFailed | StorageError>
     readonly query: (input: {
       readonly actor: ActorContext
-      readonly matterId: string
+      readonly scopeKind?: DocumentScopeKind
+      readonly matterId?: string
+      readonly legalSourceId?: string
       readonly query: string
       readonly limit?: number
       readonly providerId?: string
     }) => Effect.Effect<ReadonlyArray<KnowledgeHit>, NotFound | Unauthorized | ValidationFailed | StorageError>
     readonly status: (input: {
       readonly actor: ActorContext
+      readonly scopeKind?: DocumentScopeKind
       readonly matterId?: string
-    }) => Effect.Effect<KnowledgeStatus, NotFound | Unauthorized | StorageError>
+      readonly legalSourceId?: string
+    }) => Effect.Effect<KnowledgeStatus, NotFound | Unauthorized | ValidationFailed | StorageError>
   }
 >()("mvryks/KnowledgeService") {
   static readonly layer: Layer.Layer<
@@ -127,29 +136,23 @@ export class KnowledgeService extends Context.Service<
 
       const indexDocument = Effect.fn("KnowledgeService.indexDocument")(function*(input: {
         readonly actor: ActorContext
-        readonly matterId: string
+        readonly matterId?: string
         readonly documentId: string
         readonly providerId?: string
       }) {
-        const matter = yield* requireMatterAccess(sql, input.actor, input.matterId, "knowledge.indexDocument")
-        const docs = yield* sql<DocumentRow>`
-          SELECT d.id, d.matter_id, d.title, d.relative_path, m.slug AS slug
-          FROM documents d
-          JOIN matters m ON m.id = d.matter_id
-          WHERE d.id = ${input.documentId} AND d.matter_id = ${matter.id}
-          LIMIT 1
-        `.pipe(Effect.mapError(toStorageError("KnowledgeService.indexDocument.document")))
-        const document = docs[0]
-        if (!document) {
-          return yield* new NotFound({ entity: "Document", id: input.documentId })
+        const history = yield* documents.getDocumentHistory(input.actor, input.documentId)
+        const document = history.document
+        const requestedMatterId = input.matterId?.trim() || null
+        if (requestedMatterId !== null) {
+          if (document.scopeKind !== "matter" || document.matterId !== requestedMatterId) {
+            return yield* new ValidationFailed({
+              field: "matterId",
+              reason: `Document "${input.documentId}" is not in Matter "${requestedMatterId}"`
+            })
+          }
         }
-        const versions = yield* sql<VersionRow>`
-          SELECT sha256 FROM document_versions
-          WHERE document_id = ${document.id}
-          ORDER BY version_no DESC
-          LIMIT 1
-        `.pipe(Effect.mapError(toStorageError("KnowledgeService.indexDocument.version")))
-        const sha256 = versions[0]?.sha256
+        const latest = history.versions[0]
+        const sha256 = latest?.sha256
         if (!sha256) {
           return yield* new ValidationFailed({
             field: "documentId",
@@ -172,9 +175,11 @@ export class KnowledgeService extends Context.Service<
               yield* sql`DELETE FROM knowledge_documents WHERE document_id = ${document.id}`
               yield* sql`
                 INSERT INTO knowledge_documents (
-                  id, matter_id, document_id, version_sha256, title, provider_id, chunk_count, indexed_at
+                  id, scope_kind, matter_id, scope_owner_id, legal_source_id, document_id, version_sha256,
+                  title, provider_id, chunk_count, indexed_at
                 ) VALUES (
-                  ${knowledgeDocumentId}, ${matter.id}, ${document.id}, ${sha256}, ${document.title},
+                  ${knowledgeDocumentId}, ${document.scopeKind}, ${document.matterId}, ${document.scopeOwnerId},
+                  ${document.legalSourceId}, ${document.id}, ${sha256}, ${document.title},
                   ${providerId}, ${chunks.length}, ${now}
                 )
               `
@@ -182,7 +187,7 @@ export class KnowledgeService extends Context.Service<
                 yield* sql`
                   INSERT INTO knowledge_chunks (id, knowledge_document_id, chunk_no, content, token_count, metadata_json)
                   VALUES (${makeId("kchk")}, ${knowledgeDocumentId}, ${index}, ${chunk}, ${tokenize(chunk).length},
-                          ${JSON.stringify({ sourceSha256: sha256, relativePath: document.relative_path })})
+                          ${JSON.stringify({ sourceSha256: sha256, relativePath: document.relativePath })})
                 `
               }
             })
@@ -200,40 +205,69 @@ export class KnowledgeService extends Context.Service<
         readonly actor: ActorContext
         readonly documentId: string
       }) {
-        const docs = yield* sql<{ readonly matter_id: string }>`
-          SELECT matter_id FROM knowledge_documents WHERE document_id = ${input.documentId} LIMIT 1
+        const docs = yield* sql<KnowledgeScopeRow>`
+          SELECT scope_kind, matter_id, scope_owner_id, legal_source_id
+          FROM knowledge_documents WHERE document_id = ${input.documentId} LIMIT 1
         `.pipe(Effect.mapError(toStorageError("KnowledgeService.removeDocument.lookup")))
-        const matterId = docs[0]?.matter_id
-        if (matterId) {
-          yield* requireMatterAccess(sql, input.actor, matterId, "knowledge.removeDocument")
-        }
+        const row = docs[0]
+        if (!row) return { removed: false }
+        yield* requireContentScopeAccess(
+          sql,
+          input.actor,
+          scopeFromKnowledgeRow(row),
+          "read",
+          "knowledge.removeDocument"
+        )
         yield* sql`DELETE FROM knowledge_chunks WHERE knowledge_document_id IN (
           SELECT id FROM knowledge_documents WHERE document_id = ${input.documentId}
         )`.pipe(Effect.mapError(toStorageError("KnowledgeService.removeDocument.chunks")))
         yield* sql`DELETE FROM knowledge_documents WHERE document_id = ${input.documentId}`.pipe(
           Effect.mapError(toStorageError("KnowledgeService.removeDocument.documents"))
         )
-        return { removed: matterId !== undefined }
+        return { removed: true }
       })
 
       const query = Effect.fn("KnowledgeService.query")(function*(input: {
         readonly actor: ActorContext
-        readonly matterId: string
+        readonly scopeKind?: DocumentScopeKind
+        readonly matterId?: string
+        readonly legalSourceId?: string
         readonly query: string
         readonly limit?: number
         readonly providerId?: string
       }) {
-        const matter = yield* requireMatterAccess(sql, input.actor, input.matterId, "knowledge.query")
+        const scope = yield* normalizeDocumentScope(input.actor, {
+          ...(input.scopeKind !== undefined ? { scopeKind: input.scopeKind } : {}),
+          ...(input.matterId !== undefined ? { matterId: input.matterId } : {}),
+          ...(input.legalSourceId !== undefined ? { legalSourceId: input.legalSourceId } : {})
+        })
+        yield* requireContentScopeAccess(sql, input.actor, scope, "read", "knowledge.query")
         const queryTokens = tokenize(input.query)
         if (queryTokens.length === 0) {
           return []
         }
-        const rows = yield* sql<ChunkRow & { readonly title: string; readonly document_id: string; readonly version_sha256: string }>`
+        const scopeMatterId = scope.kind === "matter" ? scope.matterId : null
+        const scopeOwnerId = scope.kind === "personal" ? scope.ownerId : null
+        const scopeLegalSourceId = scope.kind === "legal_source" ? scope.legalSourceId : null
+        const rows = yield* sql<
+          ChunkRow & {
+            readonly title: string
+            readonly document_id: string
+            readonly version_sha256: string
+            readonly scope_kind: DocumentScopeKind
+            readonly matter_id: string | null
+            readonly scope_owner_id: string | null
+            readonly legal_source_id: string | null
+          }
+        >`
           SELECT c.id, c.knowledge_document_id, c.chunk_no, c.content, c.token_count, c.metadata_json,
-                 d.title, d.document_id, d.version_sha256
+                 d.title, d.document_id, d.version_sha256, d.scope_kind, d.matter_id, d.scope_owner_id, d.legal_source_id
           FROM knowledge_chunks c
           JOIN knowledge_documents d ON d.id = c.knowledge_document_id
-          WHERE d.matter_id = ${matter.id}
+          WHERE d.scope_kind = ${scope.kind}
+            AND (${scopeMatterId} IS NULL OR d.matter_id = ${scopeMatterId})
+            AND (${scopeOwnerId} IS NULL OR d.scope_owner_id = ${scopeOwnerId})
+            AND (${scopeLegalSourceId} IS NULL OR d.legal_source_id = ${scopeLegalSourceId})
         `.pipe(Effect.mapError(toStorageError("KnowledgeService.query.chunks")))
 
         const limit = Math.max(1, Math.min(input.limit ?? DEFAULT_TOP_K, 50))
@@ -247,7 +281,10 @@ export class KnowledgeService extends Context.Service<
             const score = tokenHits / Math.sqrt(Math.max(1, row.token_count)) + phraseBoost
             return {
               documentId: row.document_id,
-              matterId: matter.id,
+              scopeKind: row.scope_kind,
+              matterId: row.matter_id,
+              scopeOwnerId: row.scope_owner_id,
+              legalSourceId: row.legal_source_id,
               title: row.title,
               chunkNo: row.chunk_no,
               score: Number(score.toFixed(4)),
@@ -263,27 +300,53 @@ export class KnowledgeService extends Context.Service<
 
       const status = Effect.fn("KnowledgeService.status")(function*(input: {
         readonly actor: ActorContext
+        readonly scopeKind?: DocumentScopeKind
         readonly matterId?: string
+        readonly legalSourceId?: string
       }) {
-        const matterId = input.matterId?.trim() || null
-        if (matterId) {
-          yield* requireMatterAccess(sql, input.actor, matterId, "knowledge.status")
+        const hasScope =
+          input.scopeKind !== undefined || input.matterId !== undefined || input.legalSourceId !== undefined
+        let scopeKind: DocumentScopeKind | null = null
+        let scopeMatterId: string | null = null
+        let scopeOwnerId: string | null = null
+        let scopeLegalSourceId: string | null = null
+        if (hasScope) {
+          const scope = yield* normalizeDocumentScope(input.actor, {
+            ...(input.scopeKind !== undefined ? { scopeKind: input.scopeKind } : {}),
+            ...(input.matterId !== undefined ? { matterId: input.matterId } : {}),
+            ...(input.legalSourceId !== undefined ? { legalSourceId: input.legalSourceId } : {})
+          })
+          yield* requireContentScopeAccess(sql, input.actor, scope, "read", "knowledge.status")
+          scopeKind = scope.kind
+          scopeMatterId = scope.kind === "matter" ? scope.matterId : null
+          scopeOwnerId = scope.kind === "personal" ? scope.ownerId : null
+          scopeLegalSourceId = scope.kind === "legal_source" ? scope.legalSourceId : null
         }
-        const scopeUserId = input.actor.role === "owner" ? null : input.actor.userId
+        const visibilityUserId = hasScope ? null : input.actor.role === "owner" ? null : input.actor.userId
         const docs = yield* sql<{ readonly count: number }>`
           SELECT COUNT(*) AS count FROM knowledge_documents d
-          WHERE (${matterId} IS NULL OR d.matter_id = ${matterId})
-            AND (${scopeUserId} IS NULL OR d.matter_id IN (
-              SELECT matter_id FROM matter_assignments WHERE user_id = ${scopeUserId}
-            ))
+          WHERE (${scopeKind} IS NULL OR d.scope_kind = ${scopeKind})
+            AND (${scopeMatterId} IS NULL OR d.matter_id = ${scopeMatterId})
+            AND (${scopeOwnerId} IS NULL OR d.scope_owner_id = ${scopeOwnerId})
+            AND (${scopeLegalSourceId} IS NULL OR d.legal_source_id = ${scopeLegalSourceId})
+            AND (${visibilityUserId} IS NULL
+                 OR d.scope_kind IN ('firm', 'legal_source')
+                 OR (d.scope_kind = 'matter' AND d.matter_id IN (
+                   SELECT matter_id FROM matter_assignments WHERE user_id = ${visibilityUserId}
+                 )))
         `.pipe(Effect.mapError(toStorageError("KnowledgeService.status.documents")))
         const chunks = yield* sql<{ readonly count: number }>`
           SELECT COUNT(*) AS count FROM knowledge_chunks c
           JOIN knowledge_documents d ON d.id = c.knowledge_document_id
-          WHERE (${matterId} IS NULL OR d.matter_id = ${matterId})
-            AND (${scopeUserId} IS NULL OR d.matter_id IN (
-              SELECT matter_id FROM matter_assignments WHERE user_id = ${scopeUserId}
-            ))
+          WHERE (${scopeKind} IS NULL OR d.scope_kind = ${scopeKind})
+            AND (${scopeMatterId} IS NULL OR d.matter_id = ${scopeMatterId})
+            AND (${scopeOwnerId} IS NULL OR d.scope_owner_id = ${scopeOwnerId})
+            AND (${scopeLegalSourceId} IS NULL OR d.legal_source_id = ${scopeLegalSourceId})
+            AND (${visibilityUserId} IS NULL
+                 OR d.scope_kind IN ('firm', 'legal_source')
+                 OR (d.scope_kind = 'matter' AND d.matter_id IN (
+                   SELECT matter_id FROM matter_assignments WHERE user_id = ${visibilityUserId}
+                 )))
         `.pipe(Effect.mapError(toStorageError("KnowledgeService.status.chunks")))
         const providerId = yield* providerOr()
         return {

@@ -44,7 +44,7 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 | 5 | FM-01.1 | Feature platform, generator, feature map, generated UI | Slice 7A | Implemented | current | FM-00.1, FM-00.2, FM-00.3, FM-00.4 |
 | 6 | FM-01.2 | Migrate remaining capabilities into features | Slice 7B | Implemented | current | FM-01.1 |
 | 7 | FM-01.3 | Retire duplicate composition and surfaces | Slice 7C | Implemented | current | FM-01.2 |
-| 8 | FM-02.0 | Document/knowledge scope and artifact roles | Legal foundation | Architectural conflict | target | FM-01.2 |
+| 8 | FM-02.0 | Document/knowledge scope and artifact roles | Legal foundation | Implemented | current | FM-01.2 |
 | 9 | FM-03.0 | Legal sources, sections, rules | Legal foundation | Requires extension | target | FM-02.0 |
 | 10 | FM-04.0 | Proceedings and legal-context resolution | Legal foundation | Requires extension | target | FM-02.0, FM-03.0 |
 | 11 | FM-05.0 | Context assembler and CitationRef bundle | Context foundation | Requires extension | target | FM-03.0, FM-04.0 |
@@ -186,7 +186,7 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 
 ## FM-02.0 — Document/knowledge scope and artifact roles
 
-**Sequence:** 8 · **Tier:** Legal foundation · **Readiness:** Architectural conflict · **Status:** target
+**Sequence:** 8 · **Tier:** Legal foundation · **Readiness:** Implemented · **Status:** current
 **Prerequisites:** FM-01.2
 **Owner:** documents, knowledge, review-tables, matters
 **Public contract:** document.* scoped operations; knowledge.* scoped operations; reviewTable.* scoped operations
@@ -625,7 +625,7 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 | context | context.assemble, context.setFirmPolicy, context.setLawyerProfile | — | — | — | — |
 | custom-fields | customField.acceptSuggestion, customField.define, customField.getValues, customField.list, customField.setValue, customField.suggestDefinition, customField.suggestions, customField.updateDefinition | — | — | — | — |
 | dashboard | dashboard.summary, today.queue | — | — | — | — |
-| documents | document.anchor.create, document.anchor.list, document.anchor.reply, document.anchor.resolve, document.applyMerge, document.approve, document.diff, document.exportPdf, document.fork, document.history, document.list, document.merge.list, document.merge.reject, document.proposeMerge, document.register, document.resolvePath, document.saveBytes, document.sync | documents | document-preview | — | document.history, document.list |
+| documents | document.anchor.create, document.anchor.list, document.anchor.reply, document.anchor.resolve, document.applyMerge, document.approve, document.diff, document.exportPdf, document.fork, document.history, document.list, document.merge.list, document.merge.reject, document.proposeMerge, document.register, document.resolvePath, document.saveBytes, document.sync | documents, firmLibrary, personalLibrary | document-preview | personal | document.history, document.list |
 | editor | editor.adapters, editor.close, editor.getInfo, editor.open, editor.saveBytes | editor, viewer | — | — | — |
 | extensions | extension.candidate.create, extension.contributions, extension.disable, extension.enable, extension.inspect, extension.install, extension.list, extension.propose, extension.rollback, extension.stage, extension.validate | — | — | — | — |
 | jobs | jobs.cancel, jobs.get, jobs.list, jobs.result, jobs.submit, jobs.submitWorker | — | — | — | — |

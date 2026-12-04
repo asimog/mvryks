@@ -263,6 +263,7 @@
       "desktopChannel": "mvryks:reviewTable:create",
       "mcpExposedByDefault": false,
       "inputFields": [
+        "scopeKind",
         "matterId",
         "title",
         "tableKind",
@@ -276,8 +277,29 @@
           "schema": {
             "type": "object",
             "properties": {
+              "scopeKind": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "matter",
+                      "firm"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "matterId": {
-                "type": "string"
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "title": {
                 "type": "string"
@@ -373,7 +395,6 @@
               }
             },
             "required": [
-              "matterId",
               "title"
             ],
             "additionalProperties": true
@@ -385,8 +406,29 @@
           "schema": {
             "type": "object",
             "properties": {
+              "scopeKind": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "matter",
+                      "firm"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "matterId": {
-                "type": "string"
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "title": {
                 "type": "string"
@@ -482,7 +524,6 @@
               }
             },
             "required": [
-              "matterId",
               "title"
             ],
             "additionalProperties": true
@@ -604,6 +645,7 @@
       "desktopChannel": "mvryks:reviewTable:list",
       "mcpExposedByDefault": false,
       "inputFields": [
+        "scopeKind",
         "matterId"
       ],
       "inputJsonSchema": {
@@ -612,6 +654,20 @@
           "schema": {
             "type": "object",
             "properties": {
+              "scopeKind": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "matter",
+                      "firm"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "matterId": {
                 "anyOf": [
                   {
@@ -632,6 +688,20 @@
           "schema": {
             "type": "object",
             "properties": {
+              "scopeKind": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "matter",
+                      "firm"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "matterId": {
                 "anyOf": [
                   {

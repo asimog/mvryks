@@ -13,33 +13,48 @@ const STATE_TONE: Record<string, "neutral" | "info" | "warn" | "success" | "dang
 }
 
 export function DocumentsPanel() {
-  const { documents, editor } = useDesktopRuntime()
+  const { documents, editor, session } = useDesktopRuntime()
   const state = useStore(documents.store)
+  const sessionState = useStore(session.store)
+  const isOwner =
+    sessionState.actor === "owner" ||
+    sessionState.users.some((user) => user.handle === sessionState.actor && user.role === "owner")
+  const scopeLabel =
+    sessionState.area === "firm"
+      ? "Firm library"
+      : sessionState.area === "personal"
+        ? "Personal library"
+        : "Matter documents"
+  const canWrite = sessionState.area === "personal" ? isOwner : sessionState.area === "firm" ? isOwner : true
+  const canEditDocument = (artifactRole: string): boolean =>
+    canWrite && (artifactRole === "working_draft" || artifactRole === "proposed_change")
 
   return (
     <div className="space-y-3">
       <Section
-        title="Documents"
+        title={scopeLabel}
         actions={
-          <div className="flex flex-wrap items-center gap-1.5">
-            <input
-              aria-label="New draft title"
-              placeholder="New draft title"
-              value={state.docTitle}
-              onChange={(e) => documents.setDocTitle(e.target.value)}
-              className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-100 placeholder:text-slate-500 focus:border-blue-500 focus:outline-none"
-            />
-            <Button size="xs" variant="primary" onClick={() => void documents.createDraft()}>
-              + New draft
-            </Button>
-            <Button size="xs" onClick={() => void documents.importDocument()}>
-              Import file…
-            </Button>
-          </div>
+          canWrite ? (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <input
+                aria-label="New draft title"
+                placeholder="New draft title"
+                value={state.docTitle}
+                onChange={(e) => documents.setDocTitle(e.target.value)}
+                className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-100 placeholder:text-slate-500 focus:border-blue-500 focus:outline-none"
+              />
+              <Button size="xs" variant="primary" onClick={() => void documents.createDraft()}>
+                + New draft
+              </Button>
+              <Button size="xs" onClick={() => void documents.importDocument()}>
+                Import file…
+              </Button>
+            </div>
+          ) : undefined
         }
       >
         {state.docs.length === 0 ? (
-          <p className="text-xs text-slate-400">No documents registered for this matter yet.</p>
+          <p className="text-xs text-slate-400">No documents registered in this scope yet.</p>
         ) : (
           <ul className="divide-y divide-slate-800/80">
             {state.docs.map((doc) => (
@@ -56,21 +71,27 @@ export function DocumentsPanel() {
                   <Button size="xs" onClick={() => void editor.openDocument(doc.id, true, "view")}>
                     View
                   </Button>
-                  <Button size="xs" variant="primary" onClick={() => void editor.openDocument(doc.id, false, "edit")}>
-                    Edit
-                  </Button>
-                  <Button size="xs" onClick={() => void documents.forkDocument(doc.id)}>
-                    Fork
-                  </Button>
+                  {canEditDocument(doc.artifactRole) ? (
+                    <Button size="xs" variant="primary" onClick={() => void editor.openDocument(doc.id, false, "edit")}>
+                      Edit
+                    </Button>
+                  ) : null}
+                  {canWrite && doc.artifactRole !== "legal_source" ? (
+                    <Button size="xs" onClick={() => void documents.forkDocument(doc.id)}>
+                      Fork
+                    </Button>
+                  ) : null}
                   <Button size="xs" onClick={() => void documents.compareDocument(doc.id)}>
                     Diff
                   </Button>
                   <Button size="xs" onClick={() => void documents.showHistory(doc.id)}>
                     History
                   </Button>
-                  <Button size="xs" onClick={() => void documents.exportPdf(doc.id)}>
-                    PDF
-                  </Button>
+                  {canWrite && doc.artifactRole !== "legal_source" ? (
+                    <Button size="xs" onClick={() => void documents.exportPdf(doc.id)}>
+                      PDF
+                    </Button>
+                  ) : null}
                   <Button size="xs" onClick={() => void documents.loadAnchors(doc.id)}>
                     Anchors
                   </Button>

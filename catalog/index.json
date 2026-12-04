@@ -3,7 +3,7 @@
   "generatedBy": "tools/generate-capabilities.mjs",
   "capabilityCount": 187,
   "namesSha256": "ff28fb6772b8301ff3592ddb9ba5b7059ee10eb1c95271b1a121434896c98f83",
-  "schemasSha256": "cb5a719d4d0173556c8639c5e151a461955ea7f26cda61b41c6a67ddcbf1087b",
+  "schemasSha256": "54732d111dbe5b47bec338f575b4adcafe7862eb4e6cc3e2aa4fcd15de2a6800",
   "capabilities": [
     {
       "name": "actor.createStaff",
@@ -1672,7 +1672,7 @@
         "targetLifecycleState",
         "approvalId"
       ],
-      "contractSha256": "ebb6dae924c24b7564cf7d7ba4e66d3037cfad1582196b880fd43e4e389e2f74"
+      "contractSha256": "330d65f4fabbb3973987488680fc540763942c9202854c617343b354d291ca1d"
     },
     {
       "name": "document.diff",
@@ -1731,7 +1731,7 @@
         "documentId",
         "targetRelativePath"
       ],
-      "contractSha256": "78560b2637b1c48f2e90c6cb9175da1e6663a824cff349f13be732b9cfce25dc"
+      "contractSha256": "07ce455b42724761a188c7a1b827fa554ddb1294905bb39c520aa64421ccc348"
     },
     {
       "name": "document.fork",
@@ -1763,7 +1763,7 @@
         "versionNo",
         "docType"
       ],
-      "contractSha256": "59222a11069fd0a2a8b1ac74ebddeda5552e31937c788e959ec43a33e1eefc9a"
+      "contractSha256": "e0cfff89c87ca772a0467b74e39bda1984580fb177c7961908679597194b9b67"
     },
     {
       "name": "document.history",
@@ -1789,12 +1789,12 @@
       "inputFields": [
         "documentId"
       ],
-      "contractSha256": "72d0cc6e09cf4749ee2c8e9ab8cb681790fdf86d5e7f276adf72fd7ccff1803c"
+      "contractSha256": "405260b4689d739edbd06ab2223bec5d580a0f53092650c0ace2bcb2d05ad999"
     },
     {
       "name": "document.list",
       "category": "document",
-      "description": "List tracked documents on an authorized Matter",
+      "description": "List tracked documents in a matter, personal, firm, or legal-source scope",
       "permissions": {
         "actorRequired": true,
         "ownerOnly": false,
@@ -1805,6 +1805,7 @@
       "errorTags": [
         "Unauthorized",
         "NotFound",
+        "ValidationFailed",
         "StorageError"
       ],
       "executionType": "sync",
@@ -1813,9 +1814,11 @@
       "desktopChannel": "mvryks:document:list",
       "mcpExposedByDefault": true,
       "inputFields": [
-        "matterId"
+        "scopeKind",
+        "matterId",
+        "legalSourceId"
       ],
-      "contractSha256": "56b64a6f9088af68ef78cb8018173df64c16023c5dfa6afdc714b93ae755f765"
+      "contractSha256": "3da1a27180421c37f4c3482380170ee4aad72c8bba2dfde0fe7955b2c166a8dc"
     },
     {
       "name": "document.merge.list",
@@ -1840,10 +1843,12 @@
       "mcpExposedByDefault": true,
       "inputFields": [
         "documentId",
+        "scopeKind",
         "matterId",
+        "legalSourceId",
         "status"
       ],
-      "contractSha256": "87ddf394973356216f072038e90994516f53e0648cfc6758da000aace1c719f1"
+      "contractSha256": "d652add5149e399af819b256497cb11ef2238a547e6d0a7b60153040d501a235"
     },
     {
       "name": "document.merge.reject",
@@ -1927,16 +1932,19 @@
       "desktopChannel": "mvryks:document:register",
       "mcpExposedByDefault": true,
       "inputFields": [
+        "scopeKind",
         "matterId",
+        "legalSourceId",
         "relativePath",
         "title",
         "docType",
         "bytesBase64",
         "content",
         "template",
+        "artifactRole",
         "lifecycleState"
       ],
-      "contractSha256": "8de9d41d21a1996b153241e58f2bba408bc6c9613036058a9677c0a5ca875977"
+      "contractSha256": "49aa6b45a84002559b67d973fda463aa3a6e5c1853a382ac6584738426d6f972"
     },
     {
       "name": "document.resolvePath",
@@ -2124,7 +2132,7 @@
         "mode",
         "approvalId"
       ],
-      "contractSha256": "e46b40f016d1ddf22e524c41fbd0fe12b035287ccf50ea2c62be3d656cd7a346"
+      "contractSha256": "9c9ef2395a4c07bd069e1c7e4f462798c5aa2326ac455bc335eb704ec80609c6"
     },
     {
       "name": "editor.saveBytes",
@@ -2697,7 +2705,7 @@
         "documentId",
         "providerId"
       ],
-      "contractSha256": "56ea032b775924b28a8a67229f23f3f847357b714c60241d0f16b8729919e5ea"
+      "contractSha256": "d878b07f13bcf04e373b1d3c625637bcf285df2b59d4d8a8716148a9d87ae83e"
     },
     {
       "name": "knowledge.query",
@@ -2721,12 +2729,14 @@
       "cliAlias": "mvryks knowledge query",
       "mcpExposedByDefault": false,
       "inputFields": [
+        "scopeKind",
         "matterId",
+        "legalSourceId",
         "query",
         "limit",
         "providerId"
       ],
-      "contractSha256": "6704a21e12285eff4d6823c73fbe32af574f59876bcdb612e59e03e477ccda91"
+      "contractSha256": "ce87b6ff05da0e2bfcec5bebc3292178eaa01114ef12a58eafbadf2c56fbf278"
     },
     {
       "name": "knowledge.removeDocument",
@@ -2774,9 +2784,11 @@
       "desktopChannel": "mvryks:knowledge:status",
       "mcpExposedByDefault": false,
       "inputFields": [
-        "matterId"
+        "scopeKind",
+        "matterId",
+        "legalSourceId"
       ],
-      "contractSha256": "f29fb9f795e2f7bb7b062d2ef0ac88705901a729340294396c349c4798605c73"
+      "contractSha256": "48c65db7ad5c7a38e5f9afa6406be7ae24e2d0362d75c139d8824e2d3ee66356"
     },
     {
       "name": "matter.archive",
@@ -2964,7 +2976,7 @@
         "title",
         "content"
       ],
-      "contractSha256": "7dca662d265ebc49e0b92747e1392a2caa5c45b518e4581a10f74e3fce71c1fb"
+      "contractSha256": "271a42f2135a0cfdcb3ac79cf8e0b55b94b23c9391f275eaa34b8260e0f0802c"
     },
     {
       "name": "matter.edit_own_draft",
@@ -3209,7 +3221,7 @@
         "summary",
         "relativePath"
       ],
-      "contractSha256": "a9434eb77dac82376ec783c405d3a0023afda5eab1b2d7a385d3fbb1478d31dc"
+      "contractSha256": "a174e7f82565db7a38627aa0b556fb33f48c8fa11736ac28a1e72bcea77f6341"
     },
     {
       "name": "matter.proposeLegalContext",
@@ -3270,7 +3282,7 @@
         "documentId",
         "relativePath"
       ],
-      "contractSha256": "49757eda976b5490191fdf3027832efdae3c806489ed11c2f344f18873bd5eda"
+      "contractSha256": "42cb57e751ba532dda89b49f18a579e839a7f87975d3411cfdc6f03541593133"
     },
     {
       "name": "matter.read_evidence",
@@ -3299,7 +3311,7 @@
         "documentId",
         "relativePath"
       ],
-      "contractSha256": "bd164f8f779a9e9deaa110f76716cbb4a69f72d5c83000bfdfcbd82d26e22a44"
+      "contractSha256": "86539924c954d619c9a70424b22bbfac0722f96b6d0b577c86ed899c51def987"
     },
     {
       "name": "matter.resolveContext",
@@ -4101,6 +4113,7 @@
       "desktopChannel": "mvryks:reviewTable:create",
       "mcpExposedByDefault": false,
       "inputFields": [
+        "scopeKind",
         "matterId",
         "title",
         "tableKind",
@@ -4108,7 +4121,7 @@
         "sourceRef",
         "rows"
       ],
-      "contractSha256": "2778a600da19c4dbd920b8599ab36b57dcf5a248285b86e861c54a75bf4d2f8f"
+      "contractSha256": "42f03c34a2129906cc2a36cbe3d04cc9a2e9b07def1cc85008060804382bd54f"
     },
     {
       "name": "reviewTable.get",
@@ -4158,9 +4171,10 @@
       "desktopChannel": "mvryks:reviewTable:list",
       "mcpExposedByDefault": false,
       "inputFields": [
+        "scopeKind",
         "matterId"
       ],
-      "contractSha256": "1dbf6eeb28595bccab590ab617c46c80f3b9d485d9b83071621ceba835d012c7"
+      "contractSha256": "fe2b76672088c6f39e81a96433c88df7aedd6ae2b5d804c2a3673ed8c300c4c8"
     },
     {
       "name": "reviewTable.updateRow",

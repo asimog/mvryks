@@ -808,10 +808,23 @@ const calendarCmd = Command.make("calendar").pipe(
 const documentRegister = Command.make(
   "register",
   {
+    scope: Flag.Literals("scope", ["matter", "personal", "firm", "legal-source"]).pipe(
+      Flag.withDescription("Document scope (default matter)"),
+      Flag.optional
+    ),
     matterId: optStringFlag("matter-id", "Matter ID or slug"),
-    relativePath: optStringFlag("path", "Relative path inside Matter folder"),
+    legalSourceId: optStringFlag("legal-source-id", "Legal source ID"),
+    relativePath: optStringFlag("path", "Relative path inside the scope folder"),
     title: optStringFlag("title", "Document title"),
     docType: optStringFlag("type", "Document type (default 'pleading')"),
+    artifactRole: Flag.Literals("artifact-role", [
+      "original_evidence",
+      "working_draft",
+      "proposed_change",
+      "approved_artifact",
+      "filed_final",
+      "legal_source"
+    ]).pipe(Flag.withDescription("Optional artifact role"), Flag.optional),
     source: optStringFlag("source", "Optional source file path to import"),
     content: optStringFlag("content", "Optional inline text content"),
     template: Flag.Literals("template", ["docx", "xlsx"]).pipe(
@@ -821,7 +834,13 @@ const documentRegister = Command.make(
   },
   Effect.fn("cli.document.register")(function*(opts) {
     const ctx = yield* readCliContext
-    const matterId = yield* requireString(opts.matterId, ctx.inputData, "matterId", "--matter-id")
+    const scope = pickString(opts.scope, ctx.inputData, "scope") ?? "matter"
+    const matterId =
+      scope === "matter"
+        ? yield* requireString(opts.matterId, ctx.inputData, "matterId", "--matter-id")
+        : pickString(opts.matterId, ctx.inputData, "matterId")
+    const legalSourceId = pickString(opts.legalSourceId, ctx.inputData, "legalSourceId")
+    const artifactRole = pickString(opts.artifactRole, ctx.inputData, "artifactRole")
     const relativePath = yield* requireString(opts.relativePath, ctx.inputData, "relativePath", "--path")
     const title = yield* requireString(opts.title, ctx.inputData, "title", "--title")
     const docType = pickString(opts.docType, ctx.inputData, "docType") ?? "pleading"
@@ -855,36 +874,55 @@ const documentRegister = Command.make(
       template = templateRaw
     }
 
+    const scopeKind = scope === "legal-source" ? "legal_source" : scope
     yield* executeCapability({
       capability: "document.register",
       payload: {
-        matterId,
+        scopeKind,
+        ...(scope === "matter" && matterId !== undefined ? { matterId } : {}),
+        ...(legalSourceId !== undefined ? { legalSourceId } : {}),
         relativePath,
         title,
         docType,
+        ...(artifactRole !== undefined ? { artifactRole } : {}),
         ...(bytesBase64 !== undefined ? { bytesBase64 } : {}),
         ...(content !== undefined ? { content } : {}),
         ...(template !== undefined ? { template } : {})
       }
     })
   })
-).pipe(Command.withDescription("Register, import, or create a document into a Matter"))
+).pipe(Command.withDescription("Register, import, or create a document in a scope"))
 
 const documentList = Command.make(
   "list",
   {
+    scope: Flag.Literals("scope", ["matter", "personal", "firm", "legal-source"]).pipe(
+      Flag.withDescription("Document scope (default matter)"),
+      Flag.optional
+    ),
     idArg: optStringArg("matter-id", "Matter ID or slug"),
-    matterId: optStringFlag("matter-id", "Matter ID or slug")
+    matterId: optStringFlag("matter-id", "Matter ID or slug"),
+    legalSourceId: optStringFlag("legal-source-id", "Legal source ID")
   },
   Effect.fn("cli.document.list")(function*(opts) {
     const ctx = yield* readCliContext
-    const matterId = yield* requireString(opts.matterId, ctx.inputData, "matterId", "--matter-id", opts.idArg)
+    const scope = pickString(opts.scope, ctx.inputData, "scope") ?? "matter"
+    const matterId =
+      scope === "matter"
+        ? yield* requireString(opts.matterId, ctx.inputData, "matterId", "--matter-id", opts.idArg)
+        : pickString(opts.matterId, ctx.inputData, "matterId")
+    const legalSourceId = pickString(opts.legalSourceId, ctx.inputData, "legalSourceId")
+    const scopeKind = scope === "legal-source" ? "legal_source" : scope
     yield* executeCapability({
       capability: "document.list",
-      payload: { matterId }
+      payload: {
+        scopeKind,
+        ...(scope === "matter" && matterId !== undefined ? { matterId } : {}),
+        ...(legalSourceId !== undefined ? { legalSourceId } : {})
+      }
     })
   })
-).pipe(Command.withDescription("List tracked documents on a Matter"))
+).pipe(Command.withDescription("List tracked documents in a scope"))
 
 const documentHistory = Command.make(
   "history",

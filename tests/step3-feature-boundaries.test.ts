@@ -12,7 +12,7 @@ const generatorPath = path.join(repoRoot, "tools/generate-capabilities.mjs")
 
 const EXPECTED_CAPABILITY_COUNT = 187
 const EXPECTED_NAMES_SHA256 = "ff28fb6772b8301ff3592ddb9ba5b7059ee10eb1c95271b1a121434896c98f83"
-const EXPECTED_SCHEMAS_SHA256 = "cb5a719d4d0173556c8639c5e151a461955ea7f26cda61b41c6a67ddcbf1087b"
+const EXPECTED_SCHEMAS_SHA256 = "54732d111dbe5b47bec338f575b4adcafe7862eb4e6cc3e2aa4fcd15de2a6800"
 
 const FEATURE_FILES = ["contract.ts", "service.ts", "capabilities.ts", "public.ts"] as const
 

@@ -35,7 +35,14 @@
             "type": "object",
             "properties": {
               "matterId": {
-                "type": "string"
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "documentId": {
                 "type": "string"
@@ -52,7 +59,6 @@
               }
             },
             "required": [
-              "matterId",
               "documentId"
             ],
             "additionalProperties": true
@@ -65,7 +71,14 @@
             "type": "object",
             "properties": {
               "matterId": {
-                "type": "string"
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "documentId": {
                 "type": "string"
@@ -82,7 +95,6 @@
               }
             },
             "required": [
-              "matterId",
               "documentId"
             ],
             "additionalProperties": true
@@ -129,7 +141,9 @@
       "cliAlias": "mvryks knowledge query",
       "mcpExposedByDefault": false,
       "inputFields": [
+        "scopeKind",
         "matterId",
+        "legalSourceId",
         "query",
         "limit",
         "providerId"
@@ -140,8 +154,41 @@
           "schema": {
             "type": "object",
             "properties": {
+              "scopeKind": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "matter",
+                      "personal",
+                      "firm",
+                      "legal_source"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "matterId": {
-                "type": "string"
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "legalSourceId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "query": {
                 "type": "string"
@@ -168,7 +215,6 @@
               }
             },
             "required": [
-              "matterId",
               "query"
             ],
             "additionalProperties": true
@@ -180,8 +226,41 @@
           "schema": {
             "type": "object",
             "properties": {
+              "scopeKind": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "matter",
+                      "personal",
+                      "firm",
+                      "legal_source"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "matterId": {
-                "type": "string"
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "legalSourceId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "query": {
                 "type": "string"
@@ -208,7 +287,6 @@
               }
             },
             "required": [
-              "matterId",
               "query"
             ],
             "additionalProperties": true
@@ -328,7 +406,9 @@
       "desktopChannel": "mvryks:knowledge:status",
       "mcpExposedByDefault": false,
       "inputFields": [
-        "matterId"
+        "scopeKind",
+        "matterId",
+        "legalSourceId"
       ],
       "inputJsonSchema": {
         "draft2020_12": {
@@ -336,7 +416,33 @@
           "schema": {
             "type": "object",
             "properties": {
+              "scopeKind": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "matter",
+                      "personal",
+                      "firm",
+                      "legal_source"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "matterId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "legalSourceId": {
                 "anyOf": [
                   {
                     "type": "string"
@@ -356,7 +462,33 @@
           "schema": {
             "type": "object",
             "properties": {
+              "scopeKind": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "matter",
+                      "personal",
+                      "firm",
+                      "legal_source"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "matterId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "legalSourceId": {
                 "anyOf": [
                   {
                     "type": "string"

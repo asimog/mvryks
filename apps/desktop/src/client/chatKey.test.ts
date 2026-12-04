@@ -6,6 +6,7 @@ describe("thread-keyed chat", () => {
     expect(deriveChatKey("matter", "mat_1", "thr_1")).toBe("thread:thr_1")
     expect(deriveChatKey("matter", "mat_1", null)).toBe("matter:mat_1")
     expect(deriveChatKey("firm", null, "thr_1")).toBe("firm")
+    expect(deriveChatKey("personal", null, null)).toBe("personal")
     expect(deriveChatKey("home", null, "thr_1")).toBe("home")
   })
 

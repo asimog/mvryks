@@ -34,6 +34,7 @@ export interface CoreRefreshPayload {
 export type SessionLifecycleEvent =
   | { readonly type: "coreRefreshed"; readonly payload: CoreRefreshPayload }
   | { readonly type: "firmArea"; readonly actor: string }
+  | { readonly type: "personalArea"; readonly actor: string }
   | { readonly type: "optionsArea"; readonly actor: string }
   | { readonly type: "settingsArea"; readonly actor: string }
   | { readonly type: "beforeMatterSwitch" }
@@ -503,14 +504,21 @@ export function createSessionModel(bridge: MvryksBridge, commands: DesktopComman
     await refreshCore(nextActor)
     const state = store.getSnapshot()
     if (state.area === "firm") lifecycle.emit({ type: "firmArea", actor: nextActor })
+    if (state.area === "personal") lifecycle.emit({ type: "personalArea", actor: nextActor })
     if (state.area === "options") lifecycle.emit({ type: "optionsArea", actor: nextActor })
     if (state.area === "settings") lifecycle.emit({ type: "settingsArea", actor: nextActor })
   }
 
   const setArea = (nextArea: Area) => {
-    const clearMatter = nextArea === "home" || nextArea === "firm" || nextArea === "tasks"
+    const clearMatter =
+      nextArea === "home" || nextArea === "firm" || nextArea === "personal" || nextArea === "tasks"
     const targetRightTab =
-      nextArea === "firm" || nextArea === "tasks" || nextArea === "threads" || nextArea === "options" || nextArea === "settings"
+      nextArea === "firm" ||
+      nextArea === "personal" ||
+      nextArea === "tasks" ||
+      nextArea === "threads" ||
+      nextArea === "options" ||
+      nextArea === "settings"
         ? nextArea
         : nextArea === "home"
           ? "overview"
@@ -530,6 +538,7 @@ export function createSessionModel(bridge: MvryksBridge, commands: DesktopComman
     })
     const currentActor = store.getSnapshot().actor
     if (nextArea === "firm") lifecycle.emit({ type: "firmArea", actor: currentActor })
+    if (nextArea === "personal") lifecycle.emit({ type: "personalArea", actor: currentActor })
     if (nextArea === "options") lifecycle.emit({ type: "optionsArea", actor: currentActor })
     if (nextArea === "settings") lifecycle.emit({ type: "settingsArea", actor: currentActor })
   }

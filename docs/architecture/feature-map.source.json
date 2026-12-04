@@ -505,7 +505,7 @@
     {
       "id": "FM-03.0",
       "sequence": 9,
-      "name": "Statutory sources, provisions, rules",
+      "name": "Legal sources: statutes and case law",
       "tier": "Legal foundation",
       "readiness": "Requires extension",
       "status": "target",
@@ -513,7 +513,8 @@
         "FM-02.0"
       ],
       "owner": [
-        "statutes"
+        "statutes",
+        "case-law"
       ],
       "publicContract": [
         "statute.register",
@@ -525,25 +526,43 @@
         "statute.rules",
         "statute.checkPins",
         "statute.diff",
-        "statute.impact"
+        "statute.impact",
+        "caseAuthority.register",
+        "caseAuthority.attest",
+        "caseAuthority.attestBatch",
+        "caseAuthority.ingestOfficial",
+        "caseAuthority.recordTreatment",
+        "caseAuthority.supersede",
+        "caseAuthority.list/get",
+        "caseAuthority.resolve",
+        "caseAuthority.citations",
+        "caseAuthority.checkPins"
       ],
       "stateOwnership": [
         "statutes owns acts, regulations, court rules, provisions, rules, versions, attestations, provenance, diffs",
-        "documents owns statutory bytes"
+        "case-law owns judgments, orders, paragraphs, citations, treatment, attestations, provenance",
+        "documents owns legal-source bytes",
+        "no module, type, or table is shared between the two legal features"
       ],
       "surfaces": [
         "UI statutes library",
+        "UI case law library",
         "CLI",
         "MCP",
         "agent read",
         "owner-only write/attest"
       ],
       "verification": [
+        "legal_authorities is dropped with no backfill and no compatibility view",
+        "migration 0008 keeps its other tables and taxonomy seeds",
         "one statute yields jurisdiction, procedure, pleading, presentation, limitation rules",
-        "two consumers use the same ruleId/sourceSha256",
         "gazette and portal provenance resolve without owner attestation; unverified never resolves",
-        "statute update never blanks the source and reports a pending update",
+        "reporter and court provenance resolve without owner attestation; party copy requires it",
+        "supersede never blanks either feature and reports a pending update",
         "statute.diff and statute.impact report affected rules for horizon scanning",
+        "overruling closes the effective window and stops resolution",
+        "case citations are recorded text and resolved across no other store",
+        "neither legal feature imports or reads the other",
         "npm run check green"
       ],
       "decisions": [
@@ -557,87 +576,26 @@
       ],
       "architectureSections": [
         "#9-legal-knowledge-model",
-        "#96-versioning-and-horizon-scanning",
-        "#16-security-and-authority"
-      ],
-      "spec": "docs/specs/FM-03.0.md",
-      "intent": "Attested, effective-dated statutes and provisions whose changes can be diffed and scoped to affected rules.",
-      "harveySignal": "Knowledge / Horizon Scanning - inspectable attested statutes and diffs instead of opaque retrieval.",
-      "group": "Legal and Scope Foundations"
-    },
-    {
-      "id": "FM-03.1",
-      "sequence": 10,
-      "name": "Case law, citations, treatment",
-      "tier": "Legal foundation",
-      "readiness": "Requires extension",
-      "status": "target",
-      "prerequisites": [
-        "FM-02.0"
-      ],
-      "owner": [
-        "case-law"
-      ],
-      "publicContract": [
-        "caseAuthority.register",
-        "caseAuthority.attest",
-        "caseAuthority.attestBatch",
-        "caseAuthority.ingestOfficial",
-        "caseAuthority.recordTreatment",
-        "caseAuthority.supersede",
-        "caseAuthority.list/get",
-        "caseAuthority.resolve",
-        "caseAuthority.citations",
-        "caseAuthority.checkPins"
-      ],
-      "stateOwnership": [
-        "case-law owns judgments, orders, paragraph text, citations, treatment, attestations, provenance",
-        "documents owns judgment bytes"
-      ],
-      "surfaces": [
-        "UI case law library",
-        "CLI",
-        "MCP",
-        "agent read",
-        "owner-only write/attest"
-      ],
-      "verification": [
-        "binding judgment is tier 2, persuasive is tier 7",
-        "overruling closes the effective window and stops resolution",
-        "treatment is append-only and never rewrites judgment text",
-        "citations are stored as recorded text and resolved across no other store",
-        "reporter and court provenance resolve without owner attestation; unverified never resolves",
-        "npm run check green"
-      ],
-      "decisions": [
-        "D-11",
-        "D-13",
-        "D-17",
-        "D-19",
-        "D-54"
-      ],
-      "architectureSections": [
-        "#9-legal-knowledge-model",
         "#95-precedence",
+        "#96-versioning-and-horizon-scanning",
         "#108-citationref",
         "#16-security-and-authority"
       ],
-      "spec": "docs/specs/FM-03.1.md",
-      "intent": "Attested judgments with a recorded citation graph and append-only treatment that closes overruled authority.",
-      "harveySignal": "Knowledge / Legal Work - precedent that records when it stopped binding.",
+      "spec": "docs/specs/FM-03.0.md",
+      "intent": "Two independent legal knowledge bases: attested effective-dated statutes with diffs and impact, and attested judgments with a recorded citation graph and append-only treatment.",
+      "harveySignal": "Knowledge / Horizon Scanning - attested statutes and diffs; Legal Work - precedent that records when it stopped binding.",
       "group": "Legal and Scope Foundations"
     },
     {
       "id": "FM-04.0",
-      "sequence": 11,
+      "sequence": 10,
       "name": "Proceedings and legal-context resolution",
       "tier": "Legal foundation",
       "readiness": "Requires extension",
       "status": "target",
       "prerequisites": [
         "FM-02.0",
-        "FM-03.0",
-        "FM-03.1"
+        "FM-03.0"
       ],
       "owner": [
         "matters",
@@ -685,7 +643,7 @@
     },
     {
       "id": "FM-05.0",
-      "sequence": 12,
+      "sequence": 11,
       "name": "Context assembler and CitationRef bundle",
       "tier": "Context foundation",
       "readiness": "Requires extension",
@@ -739,7 +697,7 @@
     },
     {
       "id": "FM-06.0",
-      "sequence": 13,
+      "sequence": 12,
       "name": "Structured memory completion",
       "tier": "Context foundation",
       "readiness": "Partially implemented",
@@ -788,7 +746,7 @@
     },
     {
       "id": "FM-07.0",
-      "sequence": 14,
+      "sequence": 13,
       "name": "Document processing, OCR, knowledge retrieval",
       "tier": "Knowledge foundation",
       "readiness": "Partially implemented",
@@ -844,7 +802,7 @@
     },
     {
       "id": "FM-08.0",
-      "sequence": 15,
+      "sequence": 14,
       "name": "Skills catalogue and extension skill roots",
       "tier": "Extension foundation",
       "readiness": "Partially implemented",
@@ -898,7 +856,7 @@
     },
     {
       "id": "FM-09.0",
-      "sequence": 16,
+      "sequence": 15,
       "name": "Workflow engine",
       "tier": "Orchestration foundation",
       "readiness": "Requires extension",
@@ -954,7 +912,7 @@
     },
     {
       "id": "FM-10.0",
-      "sequence": 17,
+      "sequence": 16,
       "name": "Procedures and presentation profiles",
       "tier": "Legal orchestration",
       "readiness": "Requires extension",
@@ -1013,7 +971,7 @@
     },
     {
       "id": "FM-11.0",
-      "sequence": 18,
+      "sequence": 17,
       "name": "Review Inbox",
       "tier": "Workbench",
       "readiness": "Requires extension",
@@ -1065,7 +1023,7 @@
     },
     {
       "id": "FM-12.0",
-      "sequence": 19,
+      "sequence": 18,
       "name": "Agent delegation and durable jobs",
       "tier": "Intelligence",
       "readiness": "Requires extension",
@@ -1120,7 +1078,7 @@
     },
     {
       "id": "FM-13.0",
-      "sequence": 20,
+      "sequence": 19,
       "name": "Research providers and connectors",
       "tier": "Knowledge",
       "readiness": "Requires extension",
@@ -1179,7 +1137,7 @@
     },
     {
       "id": "FM-14.0",
-      "sequence": 21,
+      "sequence": 20,
       "name": "Personal library",
       "tier": "Knowledge",
       "readiness": "Architectural conflict",
@@ -1232,7 +1190,7 @@
     },
     {
       "id": "FM-15.0",
-      "sequence": 22,
+      "sequence": 21,
       "name": "Firm library",
       "tier": "Knowledge",
       "readiness": "Requires extension",
@@ -1284,14 +1242,13 @@
     },
     {
       "id": "FM-16.0",
-      "sequence": 23,
+      "sequence": 22,
       "name": "Horizon scanning",
       "tier": "Legal knowledge",
       "readiness": "Requires extension",
       "status": "target",
       "prerequisites": [
         "FM-03.0",
-        "FM-03.1",
         "FM-11.0"
       ],
       "owner": [
@@ -1342,7 +1299,7 @@
     },
     {
       "id": "FM-17.0",
-      "sequence": 24,
+      "sequence": 23,
       "name": "Matter, procedural, and drafting intelligence workflows",
       "tier": "Intelligence",
       "readiness": "Requires extension",
@@ -1411,7 +1368,7 @@
     },
     {
       "id": "FM-17.4",
-      "sequence": 25,
+      "sequence": 24,
       "name": "Contract intelligence workflow",
       "tier": "Intelligence",
       "readiness": "Requires extension",
@@ -1468,7 +1425,7 @@
     },
     {
       "id": "FM-18.0",
-      "sequence": 26,
+      "sequence": 25,
       "name": "Review Tables v2",
       "tier": "Workbench",
       "readiness": "Partially implemented",
@@ -1518,7 +1475,7 @@
     },
     {
       "id": "FM-19.0",
-      "sequence": 27,
+      "sequence": 26,
       "name": "Dynamic editor adapter registry and external editors",
       "tier": "Extensibility",
       "readiness": "Partially implemented",
@@ -1571,7 +1528,7 @@
     },
     {
       "id": "FM-20.0",
-      "sequence": 28,
+      "sequence": 27,
       "name": "Intake, conflict check, routing",
       "tier": "Workbench",
       "readiness": "Architecture supported",
@@ -1629,7 +1586,7 @@
     },
     {
       "id": "FM-21.0",
-      "sequence": 29,
+      "sequence": 28,
       "name": "Browser capture and authority ingestion",
       "tier": "Knowledge",
       "readiness": "Partially implemented",
@@ -1683,7 +1640,7 @@
     },
     {
       "id": "FM-22.0",
-      "sequence": 30,
+      "sequence": 29,
       "name": "MCP/CLI/tool-loadout completion",
       "tier": "Surfaces",
       "readiness": "Partially implemented",
@@ -1743,7 +1700,7 @@
     },
     {
       "id": "FM-23.0",
-      "sequence": 31,
+      "sequence": 30,
       "name": "Evals",
       "tier": "Quality",
       "readiness": "Requires extension",
@@ -1786,7 +1743,7 @@
     },
     {
       "id": "FM-24.0",
-      "sequence": 32,
+      "sequence": 31,
       "name": "Packaging and installer",
       "tier": "Release",
       "readiness": "Requires extension",
@@ -1829,7 +1786,7 @@
     },
     {
       "id": "FM-25.0",
-      "sequence": 33,
+      "sequence": 32,
       "name": "LAN/SMB multi-PC acceptance",
       "tier": "Release",
       "readiness": "Requires extension",
@@ -1875,7 +1832,7 @@
     },
     {
       "id": "FM-26.0",
-      "sequence": 34,
+      "sequence": 33,
       "name": "External office editors/add-ins",
       "tier": "Extensibility",
       "readiness": "Requires extension",
@@ -1920,7 +1877,7 @@
     },
     {
       "id": "FM-27.0",
-      "sequence": 35,
+      "sequence": 34,
       "name": "Release/CI gate",
       "tier": "Release",
       "readiness": "Requires extension",
@@ -1970,7 +1927,7 @@
     },
     {
       "id": "FM-28.0",
-      "sequence": 36,
+      "sequence": 35,
       "name": "Shared Spaces and Collaboration",
       "tier": "Deferred integration",
       "readiness": "Requires extension",

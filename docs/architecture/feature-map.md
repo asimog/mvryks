@@ -45,33 +45,34 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 | 6 | FM-01.2 | Migrate remaining capabilities into features | Slice 7B | Implemented | current | FM-01.1 |
 | 7 | FM-01.3 | Retire duplicate composition and surfaces | Slice 7C | Implemented | current | FM-01.2 |
 | 8 | FM-02.0 | Document/knowledge scope and artifact roles | Legal foundation | Implemented | current | FM-01.2 |
-| 9 | FM-03.0 | Legal sources, sections, rules | Legal foundation | Requires extension | target | FM-02.0 |
-| 10 | FM-04.0 | Proceedings and legal-context resolution | Legal foundation | Requires extension | target | FM-02.0, FM-03.0 |
-| 11 | FM-05.0 | Context assembler and CitationRef bundle | Context foundation | Requires extension | target | FM-03.0, FM-04.0 |
-| 12 | FM-06.0 | Structured memory completion | Context foundation | Partially implemented | target | FM-05.0 |
-| 13 | FM-07.0 | Document processing, OCR, knowledge retrieval | Knowledge foundation | Partially implemented | target | FM-02.0, FM-05.0 |
-| 14 | FM-08.0 | Skills catalogue and extension skill roots | Extension foundation | Partially implemented | target | FM-01.1 |
-| 15 | FM-09.0 | Workflow engine | Orchestration foundation | Requires extension | target | FM-01.2, FM-08.0 |
-| 16 | FM-10.0 | Procedures and presentation profiles | Legal orchestration | Requires extension | target | FM-03.0, FM-04.0, FM-09.0 |
-| 17 | FM-11.0 | Review Inbox | Workbench | Requires extension | target | FM-00.4, FM-09.0 |
-| 18 | FM-12.0 | Agent delegation and durable jobs | Intelligence | Requires extension | target | FM-07.0, FM-08.0, FM-09.0 |
-| 19 | FM-13.0 | Research providers and connectors | Knowledge | Requires extension | target | FM-03.0, FM-05.0 |
-| 20 | FM-14.0 | Personal library | Knowledge | Architectural conflict | target | FM-02.0, FM-07.0 |
-| 21 | FM-15.0 | Firm library | Knowledge | Requires extension | target | FM-02.0, FM-07.0 |
-| 22 | FM-16.0 | Horizon scanning | Legal knowledge | Requires extension | target | FM-03.0, FM-11.0 |
-| 23 | FM-17.0 | Matter, procedural, and drafting intelligence workflows | Intelligence | Requires extension | target | FM-05.0, FM-06.0, FM-07.0, FM-08.0, FM-09.0, FM-10.0, FM-11.0, FM-12.0 |
-| 24 | FM-17.4 | Contract intelligence workflow | Intelligence | Requires extension | target | FM-10.0, FM-17.0 |
-| 25 | FM-18.0 | Review Tables v2 | Workbench | Partially implemented | target | FM-07.0, FM-12.0 |
-| 26 | FM-19.0 | Dynamic editor adapter registry and external editors | Extensibility | Partially implemented | target | FM-01.1, FM-02.0 |
-| 27 | FM-20.0 | Intake, conflict check, routing | Workbench | Architecture supported | target | FM-02.0, FM-09.0, FM-11.0 |
-| 28 | FM-21.0 | Browser capture and authority ingestion | Knowledge | Partially implemented | target | FM-02.0, FM-05.0 |
-| 29 | FM-22.0 | MCP/CLI/tool-loadout completion | Surfaces | Partially implemented | target | FM-01.2 |
-| 30 | FM-23.0 | Evals | Quality | Requires extension | deferred | FM-17.0, FM-17.4 |
-| 31 | FM-24.0 | Packaging and installer | Release | Requires extension | deferred | FM-23.0 |
-| 32 | FM-25.0 | LAN/SMB multi-PC acceptance | Release | Requires extension | deferred | FM-24.0 |
-| 33 | FM-26.0 | External office editors/add-ins | Extensibility | Requires extension | deferred | FM-19.0 |
-| 34 | FM-27.0 | Release/CI gate | Release | Requires extension | target | FM-24.0, FM-25.0, FM-26.0 |
-| 35 | FM-28.0 | Shared Spaces and Collaboration | Deferred integration | Requires extension | deferred | FM-02.0, FM-11.0, FM-15.0 |
+| 9 | FM-03.0 | Statutory sources, provisions, rules | Legal foundation | Requires extension | target | FM-02.0 |
+| 10 | FM-03.1 | Case law, citations, treatment | Legal foundation | Requires extension | target | FM-02.0 |
+| 11 | FM-04.0 | Proceedings and legal-context resolution | Legal foundation | Requires extension | target | FM-02.0, FM-03.0, FM-03.1 |
+| 12 | FM-05.0 | Context assembler and CitationRef bundle | Context foundation | Requires extension | target | FM-03.0, FM-04.0 |
+| 13 | FM-06.0 | Structured memory completion | Context foundation | Partially implemented | target | FM-05.0 |
+| 14 | FM-07.0 | Document processing, OCR, knowledge retrieval | Knowledge foundation | Partially implemented | target | FM-02.0, FM-05.0 |
+| 15 | FM-08.0 | Skills catalogue and extension skill roots | Extension foundation | Partially implemented | target | FM-01.1 |
+| 16 | FM-09.0 | Workflow engine | Orchestration foundation | Requires extension | target | FM-01.2, FM-08.0 |
+| 17 | FM-10.0 | Procedures and presentation profiles | Legal orchestration | Requires extension | target | FM-03.0, FM-04.0, FM-09.0 |
+| 18 | FM-11.0 | Review Inbox | Workbench | Requires extension | target | FM-00.4, FM-09.0 |
+| 19 | FM-12.0 | Agent delegation and durable jobs | Intelligence | Requires extension | target | FM-07.0, FM-08.0, FM-09.0 |
+| 20 | FM-13.0 | Research providers and connectors | Knowledge | Requires extension | target | FM-03.0, FM-05.0 |
+| 21 | FM-14.0 | Personal library | Knowledge | Architectural conflict | target | FM-02.0, FM-07.0 |
+| 22 | FM-15.0 | Firm library | Knowledge | Requires extension | target | FM-02.0, FM-07.0 |
+| 23 | FM-16.0 | Horizon scanning | Legal knowledge | Requires extension | target | FM-03.0, FM-03.1, FM-11.0 |
+| 24 | FM-17.0 | Matter, procedural, and drafting intelligence workflows | Intelligence | Requires extension | target | FM-05.0, FM-06.0, FM-07.0, FM-08.0, FM-09.0, FM-10.0, FM-11.0, FM-12.0 |
+| 25 | FM-17.4 | Contract intelligence workflow | Intelligence | Requires extension | target | FM-10.0, FM-17.0 |
+| 26 | FM-18.0 | Review Tables v2 | Workbench | Partially implemented | target | FM-07.0, FM-12.0 |
+| 27 | FM-19.0 | Dynamic editor adapter registry and external editors | Extensibility | Partially implemented | target | FM-01.1, FM-02.0 |
+| 28 | FM-20.0 | Intake, conflict check, routing | Workbench | Architecture supported | target | FM-02.0, FM-09.0, FM-11.0 |
+| 29 | FM-21.0 | Browser capture and authority ingestion | Knowledge | Partially implemented | target | FM-02.0, FM-05.0 |
+| 30 | FM-22.0 | MCP/CLI/tool-loadout completion | Surfaces | Partially implemented | target | FM-01.2 |
+| 31 | FM-23.0 | Evals | Quality | Requires extension | deferred | FM-17.0, FM-17.4 |
+| 32 | FM-24.0 | Packaging and installer | Release | Requires extension | deferred | FM-23.0 |
+| 33 | FM-25.0 | LAN/SMB multi-PC acceptance | Release | Requires extension | deferred | FM-24.0 |
+| 34 | FM-26.0 | External office editors/add-ins | Extensibility | Requires extension | deferred | FM-19.0 |
+| 35 | FM-27.0 | Release/CI gate | Release | Requires extension | target | FM-24.0, FM-25.0, FM-26.0 |
+| 36 | FM-28.0 | Shared Spaces and Collaboration | Deferred integration | Requires extension | deferred | FM-02.0, FM-11.0, FM-15.0 |
 
 # Foundational Corrections
 
@@ -199,25 +200,40 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 **Intent:** Remove the matter_id NOT NULL assumption blocking personal, firm, and legal-source libraries.
 **Harvey signal:** Vault / Spaces / Knowledge - local libraries with explicit provenance.
 
-## FM-03.0 — Legal sources, sections, rules
+## FM-03.0 — Statutory sources, provisions, rules
 
 **Sequence:** 9 · **Tier:** Legal foundation · **Readiness:** Requires extension · **Status:** target
 **Prerequisites:** FM-02.0
-**Owner:** legal-sources
-**Public contract:** legalSource.register; legalSource.sign; legalSource.list/get; legalSource.rules; legalSource.diff; legalSource.resolve
-**State ownership:** legal-sources owns sources, sections, rules, versions, diffs; documents owns legal-source bytes
-**Surfaces:** UI source library, CLI, MCP, agent read, owner-only write/sign
-**Verification:** one rulebook yields jurisdiction, procedure, pleading, presentation, limitation rules; two consumers use same ruleId/sourceSha256; effective-date filtering and conflict finding; source update diff retains old version; npm run check green
-**Decisions:** D-11, D-12, D-13, D-17, D-18, D-19
-**Architecture:** [§9 legal knowledge model](architecture.md#9-legal-knowledge-model) · [§108 citationref](architecture.md#108-citationref) · [§16 security and authority](architecture.md#16-security-and-authority)
+**Owner:** statutes
+**Public contract:** statute.register; statute.attest; statute.attestBatch; statute.ingestOfficial; statute.supersede; statute.list/get; statute.rules; statute.checkPins; statute.diff; statute.impact
+**State ownership:** statutes owns acts, regulations, court rules, provisions, rules, versions, attestations, provenance, diffs; documents owns statutory bytes
+**Surfaces:** UI statutes library, CLI, MCP, agent read, owner-only write/attest
+**Verification:** one statute yields jurisdiction, procedure, pleading, presentation, limitation rules; two consumers use the same ruleId/sourceSha256; gazette and portal provenance resolve without owner attestation; unverified never resolves; statute update never blanks the source and reports a pending update; statute.diff and statute.impact report affected rules for horizon scanning; npm run check green
+**Decisions:** D-11, D-12, D-13, D-17, D-18, D-19, D-54
+**Architecture:** [§9 legal knowledge model](architecture.md#9-legal-knowledge-model) · [§96 versioning and horizon scanning](architecture.md#96-versioning-and-horizon-scanning) · [§16 security and authority](architecture.md#16-security-and-authority)
 **Spec:** [FM-03.0](../specs/FM-03.0.md)
-**Intent:** Replace flat legal_authorities with signed, effective-dated, multi-consumer sources.
-**Harvey signal:** Knowledge / Horizon Scanning - inspectable signed law instead of opaque retrieval.
+**Intent:** Attested, effective-dated statutes and provisions whose changes can be diffed and scoped to affected rules.
+**Harvey signal:** Knowledge / Horizon Scanning - inspectable attested statutes and diffs instead of opaque retrieval.
+
+## FM-03.1 — Case law, citations, treatment
+
+**Sequence:** 10 · **Tier:** Legal foundation · **Readiness:** Requires extension · **Status:** target
+**Prerequisites:** FM-02.0
+**Owner:** case-law
+**Public contract:** caseAuthority.register; caseAuthority.attest; caseAuthority.attestBatch; caseAuthority.ingestOfficial; caseAuthority.recordTreatment; caseAuthority.supersede; caseAuthority.list/get; caseAuthority.resolve; caseAuthority.citations; caseAuthority.checkPins
+**State ownership:** case-law owns judgments, orders, paragraph text, citations, treatment, attestations, provenance; documents owns judgment bytes
+**Surfaces:** UI case law library, CLI, MCP, agent read, owner-only write/attest
+**Verification:** binding judgment is tier 2, persuasive is tier 7; overruling closes the effective window and stops resolution; treatment is append-only and never rewrites judgment text; citations are stored as recorded text and resolved across no other store; reporter and court provenance resolve without owner attestation; unverified never resolves; npm run check green
+**Decisions:** D-11, D-13, D-17, D-19, D-54
+**Architecture:** [§9 legal knowledge model](architecture.md#9-legal-knowledge-model) · [§95 precedence](architecture.md#95-precedence) · [§108 citationref](architecture.md#108-citationref) · [§16 security and authority](architecture.md#16-security-and-authority)
+**Spec:** [FM-03.1](../specs/FM-03.1.md)
+**Intent:** Attested judgments with a recorded citation graph and append-only treatment that closes overruled authority.
+**Harvey signal:** Knowledge / Legal Work - precedent that records when it stopped binding.
 
 ## FM-04.0 — Proceedings and legal-context resolution
 
-**Sequence:** 10 · **Tier:** Legal foundation · **Readiness:** Requires extension · **Status:** target
-**Prerequisites:** FM-02.0, FM-03.0
+**Sequence:** 11 · **Tier:** Legal foundation · **Readiness:** Requires extension · **Status:** target
+**Prerequisites:** FM-02.0, FM-03.0, FM-03.1
 **Owner:** matters, context
 **Public contract:** proceeding.create/update/list; matter.resolveContext; matter.setLegalContext (owner-only); matter.proposeLegalContext (agent)
 **State ownership:** matters owns proceedings and matter legal context; context owns resolution and assemblies
@@ -231,7 +247,7 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 
 ## FM-05.0 — Context assembler and CitationRef bundle
 
-**Sequence:** 11 · **Tier:** Context foundation · **Readiness:** Requires extension · **Status:** target
+**Sequence:** 12 · **Tier:** Context foundation · **Readiness:** Requires extension · **Status:** target
 **Prerequisites:** FM-03.0, FM-04.0
 **Owner:** context
 **Public contract:** context.assemble; context.explain; context.citations
@@ -246,7 +262,7 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 
 ## FM-06.0 — Structured memory completion
 
-**Sequence:** 12 · **Tier:** Context foundation · **Readiness:** Partially implemented · **Status:** target
+**Sequence:** 13 · **Tier:** Context foundation · **Readiness:** Partially implemented · **Status:** target
 **Prerequisites:** FM-05.0
 **Owner:** memory
 **Public contract:** memory.propose; memory.list; memory.promote; memory.supersede
@@ -261,7 +277,7 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 
 ## FM-07.0 — Document processing, OCR, knowledge retrieval
 
-**Sequence:** 13 · **Tier:** Knowledge foundation · **Readiness:** Partially implemented · **Status:** target
+**Sequence:** 14 · **Tier:** Knowledge foundation · **Readiness:** Partially implemented · **Status:** target
 **Prerequisites:** FM-02.0, FM-05.0
 **Owner:** documents, knowledge
 **Public contract:** document.processor port; knowledge.retrieval adapter; knowledge.index/query/status/remove
@@ -276,7 +292,7 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 
 ## FM-08.0 — Skills catalogue and extension skill roots
 
-**Sequence:** 14 · **Tier:** Extension foundation · **Readiness:** Partially implemented · **Status:** target
+**Sequence:** 15 · **Tier:** Extension foundation · **Readiness:** Partially implemented · **Status:** target
 **Prerequisites:** FM-01.1
 **Owner:** skills, runtime
 **Public contract:** skill.list; skill.describe; skill.read; skill.audit
@@ -293,7 +309,7 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 
 ## FM-09.0 — Workflow engine
 
-**Sequence:** 15 · **Tier:** Orchestration foundation · **Readiness:** Requires extension · **Status:** target
+**Sequence:** 16 · **Tier:** Orchestration foundation · **Readiness:** Requires extension · **Status:** target
 **Prerequisites:** FM-01.2, FM-08.0
 **Owner:** workflows
 **Public contract:** workflow.define; workflow.publish; workflow.start; workflow.advance; workflow.complete; workflow.cancel; workflow.get; workflow.list
@@ -308,7 +324,7 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 
 ## FM-10.0 — Procedures and presentation profiles
 
-**Sequence:** 16 · **Tier:** Legal orchestration · **Readiness:** Requires extension · **Status:** target
+**Sequence:** 17 · **Tier:** Legal orchestration · **Readiness:** Requires extension · **Status:** target
 **Prerequisites:** FM-03.0, FM-04.0, FM-09.0
 **Owner:** procedures, editor
 **Public contract:** procedure.define; procedure.import; procedure.list; procedure.get; presentation.get; presentation.apply
@@ -323,7 +339,7 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 
 ## FM-11.0 — Review Inbox
 
-**Sequence:** 17 · **Tier:** Workbench · **Readiness:** Requires extension · **Status:** target
+**Sequence:** 18 · **Tier:** Workbench · **Readiness:** Requires extension · **Status:** target
 **Prerequisites:** FM-00.4, FM-09.0
 **Owner:** review-inbox
 **Public contract:** inbox.list; inbox.count; inbox.dismiss; inbox.snooze
@@ -340,7 +356,7 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 
 ## FM-12.0 — Agent delegation and durable jobs
 
-**Sequence:** 18 · **Tier:** Intelligence · **Readiness:** Requires extension · **Status:** target
+**Sequence:** 19 · **Tier:** Intelligence · **Readiness:** Requires extension · **Status:** target
 **Prerequisites:** FM-07.0, FM-08.0, FM-09.0
 **Owner:** agents, jobs
 **Public contract:** agent.delegate; delegation state; durable job kind
@@ -355,7 +371,7 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 
 ## FM-13.0 — Research providers and connectors
 
-**Sequence:** 19 · **Tier:** Knowledge · **Readiness:** Requires extension · **Status:** target
+**Sequence:** 20 · **Tier:** Knowledge · **Readiness:** Requires extension · **Status:** target
 **Prerequisites:** FM-03.0, FM-05.0
 **Owner:** research, connectors, plugin-host
 **Public contract:** research.search; research.fetch; provider.list; provider.route
@@ -370,7 +386,7 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 
 ## FM-14.0 — Personal library
 
-**Sequence:** 20 · **Tier:** Knowledge · **Readiness:** Architectural conflict · **Status:** target
+**Sequence:** 21 · **Tier:** Knowledge · **Readiness:** Architectural conflict · **Status:** target
 **Prerequisites:** FM-02.0, FM-07.0
 **Owner:** documents, knowledge
 **Public contract:** personal-scope document operations; personal-scope knowledge operations; share-to-matter
@@ -385,7 +401,7 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 
 ## FM-15.0 — Firm library
 
-**Sequence:** 21 · **Tier:** Knowledge · **Readiness:** Requires extension · **Status:** target
+**Sequence:** 22 · **Tier:** Knowledge · **Readiness:** Requires extension · **Status:** target
 **Prerequisites:** FM-02.0, FM-07.0
 **Owner:** documents, knowledge, context
 **Public contract:** firm-scope document operations; firm-scope knowledge operations
@@ -400,13 +416,13 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 
 ## FM-16.0 — Horizon scanning
 
-**Sequence:** 22 · **Tier:** Legal knowledge · **Readiness:** Requires extension · **Status:** target
-**Prerequisites:** FM-03.0, FM-11.0
-**Owner:** legal-sources, review-inbox
-**Public contract:** legalSource.sync; legalSource.diff; legalSource.impact; legalSource.signOff; inbox.*
-**State ownership:** legal-sources owns versions, diffs, impact; review-inbox owns per-user state; running instances pin old versions
+**Sequence:** 23 · **Tier:** Legal knowledge · **Readiness:** Requires extension · **Status:** target
+**Prerequisites:** FM-03.0, FM-03.1, FM-11.0
+**Owner:** statutes, case-law, review-inbox
+**Public contract:** statute.sync; statute.impact; caseAuthority.sync; caseAuthority.impact; inbox.*
+**State ownership:** statutes owns statutory versions, diffs, impact; case-law owns judicial versions, diffs, impact; review-inbox owns per-user state; running instances pin old versions
 **Surfaces:** UI change feed/affected matters, CLI, MCP, agent
-**Verification:** rule update affects matching matter; inbox item created and owner signs off; running instance pinned to old version; audit records change; npm run check green
+**Verification:** statute or judgment update affects matching matter; inbox item created and owner signs off; running instance pinned to old version; audit records change; npm run check green
 **Decisions:** D-17, D-19, D-43
 **Architecture:** [§96 versioning and horizon scanning](architecture.md#96-versioning-and-horizon-scanning) · [§95 precedence](architecture.md#95-precedence) · [§15 review inbox](architecture.md#15-review-inbox)
 **Spec:** [FM-16.0](../specs/FM-16.0.md)
@@ -415,7 +431,7 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 
 ## FM-17.0 — Matter, procedural, and drafting intelligence workflows
 
-**Sequence:** 23 · **Tier:** Intelligence · **Readiness:** Requires extension · **Status:** target
+**Sequence:** 24 · **Tier:** Intelligence · **Readiness:** Requires extension · **Status:** target
 **Prerequisites:** FM-05.0, FM-06.0, FM-07.0, FM-08.0, FM-09.0, FM-10.0, FM-11.0, FM-12.0
 **Owner:** workflows, memory, review-tables, documents, procedures, verification
 **Public contract:** workflow capabilities; no new engine; owned feature contracts per step
@@ -430,7 +446,7 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 
 ## FM-17.4 — Contract intelligence workflow
 
-**Sequence:** 24 · **Tier:** Intelligence · **Readiness:** Requires extension · **Status:** target
+**Sequence:** 25 · **Tier:** Intelligence · **Readiness:** Requires extension · **Status:** target
 **Prerequisites:** FM-10.0, FM-17.0
 **Owner:** workflows, review-tables, documents, practice
 **Public contract:** contract review/drafting capabilities; reviewTable.schema; practiceArea.config; document fork/merge
@@ -445,7 +461,7 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 
 ## FM-18.0 — Review Tables v2
 
-**Sequence:** 25 · **Tier:** Workbench · **Readiness:** Partially implemented · **Status:** target
+**Sequence:** 26 · **Tier:** Workbench · **Readiness:** Partially implemented · **Status:** target
 **Prerequisites:** FM-07.0, FM-12.0
 **Owner:** review-tables
 **Public contract:** reviewTable.*; reviewTable.schema
@@ -460,7 +476,7 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 
 ## FM-19.0 — Dynamic editor adapter registry and external editors
 
-**Sequence:** 26 · **Tier:** Extensibility · **Readiness:** Partially implemented · **Status:** target
+**Sequence:** 27 · **Tier:** Extensibility · **Readiness:** Partially implemented · **Status:** target
 **Prerequisites:** FM-01.1, FM-02.0
 **Owner:** editor, documents, Electron host
 **Public contract:** editor.*; EditorAdapterRegistry; rendererKind/hostProtocol/availability
@@ -475,7 +491,7 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 
 ## FM-20.0 — Intake, conflict check, routing
 
-**Sequence:** 27 · **Tier:** Workbench · **Readiness:** Architecture supported · **Status:** target
+**Sequence:** 28 · **Tier:** Workbench · **Readiness:** Architecture supported · **Status:** target
 **Prerequisites:** FM-02.0, FM-09.0, FM-11.0
 **Owner:** intake, clients, parties, matters, review-inbox
 **Public contract:** intake.*; conflict-check read contract
@@ -490,7 +506,7 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 
 ## FM-21.0 — Browser capture and authority ingestion
 
-**Sequence:** 28 · **Tier:** Knowledge · **Readiness:** Partially implemented · **Status:** target
+**Sequence:** 29 · **Tier:** Knowledge · **Readiness:** Partially implemented · **Status:** target
 **Prerequisites:** FM-02.0, FM-05.0
 **Owner:** research, documents, desktop browser
 **Public contract:** document.register; citation capture; CitationRef
@@ -505,7 +521,7 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 
 ## FM-22.0 — MCP/CLI/tool-loadout completion
 
-**Sequence:** 29 · **Tier:** Surfaces · **Readiness:** Partially implemented · **Status:** target
+**Sequence:** 30 · **Tier:** Surfaces · **Readiness:** Partially implemented · **Status:** target
 **Prerequisites:** FM-01.2
 **Owner:** src/mcp, src/cli, src/transport, desktop client
 **Public contract:** generated MCP safe tools; capability_search/describe/execute; CLI aliases or mvryks call; expandTools loadout audit
@@ -522,7 +538,7 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 
 ## FM-23.0 — Evals
 
-**Sequence:** 30 · **Tier:** Quality · **Readiness:** Requires extension · **Status:** deferred
+**Sequence:** 31 · **Tier:** Quality · **Readiness:** Requires extension · **Status:** deferred
 **Prerequisites:** FM-17.0, FM-17.4
 **Owner:** evals
 **Public contract:** eval.* (target); datasets and scoring
@@ -537,7 +553,7 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 
 ## FM-24.0 — Packaging and installer
 
-**Sequence:** 31 · **Tier:** Release · **Readiness:** Requires extension · **Status:** deferred
+**Sequence:** 32 · **Tier:** Release · **Readiness:** Requires extension · **Status:** deferred
 **Prerequisites:** FM-23.0
 **Owner:** release/packaging
 **Public contract:** packaging/install and upgrade commands
@@ -552,7 +568,7 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 
 ## FM-25.0 — LAN/SMB multi-PC acceptance
 
-**Sequence:** 32 · **Tier:** Release · **Readiness:** Requires extension · **Status:** deferred
+**Sequence:** 33 · **Tier:** Release · **Readiness:** Requires extension · **Status:** deferred
 **Prerequisites:** FM-24.0
 **Owner:** release/transport
 **Public contract:** LAN access and SMB document access configuration
@@ -567,7 +583,7 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 
 ## FM-26.0 — External office editors/add-ins
 
-**Sequence:** 33 · **Tier:** Extensibility · **Readiness:** Requires extension · **Status:** deferred
+**Sequence:** 34 · **Tier:** Extensibility · **Readiness:** Requires extension · **Status:** deferred
 **Prerequisites:** FM-19.0
 **Owner:** editor
 **Public contract:** external adapter contract; consent and save-back with hash/approval
@@ -582,7 +598,7 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 
 ## FM-27.0 — Release/CI gate
 
-**Sequence:** 34 · **Tier:** Release · **Readiness:** Requires extension · **Status:** target
+**Sequence:** 35 · **Tier:** Release · **Readiness:** Requires extension · **Status:** target
 **Prerequisites:** FM-24.0, FM-25.0, FM-26.0
 **Owner:** CI/release
 **Public contract:** npm run check; npm run test:e2e; packaged run
@@ -597,7 +613,7 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 
 ## FM-28.0 — Shared Spaces and Collaboration
 
-**Sequence:** 35 · **Tier:** Deferred integration · **Readiness:** Requires extension · **Status:** deferred
+**Sequence:** 36 · **Tier:** Deferred integration · **Readiness:** Requires extension · **Status:** deferred
 **Prerequisites:** FM-02.0, FM-11.0, FM-15.0
 **Owner:** spaces
 **Public contract:** space.create/list/get/addMember/removeMember (when built); reads documents/threads/review-tables through public contracts

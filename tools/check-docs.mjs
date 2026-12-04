@@ -5,7 +5,7 @@
  * Checks the docs restructure, not product code:
  *  - feature-map.md and feature-map.json agree on FM IDs, sequence, prereqs
  *  - every FM card has the required fields and links
- *  - every Decision ID exists in the architecture index and decision history
+ *  - every Decision ID exists in the architecture index and decision record
  *  - every architecture section link resolves to a real heading
  *  - no legacy filenames or stale phase labels remain
  *  - AGENTS.md stays two lines
@@ -55,7 +55,7 @@ const requiredFiles = [
   "docs/architecture/feature-map.md",
   "docs/architecture/feature-map.json",
   "docs/architecture/exceptions.md",
-  "docs/architecture/history/decisions.md",
+  "docs/architecture/decisions.md",
   "docs/architecture/history/exploration-report.md",
   "docs/specs/README.md",
   "docs/tech-stack.md",
@@ -80,7 +80,7 @@ for (const file of legacyFiles) {
 const architecturePath = path.join(architectureDir, "architecture.md")
 const featureMapPath = path.join(architectureDir, "feature-map.md")
 const featureMapJsonPath = path.join(architectureDir, "feature-map.json")
-const decisionsPath = path.join(architectureDir, "history", "decisions.md")
+const decisionsPath = path.join(architectureDir, "decisions.md")
 
 const architecture = existsSync(architecturePath) ? read(architecturePath) : ""
 const featureMap = existsSync(featureMapPath) ? read(featureMapPath) : ""
@@ -108,7 +108,7 @@ if (architectureDecisionIds.size !== 57) {
   fail(`expected 57 Decision IDs in the architecture index; found ${architectureDecisionIds.size}`)
 }
 if (historyDecisionIds.size !== 57) {
-  fail(`expected 57 Decision IDs in the decision history; found ${historyDecisionIds.size}`)
+  fail(`expected 57 Decision IDs in the decision record; found ${historyDecisionIds.size}`)
 }
 
 let featureMapJson = null

@@ -7,7 +7,7 @@
 
 - [`architecture.md`](architecture.md) — the only normative architecture
 - [`feature-map.md`](feature-map.md) — execution order and ownership index
-- [`history/decisions.md`](history/decisions.md) — optional decision reasoning
+- [`decisions.md`](decisions.md) — accepted decision reasoning (required for the decisions a spec cites)
 
 > **Rule:** An exception is not a preference, a shortcut, or a new pattern. It is an explicitly approved, evidence-backed deviation from a named invariant, with an owner, a scope, and an expiry or a permanent adoption decision.
 
@@ -95,7 +95,7 @@ The following are the default “no” list. Any proposal that adds one of these
 |---|---|---|
 | **Temporary** | Needed for a migration, pilot, or vendor constraint; expected to be removed. | Fixed expiry date; mandatory review |
 | **Conditional** | Valid only under a named condition (e.g., offline deployment, specific court integration). | Reviewed when condition changes |
-| **Permanent** | The owner decides the exception is the new architecture. | Must update the decision history and `architecture.md`; exception closes as “adopted” |
+| **Permanent** | The owner decides the exception is the new architecture. | Must update the decision record and `architecture.md`; exception closes as “adopted” |
 
 Permanent exceptions are not “exceptions” after adoption; they become decisions. The exception record remains as history.
 
@@ -172,7 +172,7 @@ An exception missing any required field is **not approved**.
 
 6. **Review/close**
    - At expiry, review: remove, renew, or adopt.
-   - If adopted, update the decision history and `architecture.md`; set status `Adopted`.
+   - If adopted, update the decision record and `architecture.md`; set status `Adopted`.
    - If no longer needed, remove the exception path and set `Expired`.
 
 ---
@@ -194,7 +194,7 @@ Recommended later:
   - an approved Temporary/Conditional exception lacks owner/date/expiry;
   - an exception references an unknown decision;
   - an exception is referenced in code but not in the register;
-  - a permanent exception has not updated the decision history.
+  - a permanent exception has not updated the decision record.
 
 Enforcement must not become a second architecture. It exists to keep exceptions visible.
 
@@ -304,7 +304,7 @@ A reconciliation review covered the read-only Effect audit and the Dune ownershi
 
 **Result:** no architecture exceptions are required.
 
-The findings were handled as normal decision refinements recorded in `history/decisions.md` under `D-46`–`D-57`:
+The findings were handled as normal decision refinements recorded in `decisions.md` under `D-46`–`D-57`:
 
 - feature-specific handler requirements (`D-46`);
 - feature-owned DTOs (`D-47`);
@@ -328,12 +328,12 @@ None of these adds a second authority, registry, workflow engine, agent runtime,
 
 If a future implementation of any decision requires one of the protected duplications in §3, it must reopen this register and obtain owner approval before implementation.
 
-## 13. Relationship to Decision History and the Architecture
+## 13. Relationship to the Decision Record and the Architecture
 
-- `history/decisions.md` records **normal accepted decisions**.
+- `decisions.md` records **normal accepted decisions**.
 - `exceptions.md` records **approved deviations** from those decisions or invariants.
 - An exception may temporarily override a decision; it does not silently rewrite it.
-- A permanent exception must update the decision history and `architecture.md`, then close as `Adopted`.
+- A permanent exception must update the decision record and `architecture.md`, then close as `Adopted`.
 - An exception without a decision link is invalid.
 
 ---
@@ -352,4 +352,4 @@ Before approving any exception, the owner should confirm:
 - [ ] Migration and rollback are defined.
 - [ ] Checks/tests enforce the boundary.
 - [ ] Expiry/review is set unless permanent.
-- [ ] The decision history and `architecture.md` are updated if permanent.
+- [ ] The decision record and `architecture.md` are updated if permanent.

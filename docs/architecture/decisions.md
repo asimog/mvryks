@@ -1,25 +1,26 @@
-# Maverick — Decision History
+# Maverick — Decisions
 
 **Date:** 2026-12-03  
-**Status:** Optional history. Not normative and not required reading.  
-**Purpose:** Preserve the reasoning behind accepted decisions `D-01`–`D-57`: final answer, alternatives, trade-offs, evidence, consequences, and reopen conditions.  
-**Normative architecture:** [`../architecture.md`](../architecture.md)  
-**Execution order:** [`../feature-map.md`](../feature-map.md)  
-**Deviations:** [`../exceptions.md`](../exceptions.md)  
-**Evidence:** [`exploration-report.md`](exploration-report.md)
+**Status:** Current. Required reading for any session implementing an FM item derived from these decisions.  
+**Purpose:** Record the reasoning behind accepted decisions `D-01`–`D-57`: final answer, alternatives, trade-offs, evidence, consequences, and reopen conditions.  
+**Normative architecture:** [`architecture.md`](architecture.md)  
+**Execution order:** [`feature-map.md`](feature-map.md)  
+**Deviations:** [`exceptions.md`](exceptions.md)  
+**Evidence:** [`history/exploration-report.md`](history/exploration-report.md)
 
-> This is a historical record. The architecture is the only authority. If a spec depends on a fact here, restate it in the spec. A proposal that conflicts with an accepted decision is either wrong or requires an approved architecture exception.
+> The architecture is the only authority. A decision records why a rule exists; the architecture states the rule. A proposal that conflicts with an accepted decision is either wrong or requires an approved architecture exception.
 
 ---
 
-## How to Use This History
+## How to Use These Decisions
 
+- **Before implementing an FM item, read every decision its spec lists.** The spec restates the binding rule; the decision explains why the rule exists, which alternatives were rejected, and what would justify reopening it. Implement the restated rule, and use the decision when the spec is silent or when a proposed change would contradict it.
 - **Accepted** means the decision was adopted into the architecture.
 - **Superseded** means a later accepted decision replaced it.
 - **Reopen only if** states the concrete conditions that justify revisiting the decision.
 - Do not reopen a decision merely because another pattern is fashionable.
-- If a proposal needs to violate an invariant, use [`../exceptions.md`](../exceptions.md).
-- If implementation still needs this reasoning, restate the needed fact in the architecture or the spec; this history may go stale.
+- If a proposal needs to violate an invariant, use [`exceptions.md`](exceptions.md).
+- If a decision's evidence has gone stale, the rule still holds through the architecture; the spec restates the fact the implementer needs.
 
 ---
 
@@ -1417,4 +1418,4 @@ These decisions are mutually consistent:
 - Feature-platform completion precedes treating the archived baseline as historical (D-56).
 - Central files are split only where ownership is mixed (D-57).
 
-Any proposal that adds a second registry, workflow engine, agent runtime, SQLite owner, document byte authority, or hardcoded legal taxonomy contradicts these decisions and requires an approved exception under [`../exceptions.md`](../exceptions.md).
+Any proposal that adds a second registry, workflow engine, agent runtime, SQLite owner, document byte authority, or hardcoded legal taxonomy contradicts these decisions and requires an approved exception under [`exceptions.md`](exceptions.md).

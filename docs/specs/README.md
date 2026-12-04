@@ -2,7 +2,7 @@
 
 **Status:** Convention. One spec pack per FM item, written when that item is next to implement.
 
-A spec pack is the only implementation input for its item. It must be self-contained: Plan Mode must be able to produce the task list without reading the full architecture corpus or the optional history.
+A spec pack is the implementation input for its item. Plan Mode must be able to produce the task list from it without reading the full architecture corpus or the optional history. The implementing agent must also read every decision entry the spec cites in [`../architecture/decisions.md`](../architecture/decisions.md) before writing code.
 
 ## Naming
 
@@ -12,7 +12,7 @@ A spec pack is the only implementation input for its item. It must be self-conta
 
 1. **Title, owner, readiness, prerequisites, and baseline commit/date.**
 2. **Dune boundary and feature ownership.** What this item owns, what it consumes, and which boundary must not move.
-3. **Decision IDs and canonical section links.** Traceability tags only. A spec that needs a rule from the architecture restates the rule locally.
+3. **Decision IDs and canonical section links.** List every decision the item was derived from. The implementing agent must read those entries in `decisions.md`. A spec that needs a rule from the architecture restates the rule locally.
 4. **Capabilities/contracts, permissions, state ownership.** Exact names, owner-only/agent rules, and which feature writes which state.
 5. **UI/CLI/MCP/agent exposure.** Every surface, including denial paths.
 6. **Exact source files to inspect/change.** Real paths from the repository.
@@ -25,7 +25,7 @@ A spec pack is the only implementation input for its item. It must be self-conta
 - **Record the baseline.** Each spec must name the commit or date it was written against. The implementing session must re-check that baseline before starting; if material files changed, update the spec first.
 - The architecture owns invariants and contracts; the spec owns implementation detail.
 - Do not copy whole architecture sections. Quote only the rule the implementer needs, then link.
-- Do not require the decision history. If a historical fact matters, restate it.
+- **The cited decisions are required reading.** Name every decision the item was derived from; before starting, the implementing agent must read those entries in [`../architecture/decisions.md`](../architecture/decisions.md). The spec still restates the rule it needs, but it does not replace the decision reasoning.
 - Do not include implementation that belongs to another FM item. Link to that item's spec instead.
 - Every capability named here must have one owner and one handler.
 - The spec must end with a verification list that proves the boundary, not only the happy path.

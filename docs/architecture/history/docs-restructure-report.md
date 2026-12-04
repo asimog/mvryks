@@ -123,3 +123,7 @@ Documentation-process decisions left open:
 ## 6. Next Session Input
 
 Implement `FM-00.1` from `docs/specs/FM-00.1.md`. The spec is the only implementation input. After implementation, verify the generated counts, update the snapshot tests, and run `npm run check` + `npm run check:docs`. Then author the next spec pack for the next item in sequence.
+
+## 7. Later Change — Decision Record (2026-12-04)
+
+The decision register moved from `docs/architecture/history/decisions.md` to `docs/architecture/decisions.md`. It is no longer optional history: an agent implementing a spec must read the entries for the decisions that spec cites. The "optional history" wording in this report describes the 2026-12-03 restructure only.

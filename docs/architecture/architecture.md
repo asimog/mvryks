@@ -4,7 +4,7 @@
 **Adopted:** 2026-12-03.
 **Execution order:** [`feature-map.md`](feature-map.md) · **Machine index:** [`feature-map.json`](feature-map.json)
 **Deviations:** [`exceptions.md`](exceptions.md) · **Technology choices:** [`../tech-stack.md`](../tech-stack.md)
-**History (optional, non-normative):** [`history/decisions.md`](history/decisions.md) · [`history/exploration-report.md`](history/exploration-report.md)
+**Decisions (required for the decisions a spec cites):** [`decisions.md`](decisions.md) · **History (optional, non-normative):** [`history/exploration-report.md`](history/exploration-report.md)
 
 > Dune governs this architecture. Ousterhout, Clean Architecture, and Effect are not competing doctrines. Where this document and code disagree, this document defines the target; the feature map defines migration order. A deviation from an invariant requires an approved entry in `exceptions.md`.
 
@@ -19,11 +19,12 @@ Every field has exactly one home. Do not restate a rule in another document; lin
 | Invariants, ownership, contracts, legal model, security, enforcement | this document |
 | Sequence, tier, readiness, prerequisites, owner index, public contract index, state index, surfaces, verification | [`feature-map.md`](feature-map.md) + [`feature-map.json`](feature-map.json) |
 | Implementation detail for one FM item | `docs/specs/FM-XX.Y.md` |
-| Evidence, alternatives, historical findings, superseded reasoning | [`history/`](history/) (never required reading) |
+| Accepted decision reasoning, alternatives, reopen conditions | [`decisions.md`](decisions.md) (read the entries the spec cites) |
+| Evidence, historical findings, superseded reasoning | [`history/`](history/) (never required reading) |
 | Technology and library choices | [`../tech-stack.md`](../tech-stack.md) |
 | Approved deviations | [`exceptions.md`](exceptions.md) |
 
-Decision IDs (`D-xx`) are traceability tags only. The reasoning history is optional. If a spec needs a fact from history, restate that fact in the spec.
+Decision IDs (`D-xx`) are traceability tags into [`decisions.md`](decisions.md). An agent implementing a spec must read the entries for the decisions that spec cites before writing code. The spec restates the rule it needs; if a spec needs a fact from history, restate that fact in the spec.
 
 ---
 
@@ -484,7 +485,7 @@ Built-in adapters (viewer/editor/document processors/knowledge local) register t
 
 ### 8.6 Exceptions
 
-No deviation from the invariants or an accepted decision is valid by chat, code comment, or prompt. An exception must be recorded in [`exceptions.md`](exceptions.md) with the invariant/decision affected, evidence, alternatives, blast radius, migration/rollback, owner approval, expiry/review, and check/test changes. An exception that becomes permanent updates this architecture and the decision history, then closes as adopted.
+No deviation from the invariants or an accepted decision is valid by chat, code comment, or prompt. An exception must be recorded in [`exceptions.md`](exceptions.md) with the invariant/decision affected, evidence, alternatives, blast radius, migration/rollback, owner approval, expiry/review, and check/test changes. An exception that becomes permanent updates this architecture and the decision record, then closes as adopted.
 
 ---
 
@@ -1419,7 +1420,7 @@ Definition of done for a capability:
 
 ## 22. Decision Traceability
 
-Decision IDs are tags. They do not need to be read to implement an item. The full historical reasoning is optional at [`history/decisions.md`](history/decisions.md).
+Decision IDs are tags, but they are not optional reading. Before implementing an item, the agent must read the entries in [`decisions.md`](decisions.md) for every decision the item's spec cites. The spec restates the rule it needs; the entry supplies the reasoning, rejected alternatives, and reopen conditions.
 
 | ID | Topic |
 |---|---|

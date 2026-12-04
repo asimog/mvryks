@@ -5,19 +5,19 @@
 ## Read in this order
 
 1. **[`architecture.md`](architecture.md)** — the only normative architecture: Dune doctrine, ownership, contracts, legal knowledge, agents, workflows, memory, documents, security, enforcement, testing.
-2. **[`feature-map.md`](feature-map.md)** — the human index: sequence, tier, readiness, prerequisites, owner, public contract, state ownership, surfaces, verification, decision tags, architecture links, spec link.
-3. **[`feature-map.json`](feature-map.json)** — the generated machine index for Plan Mode and coding agents; canonical items live in [`feature-map.source.json`](feature-map.source.json).
-4. **[`exceptions.md`](exceptions.md)** — the only valid mechanism for a controlled deviation from an invariant or accepted decision.
-5. **[`../tech-stack.md`](../tech-stack.md)** — technology stack and Effect TS v4 conventions.
+2. **[`decisions.md`](decisions.md)** — accepted decision reasoning (`D-01`–`D-57`). Required reading for the decisions a spec cites.
+3. **[`feature-map.md`](feature-map.md)** — the human index: sequence, tier, readiness, prerequisites, owner, public contract, state ownership, surfaces, verification, decision tags, architecture links, spec link.
+4. **[`feature-map.json`](feature-map.json)** — the generated machine index for Plan Mode and coding agents; canonical items live in [`feature-map.source.json`](feature-map.source.json).
+5. **[`exceptions.md`](exceptions.md)** — the only valid mechanism for a controlled deviation from an invariant or accepted decision.
+6. **[`../tech-stack.md`](../tech-stack.md)** — technology stack and Effect TS v4 conventions.
 
 ## Spec packs
 
-Each FM item gets one self-contained spec pack in [`../specs/`](../specs/), written when the item is next to implement. The spec pack is the only implementation input for that item. It restates the facts Plan Mode needs so the full architecture corpus is not required reading. See [`../specs/README.md`](../specs/README.md).
+Each FM item gets one self-contained spec pack in [`../specs/`](../specs/), written when the item is next to implement. The spec pack is the implementation input for Plan Mode: it restates the facts Plan Mode needs and names the decisions the item was derived from. Before writing code, the implementing agent must read every decision entry the spec cites in [`decisions.md`](decisions.md). See [`../specs/README.md`](../specs/README.md).
 
 ## Optional history
 
 - [`history/exploration-report.md`](history/exploration-report.md) — evidence, inventory, verified defects, scenarios, unresolved questions.
-- [`history/decisions.md`](history/decisions.md) — accepted decision reasoning (`D-01`–`D-57`).
 - [`history/docs-restructure-report.md`](history/docs-restructure-report.md) — restructure and drift snapshot.
 
 History is not required reading and is never normative. If a spec needs a fact from history, restate it in the spec.
@@ -25,6 +25,7 @@ History is not required reading and is never normative. If a spec needs a fact f
 ## Rules
 
 - The architecture defines invariants, ownership, contracts, and enforcement.
+- The decision record explains the accepted decisions; the implementing agent reads the entries its spec cites.
 - The feature map defines order, readiness, prerequisites, and the ownership index.
 - The spec pack defines implementation detail for one item.
 - The exception register governs deviations.

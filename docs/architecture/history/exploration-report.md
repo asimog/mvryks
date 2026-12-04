@@ -7,7 +7,7 @@
 
 **Normative architecture:** [`../architecture.md`](../architecture.md)  
 **Execution order:** [`../feature-map.md`](../feature-map.md)  
-**Decision reasoning:** [`decisions.md`](decisions.md)  
+**Decision reasoning:** [`../decisions.md`](../decisions.md)  
 **Deviations:** [`../exceptions.md`](../exceptions.md)
 
 > This report preserves evidence and findings from the exploration. Counts, paths, and status statements describe the baseline at the time of writing and may have moved. Current rules are in the architecture. If a spec depends on a finding here, restate it in the spec. This report grants no authority and replaces no document.
@@ -319,7 +319,7 @@ The finding was that the kernel/feature/adapter split, one writer per durable va
 
 ## 5. Investigation Index
 
-The 45 exploration questions are preserved as an index. The normative answers are in `../architecture.md`; the reasoning is in [`decisions.md`](decisions.md).
+The 45 exploration questions are preserved as an index. The normative answers are in `../architecture.md`; the reasoning is in [`../decisions.md`](../decisions.md).
 
 | # | Question | Decision |
 |---|---|---|

@@ -4,9 +4,9 @@
 **Architecture:** [`architecture.md`](architecture.md) — the only architecture authority.
 **Machine index:** [`feature-map.json`](feature-map.json).
 **Spec packs:** [`../specs/`](../specs/) — one self-contained pack per FM item, written when the item is next to implement.
-**History (optional):** [`history/exploration-report.md`](history/exploration-report.md) · [`history/decisions.md`](history/decisions.md)
+**Decisions (required for cited IDs):** [`decisions.md`](decisions.md) · **History (optional):** [`history/exploration-report.md`](history/exploration-report.md)
 
-> Execute in order. Do not start an item until its prerequisites are complete and its spec pack exists. Every item ends with `npm run check` green and the relevant E2E or contract test passing. The architecture owns invariants and contracts; this map owns order and ownership index; the spec pack owns implementation detail; history owns evidence.
+> Execute in order. Do not start an item until its prerequisites are complete and its spec pack exists. Every item ends with `npm run check` green and the relevant E2E or contract test passing. The architecture owns invariants and contracts; this map owns order and ownership index; the spec pack owns implementation detail; the decision record owns reasoning for cited decisions; history owns evidence.
 
 ## 0. Using This Map
 

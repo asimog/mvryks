@@ -4,8 +4,8 @@
 
 ## Read in this order
 
-1. **[`architecture.md`](architecture.md)** — the only normative architecture: Dune doctrine, ownership, contracts, legal knowledge, agents, workflows, memory, documents, security, enforcement, testing.
-2. **[`decisions.md`](decisions.md)** — accepted decision reasoning (`D-01`–`D-63`). Required reading for the decisions a spec cites.
+1. **[`architecture.md`](architecture.md)** — the only normative architecture: Dune doctrine, ownership, contracts, legal knowledge, agents, workflows, memory, documents, security, enforcement, testing, and the desktop frontend/UI delivery model (§24).
+2. **[`decisions.md`](decisions.md)** — accepted decision reasoning (`D-01`–`D-67`). Required reading for the decisions a spec cites.
 3. **[`feature-map.md`](feature-map.md)** — the human index: sequence, tier, readiness, prerequisites, owner, public contract, state ownership, surfaces, verification, decision tags, architecture links, spec link.
 4. **[`feature-map.json`](feature-map.json)** — the generated machine index for coding agents and tooling; canonical items live in [`feature-map.source.json`](feature-map.source.json).
 5. **[`exceptions.md`](exceptions.md)** — the only valid mechanism for a controlled deviation from an invariant or accepted decision.
@@ -35,8 +35,11 @@ History is not required reading and is never normative. If a spec needs a fact f
 
 ## Checks
 
-- `npm run check` — typecheck, lint, architecture, features, renderer, contracts, generated artifacts, tests.
+- `npm run check` — typecheck, lint, architecture, features, renderer, contracts, generated artifacts, feature map, docs, tests.
 - `npm run check:docs` — documentation drift: FM IDs, D IDs, filenames, section links, readiness/status values, spec links (tooling only).
+- `npm run check:feature-map` — the generated feature map matches [`feature-map.source.json`](feature-map.source.json).
 - `npm run test:e2e` — Electron + daemon + runtime flows (target).
+
+Target checks (declared, not yet implemented; see [§18.7](architecture.md#187-checks)): `check:sql-owners`, `check:policy`, `check:comments`, `check:timers`, `check:hooks`.
 
 Archived material under `docs/archive/` is historical only and is not for reading.

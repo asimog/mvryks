@@ -1,8 +1,8 @@
 # Maverick — Decisions
 
-**Date:** 2026-12-03  
+**Date:** 2026-12-08  
 **Status:** Current. Required reading for any session implementing an FM item derived from these decisions.  
-**Purpose:** Record the reasoning behind accepted decisions `D-01`–`D-63`: final answer, alternatives, trade-offs, evidence, consequences, and reopen conditions.  
+**Purpose:** Record the reasoning behind accepted decisions `D-01`–`D-67`: final answer, alternatives, trade-offs, evidence, consequences, and reopen conditions.  
 **Normative architecture:** [`architecture.md`](architecture.md)  
 **Execution order:** [`feature-map.md`](feature-map.md)  
 **Deviations:** [`exceptions.md`](exceptions.md)  
@@ -882,7 +882,9 @@ Profiles: `FirmPolicy`, `LawyerProfile`, `AssignmentProfile`. Provenance recorde
 
 **Trade-off accepted.** Two services, but focused/testable.
 
-**Evidence.** `src/features/matters/LegalContextResolver.ts` (facade over `ContextAssembler`), `src/services/ContextAssembler.ts`.
+**Evidence.** `src/features/context/LegalContextResolver.ts`, `src/features/context/service.ts`.
+
+**Clarified (2026-12-08 — `D-65`).** At baseline the resolver is still an inverted facade over `ContextAssembler.assemble`. That is an implementation defect, not the intended shape: `ContextAssembler` must depend on the resolver, and the facade is what `D-42` removes.
 
 **Consequences.** Resolver can be used by workflows/procedures/UI without prompt baggage.
 
@@ -1069,6 +1071,8 @@ Profiles: `FirmPolicy`, `LawyerProfile`, `AssignmentProfile`. Provenance recorde
 **Status:** Accepted
 
 **Final answer.** `LegalContextResolver` facade; `AppServices` as every handler’s R; “pack” terminology; static adapter maps; dead provider metadata; unused caller legal fields; per-surface DTOs; legacy route aliases; proposed separate personal-library/procedure/OCR services.
+
+**Clarified (2026-12-08 — `D-65`).** The `LegalContextResolver` named here is the *legacy inverted facade* that delegated to `ContextAssembler.assemble`. The real resolver required by `D-34` is retained and becomes the service `ContextAssembler` depends on. Removing a thin facade and retaining a real resolver are different claims; read this entry with `D-34` and `D-65`.
 
 **Reasoning.** Removing indirection reduces navigation and prevents agents from copying shallow patterns.
 
@@ -1608,7 +1612,107 @@ Enforce strict boundaries between these concepts:
 
 **Consequences and constraints.** All `CapabilityPermissions` declarations, `Authorization` guards, `PolicyService` checks, parity rules, MCP safe-tool filters, and FM specs must express Ownership, Authority, and Delegation explicitly instead of defaulting to `ownerOnly`. When `authority` is `matter_authority` or `workspace_owner` with `delegation: "human_delegate"`, direct calls without an active delegation context continue to require the holding authority (`actor.role === "owner" && actor.performerKind === "human"`) unless a host-verified delegation grant is presented.
 
+**Amended (2026-12-08 — `D-65`).** The `human_delegate` grant referenced above is now specified: per-matter `matter_assignments.authority_level` and the global `users.legal_source_reviewer` flag. A *matter-bound* approval is decided or revoked by that matter's authority holder, not by the workspace owner exclusively; firm-level and non-matter-bound governance approvals remain workspace-owner only, with `delegation: "none"`.
+
 **Reopen only if.** A future multi-firm or multi-partner role hierarchy requires additional authority levels beyond `public`, `authenticated_actor`, `matter_authority`, and `workspace_owner`.
+
+---
+
+## D-65 — Kernel-verified delegation grants, durable execution state, and resolver-direction correction
+
+**Status:** Accepted — refines `D-29`, `D-34`, `D-42`, `D-64`. Resolves Prompt 1 findings `G-01`, `G-08`, `G-10`, `G-11` at the architecture level.
+
+**Final answer.**
+
+1. **Delegation grants are host-resolved, not caller-asserted.** `human_delegate` resolves through `matter_assignments.authority_level` (`contributor` | `matter_authority`, owner-promoted) for matter-scoped decisions and through `users.legal_source_reviewer` (owner-toggled) for global legal-source review. `trusted_provider` resolves through an owner-routed provider grant bounded by provider identity, jurisdiction/court scope, permitted source kinds, approved hosts, and operations. No capability handler, service, or public contract accepts a boolean, role string, or grant identifier from a caller as proof of delegation.
+2. **`ApprovalService.decideApproval` follows the same grant model.** A staff member holding `matter_authority` on a matter may decide that matter's approvals. Workspace-owner-only decisions stay `workspace_owner` + `none`.
+3. **`D-42` is clarified, not reversed.** The abstraction removed is the legacy inverted `LegalContextResolver` facade that delegated to `ContextAssembler`. The real resolver in `D-34` is retained and is consumed *by* the assembler.
+4. **Durable execution state is persisted.** `jobs` and worker run tracking keep their authoritative state in SQLite; in-memory maps are caches. Terminal-state persistence failures are surfaced, and restart recovery reconciles persisted state.
+5. **Delegation is a persisted parent/child graph with enforced limits.** Depth, fan-out, turn/token/wall-clock budgets are enforced at child creation; cancellation cascades to children; orphaned children are cancelled with partial results recorded as partial.
+6. **`JobService` does not hold work closures as the record.** A job definition/handler is registered and its invocation state persisted, so a restart can resume or fail explicitly rather than silently forgetting work.
+
+**Reasoning.** `D-64` separated ownership, authority, and delegation, but the baseline kernel never resolved a delegation grant. Every `human_delegate` capability therefore collapsed to owner-only or relied on ad-hoc string checks, while `PolicyService` and `JobService` retained fail-open and volatile-state behavior. These are implementation defects, but they needed an explicit architecture statement because three of them (`human_delegate`, durable runs, resolver direction) had competing readings in the documents.
+
+**Alternatives and trade-offs.**
+
+- **A. Add a general `delegation_grants` table with per-capability ACLs.** Pros: maximally expressive. Cons: new authority table, per-capability grant rows, and a second permission matrix alongside `authority`/`delegation`. **Rejected** — `D-64` Variant C1 (per-matter `authority_level` + `users.legal_source_reviewer`) covers the approved scope with no new tables.
+- **B. Treat a caller-supplied `policyGrantId` as sufficient delegation.** Pros: least code change. Cons: any caller can assert a grant; defeats `D-64`. **Rejected.**
+- **C. Keep the resolver as a thin facade over the assembler.** Pros: no migration. Cons: inverted dependency, resolver cannot be used by procedures/workflows without prompt baggage, `D-34` becomes false. **Rejected.**
+- **D. Adopt `effect/workflow` for durability.** Pros: library engine. Cons: only `layerMemory` ships out of the box, marked `@stability unstable`, and the durable engine requires cluster sharding and message storage; `Workflow.make` replays compiled TypeScript rather than declarative pack data. **Rejected** (see §12.4.2 and the audit's Part E).
+
+**Trade-off accepted.** Two small schema additions (`matter_assignments.authority_level`, `users.legal_source_reviewer`) plus persisted delegation edges, instead of a general grant system or caller-trusted strings.
+
+**Evidence.** `src/services/Authorization.ts` (`requireCapabilityAuthority` omits `delegatedHuman`), `src/services/ApprovalService.ts:302` (`actor.role !== "owner"`), `src/services/PolicyService.ts:229-244` (allow without assignment), `src/features/jobs/service.ts` (`activeFibers`), `packages/maverick-runtime/src/control-server.ts` (in-memory run `Map`), `src/features/context/LegalContextResolver.ts` (calls `ContextAssembler.assemble`), `src/features/context/service.ts` (`[0]` truncation, hardcoded `purpose: "general"`), `src/db/migrations/0002_clients_matters_assignments.ts`, `0001_workspace_and_staff.ts`.
+
+**Consequences.** `D-64` becomes executable rather than declarative; `constrainedCapabilityHandler`-style fixes and the architecture agree; `FM-03.0` can rely on `human_delegate` review; `FM-09.0`/`FM-12.0` build one SQLite state machine instead of wrapping `effect/workflow`.
+
+**Reopen only if.** A delegation requirement appears that cannot be expressed as per-matter `authority_level`, the global `legal_source_reviewer` flag, or a bounded provider grant; or SQLite-backed recovery demonstrably cannot meet a required durability guarantee.
+
+---
+
+## D-66 — Desktop frontend boundaries, feature UI ownership, and UI delivery milestones
+
+**Status:** Accepted — refines `D-36`, `D-39`, `D-43`, `D-44`, and `D-63`. Resolves Prompt 1 finding `G-12` at the architecture level.
+
+**Final answer.**
+
+1. **Process boundaries are fixed as in §24.1.** Renderer is presentation only; preload is a narrow typed bridge; Electron main is lifecycle/native/daemon supervision; the daemon is the single backend authority; the runtime owns agent execution; extension providers own nothing but provider contracts.
+2. **Shell vs feature UI ownership is explicit (§24.3).** The shell owns layout, navigation composition, the Agent Workspace container, the Context Workspace container, one tab manager, panel resizing, Focused Work Mode, and the shared design system. Features own screens, components, data loading through capability contracts, local presentation state, generative UI components, and UI acceptance.
+3. **The target workspace is planned, not implemented.** Three areas (collapsible Global Navigation, Agent Workspace, Context Workspace) with one tab manager and two scopes (persistent global tabs, matter-scoped tabs with stable `matter:{matterId}:*` ids), Focused Work Mode, embedded editor/browser as tabs, and a separate Home dashboard (§24.3).
+4. **Milestones follow the feature map, not a parallel UI roadmap (§24.4).** Architecture/governance now; backend FMs with minimal usable UI; UX design and validation gates; a shared UI foundation proven with `FM-11.0` Review Inbox or a designated equivalent; then feature-owned UI for every applicable FM. There is no post-hoc all-features UI phase.
+5. **Reuse the existing stack.** React, Tailwind, Radix, selective shadcn/ui, `react-resizable-panels`, `packages/client-framework`. No Zustand, no second state/component architecture, no arbitrary agent-generated React, no A2UI/MCP Apps at this stage.
+
+**Reasoning.** The baseline desktop is a usable prototype with no written boundary between shell and features, no stated relationship between UI work and the 35-item feature map, and no authoritative description of the intended workspace. Without that, feature UI drifts into shared roots, and UI work is repeatedly re-planned as a competing milestone set.
+
+**Alternatives and trade-offs.**
+
+- **A. Leave UI architecture implicit and let each feature invent layout.** Pros: no upfront decision. Cons: shared-root branching, duplicated shells, no coherent navigation. **Rejected.**
+- **B. Define a fixed visual specification now for all screens.** Pros: apparent certainty. Cons: premature design without legal-workflow validation, and it would describe unimplemented UI as decided. **Rejected.**
+- **C. Document boundaries, ownership, the planned target, and milestone framing now, and defer visual specification to UX gates.** Pros: stable boundaries, honest current/planned split, design work sequenced against real features. **Cons:** the planned target may change at UX gates. **Accepted.**
+- **D. Adopt Zustand plus CopilotKit now.** Pros: familiar libraries. Cons: second state authority and a second agent-interaction path without a demonstrated need. **Rejected.**
+
+**Trade-off accepted.** The target layout is described but not built, and UX gates may refine it; in exchange, no feature is blocked on final visual design and no shell work pretends to be done.
+
+**Evidence.** `apps/desktop/src/shell/AppShell.tsx` (chat-only center + `RightPane`), `apps/desktop/src/shell/GlobalRail.tsx`, `apps/desktop/src/shell/RightPane.tsx`, `apps/desktop/src/generated/desktop-features.generated.ts` (duplicate `overview`/`settings` ids), `apps/desktop/src/features/browser/BrowserWorkbenchTab.tsx` (raw `<iframe>`), `apps/desktop/electron/main.ts` (`mvryks:browser:fetchUrlBytes`), `apps/desktop/package.json` (no Zustand/CopilotKit), `packages/client-framework/src/contributions.ts`, `packages/client-framework/src/store.ts`.
+
+**Consequences.** Feature UI work is required inside each applicable FM; shell work is centralized; renderer/main boundaries are checkable; the Matter Context Selector and two-scope tab manager become shared-foundation deliverables rather than per-feature inventions.
+
+**Reopen only if.** A UX gate produces evidence that the three-area model, the two-scope tab manager, or the shell/feature split cannot support real legal workflows, or a demonstrated requirement justifies an additional frontend state/component library.
+
+---
+
+## D-67 — Rejected and deferred Prompt 1 recommendations
+
+**Status:** Accepted — records the disposition of recommendations that were audited but not adopted.
+
+**Final answer.**
+
+1. **Rejected — a generic `delegation_grants` table and per-capability ACL matrix (`G-01` Variant without C1).** Covered by `D-65` Variant C1 instead; a second permission matrix alongside `authority`/`delegation` contradicts `D-64`.
+2. **Rejected — adopting `effect/workflow` / `ClusterWorkflowEngine` for `FM-09.0`.** Only the unstable in-memory engine ships standalone, the durable engine requires cluster sharding/message storage, and replay of compiled generators does not fit declarative pack/procedure definitions (`D-27`, `D-65`).
+3. **Rejected — treating a caller-supplied `policyGrantId` as delegation proof.** Caller-asserted grants bypass authority (`D-64`, `D-65`).
+4. **Rejected — converting `legal_authorities` with backfill, archive table, or compatibility views.** `D-63` already establishes a clean pre-release drop.
+5. **Rejected — reintroducing "signed" or "attested" legal content states.** `D-59` already separates Source, Integrity, and Legal Approval; ambiguous trust vocabulary stays retired.
+6. **Rejected — a second resolver or a merged resolver/assembler service.** `D-34` and `D-65` keep the resolver independent and consumed by the assembler.
+7. **Rejected — a mandatory workflow for every Pi interaction.** Ad hoc assignment-bound work is a first-class form (§12.4.1).
+8. **Rejected — prescribing a visual workflow builder.** Definition editing through capability contracts is sufficient; a builder would be a UI decision under `D-66`.
+9. **Rejected — adopting Zustand, CopilotKit runtime, A2UI, or MCP Apps now.** No demonstrated requirement; each would add a second state or agent path (`D-66`, §21).
+10. **Deferred — `check:sql-owners`, `check:policy`, `check:comments`, `check:timers`, `check:hooks`.** They are declared target checks (§18.7). `check:features` remains import-based until `check:sql-owners` lands.
+11. **Deferred — hardening `agent.*` session/run permissions (`G-03`) and the `R = AppServices` refactor (`G-05`).** Accepted as defects with an owner stage, not architectural changes.
+12. **Deferred — `FM-14.0` reclassification.** Corrected from `Architectural conflict` to `Requires extension` because `FM-02.0` already removed the blocking schema assumption.
+
+**Reasoning.** An audit produces more recommendations than approvals. Recording the rejected and deferred items prevents a later session from "rediscovering" a rejected option as if it were approved, and keeps the accepted scope auditable.
+
+**Alternatives and trade-offs.** The alternative — silently omitting rejected items — makes the decision record look unanimous and lets a rejected idea return as an unapproved change.
+
+**Trade-off accepted.** A longer decision record in exchange for explicit intent.
+
+**Evidence.** Prompt 1 findings in `history/prompt-1-audit-report.md` (Parts B, E, F); `repos/effect/packages/effect/src/workflow/WorkflowEngine.ts` and `cluster/ClusterWorkflowEngine.ts` (`@stability unstable`, cluster layer requirement); `package.json` dependency graph; `docs/architecture/feature-map.source.json` (`FM-14.0` readiness).
+
+**Consequences.** Rejected options stay rejected unless the reopen condition of the relevant decision is met; deferred defects remain visible in §24.4.
+
+**Reopen only if.** A rejected item's underlying constraint changes (for example, `effect/workflow` ships a stable standalone durable engine that accepts declarative definitions), in which case reopen the specific decision named above rather than this record as a whole.
+
+---
 
 ---
 
@@ -1632,5 +1736,8 @@ These decisions are mutually consistent:
 - Effect may be used in client adapters, but no Effect type crosses the wire or renderer (D-55).
 - Feature-platform completion precedes treating the archived baseline as historical (D-56).
 - Central files are split only where ownership is mixed (D-57).
+- Delegation is host-resolved and durable execution state is persisted; the legal-context resolver is independent and consumed by the assembler (D-34, D-65).
+- Desktop process boundaries, shell/feature UI ownership, and UI delivery milestones are stated once; the planned workspace is not described as implemented (D-36, D-43, D-66).
+- Rejected and deferred audit recommendations stay rejected or deferred with reasons (D-67).
 
 Any proposal that adds a second registry, workflow engine, agent runtime, SQLite owner, document byte authority, or hardcoded legal taxonomy contradicts these decisions and requires an approved exception under [`exceptions.md`](exceptions.md).

@@ -12,7 +12,7 @@
 
 **Readiness labels (exactly five):** `Implemented` · `Partially implemented` · `Architecture supported` · `Requires extension` · `Architectural conflict`.
 
-`Implemented` includes implemented-with-defect items (`FM-00.1`, `FM-00.2`); the card verification is the correction, not a claim that the baseline is green. `Architectural conflict` means a current schema blocks the feature until the named prerequisite lands.
+`Implemented` includes implemented-with-defect items (`FM-00.1`, `FM-00.2`); the card verification is the correction, not a claim that the baseline is green. `Architectural conflict` means a current schema blocks the feature until the named prerequisite lands; the label remains valid but no item currently uses it (`FM-14.0` was reclassified to `Requires extension` once `FM-02.0` removed the `matter_id NOT NULL` assumption).
 
 **Status labels (three):** `current` (exists in the repository, with or without defects) · `target` (planned, not yet complete) · `deferred` (planned after the first release).
 
@@ -28,6 +28,8 @@ Ordering rules:
 8. Review Inbox after the sources it projects.
 9. No shared-root edits: a new capability is a feature folder plus the generator.
 10. Every item ends green.
+
+**UI delivery.** UI work is part of each applicable item, not a separate item or a single later phase. Architecture/UI governance is current; backend items build only the minimal usable UI they need; UX design and validation gates precede the shared UI foundation; the shared foundation (shell, global navigation, Agent Workspace, unified Context Workspace with two-scope tabs, Matter Context Selector, Focused Work Mode) is delivered with `FM-11.0` Review Inbox or a decision-designated equivalent; every applicable item after that ships its own feature UI. This map does not add UI milestone numbers; see [architecture §24](architecture.md#24-desktop-frontend-architecture-and-ui-delivery) and `D-66`.
 
 Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec file means the item is not ready to implement; author the pack first. Sub-spec sections (for example `FM-17.1`) live inside the parent spec file.
 
@@ -56,7 +58,7 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 | 17 | FM-11.0 | Review Inbox | Workbench | Requires extension | target | FM-00.4, FM-09.0 |
 | 18 | FM-12.0 | Agent delegation and durable jobs | Intelligence | Requires extension | target | FM-07.0, FM-08.0, FM-09.0 |
 | 19 | FM-13.0 | Research providers and connectors | Knowledge | Requires extension | target | FM-03.0, FM-05.0 |
-| 20 | FM-14.0 | Personal library | Knowledge | Architectural conflict | target | FM-02.0, FM-07.0 |
+| 20 | FM-14.0 | Personal library | Knowledge | Requires extension | target | FM-02.0, FM-07.0 |
 | 21 | FM-15.0 | Firm library | Knowledge | Requires extension | target | FM-02.0, FM-07.0 |
 | 22 | FM-16.0 | Horizon scanning | Legal knowledge | Requires extension | target | FM-03.0, FM-11.0 |
 | 23 | FM-17.0 | Matter, procedural, and drafting intelligence workflows | Intelligence | Requires extension | target | FM-05.0, FM-06.0, FM-07.0, FM-08.0, FM-09.0, FM-10.0, FM-11.0, FM-12.0 |
@@ -84,7 +86,7 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 **State ownership:** matters owns legal context; review-tables owns rows and status; documents owns document lifecycle; editor owns sessions only
 **Surfaces:** CLI, MCP, desktop, agent denial paths
 **Verification:** agent legal-context write denied; human owner legal-context write succeeds and audits; agent review-row acceptance denied; approved document opens read-only without approval; human staff with matter access may accept/reject rows; npm run check green
-**Decisions:** D-10, D-20, D-28, D-45, D-46, D-47
+**Decisions:** D-10, D-20, D-28, D-45, D-65, D-66, D-46, D-47
 **Architecture:** [§2 invariants](architecture.md#2-invariants) · [§71 capability](architecture.md#71-capability) · [§102 document](architecture.md#102-document) · [§104 review tables](architecture.md#104-review-tables) · [§14 documents and editor](architecture.md#14-documents-and-editor) · [§16 security and authority](architecture.md#16-security-and-authority) · [§18 dune enforcement](architecture.md#18-dune-enforcement)
 **Spec:** [FM-00.1](../specs/FM-00.1.md)
 **Intent:** Close the three authority inversions before any other feature work.
@@ -208,7 +210,7 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 **State ownership:** statutes owns acts, regulations, court rules, provisions, amendments, commencement/repeal history, rules, versions, source/integrity/review records, provider grants, diffs, and impact; case-law owns judicial decisions, published representations, opinions, paragraphs, citations, propositions, granular treatment, source/integrity/review records, provider grants, diffs, and impact; documents owns legal-source bytes, hashes, and anchors (reviewStatus = null; trusted ingestion via DocumentService.registerLegalSourceDocument); no module, type, or table is shared between the two legal features
 **Surfaces:** UI statutes library, UI case law library, CLI, MCP, agent read/propose, workspace_owner trust policy/grants (delegation none); delegated human legal review; trusted-provider scoped ingestion
 **Verification:** legal_authorities is dropped cleanly in pre-release schema redesign with no backfill or compatibility view; migration 0008 keeps its unrelated tables and seeds; statutes models separate enactment, publication, commencement, partial commencement, amendment, transitional, and retrospective dates for point-in-time resolution; case-law separates decision, multiple published representations, opinions, paragraphs, verbatim-vs-resolved citations, candidate-vs-verified propositions, and proposition/opinion/issue-scoped treatment; six trust dimensions (provenance, byte integrity, authenticity evidence, source status, legal review, legal applicability) remain distinct; owner-governed provider grants allow scoped official ingestion via documents.registerLegalSourceDocument while ordinary legal_source mutation remains denied; jurisdiction-neutral core consumes jurisdiction.provider, court.adapter, statute.source, caseLaw.source, and citation.resolver packs; neither legal feature imports or reads the other; consumers compose via public contracts; npm run check green
-**Decisions:** D-10, D-12, D-13, D-17, D-18, D-19, D-20, D-28, D-54, D-58, D-59, D-60, D-61, D-62, D-63
+**Decisions:** D-10, D-12, D-13, D-17, D-18, D-19, D-20, D-28, D-54, D-58, D-59, D-60, D-61, D-62, D-63, D-65, D-66
 **Architecture:** [§9 legal knowledge model](architecture.md#9-legal-knowledge-model) · [§91 independent legal knowledge features statutes and case law](architecture.md#91-independent-legal-knowledge-features-statutes-and-case-law) · [§92 legal content source integrity and legal approval](architecture.md#92-legal-content-source-integrity-and-legal-approval) · [§93 integration boundary and consumer composition](architecture.md#93-integration-boundary-and-consumer-composition) · [§95 precedence](architecture.md#95-precedence) · [§96 versioning and horizon scanning](architecture.md#96-versioning-and-horizon-scanning) · [§108 citationref](architecture.md#108-citationref) · [§16 security and authority](architecture.md#16-security-and-authority)
 **Spec:** [FM-03.0](../specs/FM-03.0.md)
 **Intent:** Two independent legal knowledge features: statutes (legislation, amendments, commencement, point-in-time rules, diffs, impact) and case-law (decisions, representations, opinions, propositions, citations, granular treatment), governed by Source, Integrity, and Legal Approval.
@@ -223,7 +225,7 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 **State ownership:** matters owns proceedings and matter legal context; context owns cross-source legal applicability resolution and assemblies; consumes statutes (statute.*) and case-law (caseAuthority.*) public contracts
 **Surfaces:** UI proceeding tabs/selector, CLI, MCP, agent read
 **Verification:** writ scenario with two proceedings and different courts/rules; unresolved fields produce clarification prompts; agent cannot set legal context, human can; matter.resolveContext returns rule IDs, not prompt text; npm run check green
-**Decisions:** D-07, D-08, D-19, D-34, D-51, D-58, D-60, D-61
+**Decisions:** D-07, D-08, D-19, D-34, D-51, D-58, D-60, D-61, D-65
 **Architecture:** [§93 integration boundary and consumer composition](architecture.md#93-integration-boundary-and-consumer-composition) · [§95 precedence](architecture.md#95-precedence) · [§101 matter and proceeding](architecture.md#101-matter-and-proceeding) · [§111 legalcontextresolver](architecture.md#111-legalcontextresolver) · [§16 security and authority](architecture.md#16-security-and-authority)
 **Spec:** [FM-04.0](../specs/FM-04.0.md)
 **Intent:** Model multi-forum matters without hardcoding a court hierarchy.
@@ -238,7 +240,7 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 **State ownership:** context owns context assemblies and profile configuration; context reads statutes, case-law, documents, memory, and knowledge through public contracts
 **Surfaces:** UI, CLI, MCP, agent runtime
 **Verification:** drafting prompt includes accepted facts and citations; full corpus not loaded; source refs survive into review/memory; context hash reproducible; npm run check green
-**Decisions:** D-31, D-33, D-34, D-35, D-53, D-59, D-61
+**Decisions:** D-31, D-33, D-34, D-35, D-53, D-59, D-61, D-65
 **Architecture:** [§93 integration boundary and consumer composition](architecture.md#93-integration-boundary-and-consumer-composition) · [§108 citationref](architecture.md#108-citationref) · [§11 context and memory architecture](architecture.md#11-context-and-memory-architecture) · [§128 intelligence composition](architecture.md#128-intelligence-composition)
 **Spec:** [FM-05.0](../specs/FM-05.0.md)
 **Intent:** Make context bounded, cited, reproducible, and provider-composed.
@@ -300,7 +302,7 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 **State ownership:** workflows owns definitions, instances, events, transitions
 **Surfaces:** UI start/status/actions, CLI, MCP, agent step execution
 **Verification:** intake workflow end-to-end; restart resumes; illegal transition rejected; approval and verification steps create authoritative records; npm run check and E2E green
-**Decisions:** D-22, D-23, D-27, D-39
+**Decisions:** D-22, D-23, D-27, D-39, D-65
 **Architecture:** [§126 workflow](architecture.md#126-workflow) · [§74 approval](architecture.md#74-approval) · [§105 verification](architecture.md#105-verification)
 **Spec:** [FM-09.0](../specs/FM-09.0.md)
 **Intent:** Provide one durable engine for editable workflows and locked procedures.
@@ -315,7 +317,7 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 **State ownership:** procedures owns locked definitions, sign-off, version; workflows owns instance state; editor applies presentation
 **Surfaces:** UI checklist/deadlines and formatting preview, CLI, MCP, agent
 **Verification:** SLP counter-affidavit procedure includes filing, deadline, annexure, verification requirements; presentation applies paper/margins/font/spacing; locked definition cannot be edited; rule version pinned; npm run check green
-**Decisions:** D-18, D-19, D-25, D-27, D-59, D-60
+**Decisions:** D-18, D-19, D-25, D-27, D-59, D-60, D-66
 **Architecture:** [§91 independent legal knowledge features statutes and case law](architecture.md#91-independent-legal-knowledge-features-statutes-and-case-law) · [§94 consumers](architecture.md#94-consumers) · [§95 precedence](architecture.md#95-precedence) · [§127 procedure](architecture.md#127-procedure) · [§14 documents and editor](architecture.md#14-documents-and-editor)
 **Spec:** [FM-10.0](../specs/FM-10.0.md)
 **Intent:** Compile approved statutory and procedural rules into locked procedural definitions instead of a second engine.
@@ -330,10 +332,10 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 **State ownership:** per-user readAt, dismissedAt, snoozedUntil only; no record copies
 **Surfaces:** UI inbox with deep links, CLI, MCP, agent
 **Verification:** items dedupe across providers; ACL correct for staff/owner; one provider failure does not blank inbox; dismiss/snooze persists; npm run check and E2E green
-**Decisions:** D-28, D-43, D-54
-**Architecture:** [§15 review inbox](architecture.md#15-review-inbox) · [§16 security and authority](architecture.md#16-security-and-authority) · [§113 state tiers](architecture.md#113-state-tiers)
+**Decisions:** D-28, D-43, D-54, D-66
+**Architecture:** [§15 review inbox](architecture.md#15-review-inbox) · [§16 security and authority](architecture.md#16-security-and-authority) · [§113 state tiers](architecture.md#113-state-tiers) · [§244 delivery milestones and known defects](architecture.md#244-delivery-milestones-and-known-defects)
 **Spec:** [FM-11.0](../specs/FM-11.0.md)
-**Intent:** One human triage surface that projects source records without copying them.
+**Intent:** One human triage surface that projects source records without copying them. This item also proves the shared UI foundation (design tokens, shell, global navigation, Agent Workspace, unified Context Workspace with two-scope tabs, Matter Context Selector, Focused Work Mode) rather than a separate UI milestone.
 **Harvey signal:** Legal Work Orchestration / Overview - unified human triage.
 
 # Intelligence and Extensibility
@@ -347,7 +349,7 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 **State ownership:** agents owns assignments, delegations, sessions; jobs owns durable work definitions and results
 **Surfaces:** UI delegation cards, agent, MCP
 **Verification:** 300-document chronology fan-out returns structured rows; child cannot approve or write evidence; restart recovery works; parent context remains bounded; npm run check and E2E green
-**Decisions:** D-22, D-23, D-29, D-30, D-35
+**Decisions:** D-22, D-23, D-29, D-30, D-35, D-65
 **Architecture:** [§121 agent](architecture.md#121-agent) · [§124 delegation](architecture.md#124-delegation) · [§113 state tiers](architecture.md#113-state-tiers) · [§16 security and authority](architecture.md#16-security-and-authority)
 **Spec:** [FM-12.0](../specs/FM-12.0.md)
 **Intent:** Context-isolated fan-out with structured cited results, not a second runtime.
@@ -370,7 +372,7 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 
 ## FM-14.0 — Personal library
 
-**Sequence:** 20 · **Tier:** Knowledge · **Readiness:** Architectural conflict · **Status:** target
+**Sequence:** 20 · **Tier:** Knowledge · **Readiness:** Requires extension · **Status:** target
 **Prerequisites:** FM-02.0, FM-07.0
 **Owner:** documents, knowledge
 **Public contract:** personal-scope document operations; personal-scope knowledge operations; share-to-matter
@@ -497,7 +499,7 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 **State ownership:** documents owns captured bytes/hash; research owns capture orchestration; browser session scope is explicit
 **Surfaces:** UI capture action, CLI, agent
 **Verification:** capture court order into matter evidence with hash; URL citation works; no cross-matter browser leakage; npm run check green
-**Decisions:** D-16, D-36, D-43, D-59, D-61
+**Decisions:** D-16, D-36, D-43, D-59, D-61, D-66
 **Architecture:** [§134 browser research](architecture.md#134-browser-research) · [§102 document](architecture.md#102-document) · [§108 citationref](architecture.md#108-citationref) · [§16 security and authority](architecture.md#16-security-and-authority)
 **Spec:** [FM-21.0](../specs/FM-21.0.md)
 **Intent:** Capture research into hash-bound records without making the browser an authority.

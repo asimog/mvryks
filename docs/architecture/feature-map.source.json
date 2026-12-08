@@ -59,7 +59,9 @@
         "D-10",
         "D-20",
         "D-28",
-        "D-45"
+        "D-45",
+        "D-65",
+        "D-66"
       ],
       "conditionalDecisions": [
         "D-46",
@@ -584,7 +586,9 @@
         "D-60",
         "D-61",
         "D-62",
-        "D-63"
+        "D-63",
+        "D-65",
+        "D-66"
       ],
       "architectureSections": [
         "#9-legal-knowledge-model",
@@ -652,7 +656,8 @@
         "D-51",
         "D-58",
         "D-60",
-        "D-61"
+        "D-61",
+        "D-65"
       ],
       "architectureSections": [
         "#93-integration-boundary-and-consumer-composition",
@@ -709,7 +714,8 @@
         "D-35",
         "D-53",
         "D-59",
-        "D-61"
+        "D-61",
+        "D-65"
       ],
       "architectureSections": [
         "#93-integration-boundary-and-consumer-composition",
@@ -925,7 +931,8 @@
         "D-22",
         "D-23",
         "D-27",
-        "D-39"
+        "D-39",
+        "D-65"
       ],
       "architectureSections": [
         "#126-workflow",
@@ -985,7 +992,8 @@
         "D-25",
         "D-27",
         "D-59",
-        "D-60"
+        "D-60",
+        "D-66"
       ],
       "architectureSections": [
         "#91-independent-legal-knowledge-features-statutes-and-case-law",
@@ -1039,15 +1047,17 @@
       "decisions": [
         "D-28",
         "D-43",
-        "D-54"
+        "D-54",
+        "D-66"
       ],
       "architectureSections": [
         "#15-review-inbox",
         "#16-security-and-authority",
-        "#113-state-tiers"
+        "#113-state-tiers",
+        "#244-delivery-milestones-and-known-defects"
       ],
       "spec": "docs/specs/FM-11.0.md",
-      "intent": "One human triage surface that projects source records without copying them.",
+      "intent": "One human triage surface that projects source records without copying them. This item also proves the shared UI foundation (design tokens, shell, global navigation, Agent Workspace, unified Context Workspace with two-scope tabs, Matter Context Selector, Focused Work Mode) rather than a separate UI milestone.",
       "harveySignal": "Legal Work Orchestration / Overview - unified human triage.",
       "group": "Orchestration"
     },
@@ -1093,7 +1103,8 @@
         "D-23",
         "D-29",
         "D-30",
-        "D-35"
+        "D-35",
+        "D-65"
       ],
       "architectureSections": [
         "#121-agent",
@@ -1172,7 +1183,7 @@
       "sequence": 20,
       "name": "Personal library",
       "tier": "Knowledge",
-      "readiness": "Architectural conflict",
+      "readiness": "Requires extension",
       "status": "target",
       "prerequisites": [
         "FM-02.0",
@@ -1658,7 +1669,8 @@
         "D-36",
         "D-43",
         "D-59",
-        "D-61"
+        "D-61",
+        "D-66"
       ],
       "architectureSections": [
         "#134-browser-research",

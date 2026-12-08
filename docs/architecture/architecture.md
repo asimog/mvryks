@@ -16,7 +16,8 @@ Every field has exactly one home. Do not restate a rule in another document; lin
 
 | Field | Single source |
 |---|---|
-| Invariants, ownership, contracts, legal model, security, enforcement | this document |
+| Invariants, ownership, contracts, legal model, security, enforcement | this document (§2–§19) |
+| Desktop processes, UI ownership, planned target workspace, UI delivery milestones | this document §24 |
 | Sequence, tier, readiness, prerequisites, owner index, public contract index, state index, surfaces, verification | [`feature-map.md`](feature-map.md) + [`feature-map.json`](feature-map.json) |
 | Implementation detail for one FM item | `docs/specs/FM-XX.Y.md` |
 | Accepted decision reasoning, alternatives, reopen conditions | [`decisions.md`](decisions.md) (read the entries the spec cites) |
@@ -39,7 +40,7 @@ Decision IDs (`D-xx`) are traceability tags into [`decisions.md`](decisions.md).
 7. **Typed host and client.** The daemon is the Host; the renderer uses a typed Client. No ad-hoc channel strings.
 8. **One extension registry.** `ExtensionRegistryService` is the only provider/plugin registry.
 9. **No second backend or database.** No microservices, PostgreSQL, event store, ORM/repository layer, Docker, or containers.
-10. **Human authority with explicit delegation (`D-64`).** Maverick separates **Ownership** (which feature/scope owns the data and lifecycle), **Authority** (who holds decision entitlement: `public`, `authenticated_actor`, `matter_authority`, or `workspace_owner`), and **Delegation** (who may execute on behalf of an authority: `none`, `human_delegate`, `trusted_provider`, `agent_assignment`, or `agent_with_approval`). Direct `workspace_owner` governance (staff creation/activation, approval decide/revoke, provider routing/credentials, extension lifecycle, firm policy, taxonomy/custom-field definitions) has `delegation: "none"` so the owner retains ultimate authority without becoming a bottleneck for routine legal work. Matter/legal decisions (`document.approve`, `verification.decide`, `reviewTable.approve`, `matter.setLegalContext`, `matter.assign/unassign/close/archive`) carry `matter_authority` with `human_delegate` semantics; human staff with matter access may accept/reject review rows; agents may not make final human sign-off decisions.
+10. **Human authority with explicit delegation (`D-64`, `D-65`).** Maverick separates **Ownership** (which feature/scope owns the data and lifecycle), **Authority** (who holds decision entitlement: `public`, `authenticated_actor`, `matter_authority`, or `workspace_owner`), and **Delegation** (who may execute on behalf of an authority: `none`, `human_delegate`, `trusted_provider`, `agent_assignment`, or `agent_with_approval`). Direct `workspace_owner` governance (staff creation/activation, approval policy and firm-level or non-matter-bound approval decisions/revocations, provider routing/credentials, extension lifecycle, firm policy, taxonomy/custom-field definitions) has `delegation: "none"` so the owner retains ultimate authority without becoming a bottleneck for routine legal work. Matter/legal decisions (`document.approve`, `verification.decide`, `reviewTable.approve`, `matter.setLegalContext`, `matter.assign/unassign/close/archive`) carry `matter_authority` with `human_delegate` semantics, and an approval bound to a matter follows that matter's authority holder for `approval.decide`/`approval.revoke`; human staff with matter access may accept/reject review rows; agents may not make final human sign-off decisions.
 11. **Agents perform substantial work via delegation without escalating authority.** Agents always execute under a host-issued `TrustedAssignmentContext` (`agent_assignment` or `agent_with_approval` delegation). Within their assigned matters and capability allowlist, agents perform substantial legal work (drafting, editing working copies, building review tables, extracting propositions, submitting verification evidence, running workflows) rather than only trivial suggestions, while never receiving implicit owner or final-decision authority.
 12. **Original evidence is immutable.**
 13. **Approved, filed, and legal-source document artifacts are byte-immutable.** Approved and filed artifacts require a new hash-bound approval to change; registered `legal_source` document bytes are immutable (`documents` byte immutability is distinct from legal approval).
@@ -87,6 +88,13 @@ Desktop topology:
 - `apps/desktop/electron/` is Electron main and preload.
 - `apps/desktop/src/` is the sandboxed renderer.
 - They are separate trust domains. The renderer never imports Node, Electron, or backend modules. Main never imports renderer modules. Cross-imports fail the dependency-graph check.
+
+Runtime ownership:
+
+- **Effect** owns service composition, typed `Schema.TaggedError` modeling, resource lifecycles, and SQLite transactions inside the daemon. It is an implementation detail, never the architecture (§4.5); it does not become a second composition authority and no Effect type crosses the wire or the renderer boundary (`D-55`).
+- **Maverick Runtime** (`packages/maverick-runtime/`) owns Pi execution: sessions, tools, compaction, and subagent runtime events. It consumes the typed Runtime Control Contract; it does not own legal state, persistence, or approvals.
+- **AG-UI** sits at the daemon transport boundary. Runtime events are mapped to AG-UI events in the daemon and delivered over one SSE channel; the renderer consumes them as typed events (§24.1).
+- Do not wrap Effect or Pi in an abstraction that duplicates their responsibilities. A wrapper is justified only when it expresses a Maverick boundary (authority, ownership, transport), not when it re-exports library behavior.
 
 ### 3.2 Logical rings
 
@@ -242,6 +250,19 @@ Adapters (HTTP, CLI, MCP, desktop, agent tools) route to the same capabilities. 
 
 Only implementations of provider contracts. They never own authoritative tables, approvals, audit, or SQLite.
 
+### 5.4 Shared domain and contract modules own no feature lifecycle
+
+`src/domain/` (actor and assignment vocabulary, IDs, errors, permission and policy-rule data, and shared entity schemas) and `src/contracts/` (contract fingerprint/parity tooling and the generated capability index) are shared vocabularies, not features:
+
+- They hold types, schemas, pure data, pure functions, and generated parity artifacts only.
+- They never own a table, a lifecycle, a capability, or a writer.
+- A shared entity schema in `src/domain/models.ts` describes the shape of a record; it does not grant its owner. Behaviour, queries, and mutations stay in the owning feature.
+- Feature-specific domain logic stays in the owning feature; a concept moves into `src/domain/` only when several features must agree on the same vocabulary and no feature can own it without another feature depending on that feature's internals.
+
+Ownership of a domain concept follows the table and lifecycle that persist it, not the file that declares its type. `Matter` and `Proceeding` are owned by `matters`; document bytes, versions, and hashes by `documents`; statutory records by `statutes`; judicial decisions, propositions, citations, and treatment by `case-law`; memory entries by `memory`; context assemblies and profiles by `context`. Legal-source document bytes remain `documents`; the legal record and its legal approval remain `statutes` or `case-law` (`D-10`, `D-59`, `D-61`).
+
+Independent ownership is preserved as declared: `statutes` and `case-law` stay separate, `documents` and `knowledge` stay separate, `workflows` and `procedures` stay separate. Do not introduce a symmetrical split, a shared legal-authority module, or a "domain god-module" to make the map look uniform (`D-58`, `D-61`).
+
 ---
 
 ## 6. Feature Conventions
@@ -366,6 +387,15 @@ Maverick separates three orthogonal permission concepts (`D-64`) and avoids `own
 - Agents are always assignment-bound.
 - Human calls may be direct actor calls, delegated human calls under explicit grant, or assignment-initiated.
 
+**Delegation grants (`D-65`).** `human_delegate` and `trusted_provider` are host-resolved grants, never caller-supplied flags:
+
+- Per-matter delegation: `matter_assignments.authority_level` (`contributor` | `matter_authority`), owner-promoted. A `matter_authority` staff member holds `human_delegate` authority on `matter_authority` capabilities for that matter, including `ApprovalService.decideApproval` for that matter's approvals.
+- Global legal-source delegation: `users.legal_source_reviewer` (owner-toggled), authorizing delegated human `statutes` / `case-law` actions on `matter_id = NULL` legal content.
+- Provider delegation: an owner-routed `trusted_provider` grant is bounded by extension/provider identity, jurisdiction/court scope, permitted source kinds, approved hosts, and operations.
+- Every grant resolution records actor and grant provenance in audit.
+- A capability handler receives resolved grants from the kernel. It does not accept a grant identifier, role string, or provider assertion from a caller as proof of delegation.
+- The baseline implementation of these grants is tracked as an implementation defect, not as an architecture question (§24.4, defect register in `history/prompt-1-audit-report.md`).
+
 ### 7.3 Errors
 
 Use `Schema.TaggedError` only:
@@ -390,7 +420,7 @@ An approval binds:
 
 Approval lifecycle: `pending → approved | rejected | revoked | expired | consumed`.
 
-Only a human owner decides/revokes. `verifyAndConsume` checks every binding and consumes exactly once.
+Who decides: a human holding the approval's authority. A matter-bound approval is decided or revoked by the workspace owner or by a human staff member holding `matter_authority` on that matter (§7.2, `D-64`, `D-65`). A firm-level or non-matter-bound governance approval is decided only by the human workspace owner. Agents never decide or revoke. `verifyAndConsume` checks every binding and consumes exactly once.
 
 ### 7.5 Audit
 
@@ -550,7 +580,7 @@ Separate domain ownership does not prohibit integration through consumer-owned c
 - Source-change monitoring, synchronization orchestration, and operational workflows belong to **FM-16** (`workflows` and `review-inbox`), consuming `statutes` and `case-law` diff/impact contracts without duplicating domain ownership.
 - Research, drafting, procedures, verification, and other consumers read `statutes` and `case-law` through public contracts rather than accessing feature internals.
 
-For byte ingestion, `documents` reserves public `document.register` for `legal_source` scope to direct `workspace_owner` authority and denies all post-registration byte mutations, while exposing `registerLegalSourceDocument` on `documents.public` for trusted core-feature ingestion (`human_delegate` or `trusted_provider`, `D-62`, `D-64`). The legacy `legal_authorities` table and `src/features/legal-sources` (`authority.*`) are retired cleanly by FM-03.0 as a pre-release schema redesign with no backfill or compatibility layer (`D-63`).
+For byte ingestion, `documents` reserves public `document.register` for `legal_source` scope to direct `workspace_owner` authority and denies all post-registration byte mutations, while exposing `registerLegalSourceDocument` on `documents.public` for trusted core-feature ingestion (`human_delegate` or `trusted_provider`, `D-62`, `D-64`). Grants are kernel-verified (§7.2, `D-65`). The legacy `legal_authorities` table and `src/features/legal-sources` (`authority.*`) are retired cleanly by FM-03.0 as a pre-release schema redesign with no backfill or compatibility layer (`D-63`).
 
 ### 9.4 Consumers
 
@@ -764,6 +794,8 @@ Every knowledge hit, review cell, memory source, verification evidence, and draf
 
 ### 11.1 `LegalContextResolver`
 
+`LegalContextResolver` is the real domain resolver for cross-source legal applicability and precedence, owned by `context` (`D-34`, `D-65`). It answers *what law applies*, not *what text to put in a prompt*. `ContextAssembler` depends on it; it never depends on `ContextAssembler`. The legacy inverted facade — a resolver that called `ContextAssembler.assemble` and returned prompt scaffolding — is what `D-42` removes, not the resolver itself.
+
 Input:
 
 - actor;
@@ -774,6 +806,8 @@ Input:
 
 Optional overrides do not silently replace authoritative records. They are accepted only from a human owner, with the affected field, source, rationale, and audit record. Caller-supplied legal context from agents is not authoritative.
 
+Legal dimensions are multi-valued and kept distinct: a matter may have several jurisdictions, forums, governing laws, and procedural laws, plus practice area and matter type. Resolution never truncates to the first array element and never infers governing law from lawyer, client, workspace, or court location.
+
 Every resolved field records: value; source tier (`legal_records`, `matter_config`, `firm_policies`, `lawyer_profile`, `extension_defaults`, `agent_suggestions`); source record/version; who set it (`lawyer_selected`, `record_derived`, `source_verified`, `plugin_default`); timestamp; and conflicts.
 
 Output:
@@ -782,6 +816,14 @@ Output:
 interface ResolvedLegalContext {
   matterId: string
   proceedingId?: string
+  dimensions: {
+    jurisdictions: string[]
+    governingLaws: string[]
+    forums: string[]
+    proceduralLaws: string[]
+    practiceAreas: string[]
+    matterTypes: string[]
+  }
   resolved: {
     jurisdiction: string | null
     governingLaw: string | null
@@ -797,6 +839,8 @@ interface ResolvedLegalContext {
   requiresClarification: boolean
 }
 ```
+
+`resolved` holds single-valued convenience projections only where exactly one value applies; absent or ambiguous dimensions stay `null` rather than defaulting. Proceeding overrides are resolved per proceeding; a matter with several proceedings yields one resolution per proceeding plus matter-level defaults. Mixed values are never flattened into one string.
 
 No prompt, token budget, skills, or tool loadout.
 
@@ -821,6 +865,8 @@ It calls:
 - `threads.summary`.
 
 It must not query another feature's tables directly. Each provider is a feature `public.ts` contract or an explicit read-only projection.
+
+The dependency is one-way: `context` owns both services, `ContextAssembler` composes the resolver's output, and the resolver must not call the assembler (`D-34`, §11.1). The assembler's `purpose` is supplied by the caller — a hardcoded `general` purpose is an implementation defect, not an architectural allowance (`D-65`, §24.4).
 
 Output:
 
@@ -942,6 +988,39 @@ Rules:
 - Parent receives structured result, not raw transcript.
 - Durable; restart-resumable through `jobs`/`agents`.
 
+**Assignment lifecycle and limits.** A delegation is an assignment with an explicit parent:
+
+- The `agents` feature records parent/child delegation edges in SQLite. Delegation depth, fan-out width, turn budget, token budget, and wall-clock budget are enforced when the child is created; a child cannot exceed its parent's scope or spawn a grandchild beyond the configured depth.
+- Cancellation is explicit and cascades: aborting a parent aborts its children before the parent's run is marked terminal.
+- Termination of a parent marks orphaned children `cancelled` and records partial results as such. They are never silently promoted to completed.
+- Retry is idempotent per delegation: a retried child reuses its delegation id and writes results only through the owning feature's capability, which enforces idempotency on the result key.
+- Partial results are visible to the parent as a `needs_approval` or partial `structuredOutput`, never fabricated as complete.
+- Restart recovery reconciles persisted delegation edges and run state on daemon startup; a run that cannot be resumed is reported as failed with the reason.
+
+### 12.4.1 Work form boundaries
+
+| Form | Owner | State | Use |
+|---|---|---|---|
+| Ad hoc agent work | `agents` + Pi sessions | assignment/session/run | Interactive reasoning, research, drafting within an assignment |
+| Structured workflow | `workflows` | durable workflow instance | Multi-step, repeatable coordination with explicit states |
+| Governed procedure | `procedures` | locked definition, instance in the same engine | Owner-approved, effective-dated legal steps |
+| Durable job | `jobs` | persistent job record/result/events | Long-running deterministic work and background execution |
+| Human approval / Review Inbox item | `approvals` / `review-inbox` | approval record / per-user state | Human decision and triage |
+
+Rules:
+
+- A Pi interaction does not have to run through a workflow. Interactive work is assignment-bound and audited; a workflow is required only when the work has repeatable multi-step coordination that must survive restart.
+- `workflows` and `procedures` share one engine (`D-27`). A procedure is a locked workflow definition, not a second engine.
+- `jobs` executes work, not legal decisions. A job result becomes legal state only when the owning feature records it through its own capability.
+- A visual workflow builder is not required by this architecture. Editing definitions through capability contracts is sufficient; any builder is a UI decision recorded in the planned UI section (§24.3).
+
+### 12.4.2 Durable execution state
+
+- `jobs` persists job definitions, handlers, status, results, and events in SQLite. In-memory fiber maps are caches only, never the record.
+- Runtime run tracking for the worker control plane persists run state in SQLite; a restart reconstructs it.
+- Terminal state updates are not dropped: a failure to persist a terminal state is surfaced, not ignored.
+- Retry and idempotency follow the delegation rules above.
+
 ### 12.5 Skills
 
 - `SKILL.md` + frontmatter.
@@ -1025,6 +1104,16 @@ interface ProcedureDefinition {
 - Instances pin version.
 - A procedure step maps to the same `WorkflowInstance.stepState` as a workflow step; guards are evaluated by the engine from `guards[].ruleId` and recorded with the rule/source version.
 
+**Compilation contract.** Compiling a procedure is a governed operation, not automated legal interpretation:
+
+1. **Rule input.** Source rules come from `statutes` (statutory and procedural rules), `case-law` where a judicial statement defines a procedural requirement, and court packs (`court.adapter`) for filing, service, and formatting requirements. Each compiled step and guard records its `ruleId` plus the source version and hash it was compiled from.
+2. **Interpretation stays human.** The compiler assembles and validates owner-approved rule input; it does not infer an obligation that no approved rule states. A missing rule is a recorded gap, not a default invented by the compiler.
+3. **Applicability is resolved by the consumer.** Jurisdiction, court, forum, and effective-date applicability are resolved by `LegalContextResolver` (`D-34`) and the court/jurisdiction packs, not hardcoded in the procedure definition (`D-60`).
+4. **Validation before sign-off.** A procedure definition is validated for unreachable states, missing evidence requirements, unresolvable rule references, and cycle conditions before it can be proposed for approval.
+5. **Human approval and versioning.** Only a workspace owner signs a procedure (`workspace_owner` + `none`). Approval records the compiler input set (rule IDs, versions, hashes) and the approver. A compiled definition is immutable once approved; a correction creates a new version.
+6. **Provenance into instances.** An instance pins definition version, rule versions, and hashes. A later source change never silently rewrites a running instance; it surfaces through `FM-16` horizon scanning and Review Inbox.
+7. **No automatic legal interpretation.** The engine evaluates explicit guards and transitions. It does not use a model to decide what the law requires.
+
 ### 12.8 Intelligence composition
 
 | Intelligence | Composed from |
@@ -1071,7 +1160,7 @@ Work form:
 | `matter.proposeLegalContext` | `matters` | sync | `authenticated_actor` + `agent_assignment`; human authority acceptance | writes suggestion/approval, never legal context directly |
 | `matter.setLegalContext` | `matters` | sync | `matter_authority` + `human_delegate` | writes matter legal context |
 
-Exact input/output schemas are defined in each feature `contract.ts`; owner routing uses the one extension registry.
+Exact input/output schemas are defined in each feature `contract.ts`; owner routing uses the one extension registry. Every `human_delegate` and `trusted_provider` entry in this table is satisfied by kernel-resolved grants (§7.2, `D-65`), not by a caller-asserted flag.
 
 ---
 
@@ -1126,6 +1215,15 @@ The word "knowledge" must always be qualified; these are not interchangeable.
 | Procedural knowledge | Applicable rules, stages, deadlines, filings | Effective-dated, owner-approved | `procedures` |
 | Operational knowledge | Skills, prompts, loadouts, context assemblies, audit | Operational | `skills` / `context` / audit |
 | Personal knowledge | Personal precedents, notes, research, templates | Owner-scoped | `documents` personal scope |
+
+**Provenance survives every transformation.** Each derived tier is produced from a specific upstream record and must be traceable to it:
+
+- `documents` owns bytes, versions, hashes, and anchors. Extraction, OCR, and text normalization produce derived document knowledge; the derived record references the source `documentId`, `versionNo`, and `sha256` it was produced from.
+- `knowledge` owns chunks and indexes. A chunk references its source document or legal record and version. Re-indexing is a new derived generation, not a silent overwrite of provenance.
+- `memory` owns typed entries. Every entry carries `sourceRefs: CitationRef[]`; an entry with no source is an unverified suggestion, never an accepted fact (§10.7).
+- `context` owns assemblies. A bundle records the `contextHash`, the source versions it composed, and the citations it emitted (§11.2). An assembly is reproducible from its inputs.
+- `documents` never owns knowledge indexes, memory entries, or context assemblies; `knowledge`, `memory`, and `context` never write document bytes or versions.
+- A transformation that cannot record provenance is not performed. Guessing a source is prohibited (§16).
 
 ---
 
@@ -1228,7 +1326,7 @@ Only per-user `readAt`, `dismissedAt`, `snoozedUntil`. No record copies. Provide
 
 ## 16. Security and Authority
 
-1. Human authority and explicit delegation (`D-64`). Direct `workspace_owner` governance (`approval.decide/revoke`, staff management, provider routing/credentials, extension lifecycle, firm policy, taxonomy/custom-field schemas) has `delegation: "none"`. Matter/legal decisions (`document.approve`, `verification.decide`, `reviewTable.approve`, `matter.setLegalContext`, `matter.assign/unassign/close/archive`) carry `matter_authority` with `human_delegate` delegation; human staff with matter access may accept/reject review rows; agents may not decide approvals or sign off legal records.
+1. Human authority and explicit delegation (`D-64`, `D-65`). Direct `workspace_owner` governance (staff management, approval policy and firm-level or non-matter-bound approval decisions/revocations, provider routing/credentials, extension lifecycle, firm policy, taxonomy/custom-field schemas) has `delegation: "none"`. Matter/legal decisions (`document.approve`, `verification.decide`, `reviewTable.approve`, `matter.setLegalContext`, `matter.assign/unassign/close/archive`) carry `matter_authority` with `human_delegate` delegation; a matter-bound approval may be decided or revoked by a human holding `matter_authority` on that matter; human staff with matter access may accept/reject review rows; agents may not decide approvals or sign off legal records.
 2. Agents execute substantial legal work under `TrustedAssignmentContext` (`agent_assignment` / `agent_with_approval` delegation) while inheriting the initiating actor's scope and never escalating authority.
 3. Agents cannot modify original evidence, approved/filed artifacts, legal-source bytes, or `statutes`/`case-law` authoritative records.
 4. Agents cannot set `matter.setLegalContext`; use `matter.proposeLegalContext` and owner acceptance.
@@ -1337,7 +1435,7 @@ Current checks:
 |---|---|
 | `check:db-owner` | Only daemon imports DB/AppLayer |
 | `check:arch` | No cycles; DB-owner violations |
-| `check:features` | Cross-feature imports; anatomy; capability ownership; no DB/AppLayer in features |
+| `check:features` | Cross-feature imports; anatomy; capability ownership; no DB/AppLayer in features; cross-feature SQL table access by non-owning features |
 | `check:renderer` | No Node/Electron/backend in renderer; `useEffect` allowlist; no raw channels; no main<->renderer |
 | `check:contracts` | Capability/CLI/MCP/desktop/HTTP parity |
 | `check:generated` | Generated artifacts current |
@@ -1349,13 +1447,16 @@ Target checks:
 | Check | Enforcement |
 |---|---|
 | `check:feature-map` | Feature map current |
+| `check:sql-owners` | SQL table access matches the declared owning feature; cross-feature reads go through `public.ts` |
 | `check:hooks` | Approved client hooks/commands |
-| `check:policy` | Agent-denied capabilities |
+| `check:policy` | Agent-denied capabilities, `CODEMODE_READ_ALLOWED_PREFIXES` contains no write capability, and every agent call fails closed without a bound assignment |
 | `check:comments` | Comment ban and allowed exceptions |
 | `check:timers` | Imperative timer ban |
 | `test:e2e` | Electron + daemon + runtime; screenshots; console/network |
 
 `check:docs` is tooling under `tools/`; it never imports product code and never becomes a second architecture.
+
+`check:features` currently inspects module imports only. SQL table access is checked separately by `check:sql-owners`, which parses SQL in feature and kernel files and compares each referenced table with the owner declared in the feature's contract or manifest. A feature reading another feature's table without a declared public projection fails the check (`D-54`, `D-66`). Until `check:sql-owners` exists, known cross-feature SQL reads are recorded as implementation defects (§24.4), not treated as permitted.
 
 ### 18.8 Generated desktop composition
 
@@ -1506,6 +1607,9 @@ Decision IDs are tags, but they are not optional reading. Before implementing an
 | D-62 | Owner-governed trust framework, scoped provider ingestion, delegated review, and `documents` ingestion boundary |
 | D-63 | Pre-release schema transition for `legal_authorities` retirement |
 | D-64 | Separation of Ownership, Authority, and Delegation |
+| D-65 | Kernel delegation grants, durable execution, and legal-context consumer ownership |
+| D-66 | Desktop frontend boundaries, feature UI ownership, and UI delivery milestones |
+| D-67 | Rejected and deferred Prompt 1 recommendations |
 
 ---
 
@@ -1523,3 +1627,106 @@ These are intentionally not in the current target implementation. They are docum
 - **Why deferred:** the first release is single-owner local plus firm/matter scope; a collaboration/network model is not required to complete the feature map or the legal harness.
 
 This is the only planned feature deliberately placed after release. It must not be used as a reason to add a network model, a second backend, or a space registry now.
+
+---
+
+## 24. Desktop Frontend Architecture and UI Delivery
+
+This section separates three things that are easy to conflate: what the desktop implements **today**, what is an **accepted architectural boundary**, and what is a **planned target UI** that is not built yet. Nothing in §24.3 describes current behavior.
+
+Normative ownership: this section owns process boundaries, UI ownership, the planned target workspace, milestone framing, and the defect/gap registers referenced below. Feature-level UI requirements belong to each FM item.
+
+### 24.1 Process and trust boundaries (accepted; partly implemented)
+
+| Layer | Location | Owns | Must not |
+|---|---|---|---|
+| Renderer | `apps/desktop/src/` | React UI, shell composition, navigation, Context Workspace, feature screens, presentation-only state | Access SQLite, Node filesystem/APIs, Electron internals, or daemon services directly; become an application authority; duplicate backend persistence or domain models |
+| Preload | `apps/desktop/electron/preload.cts` | Narrow, typed, explicitly enumerated IPC bridge | Expose raw `ipcRenderer.send`/`invoke`, or an untyped passthrough channel registry that lets the renderer reach arbitrary main-process functions |
+| Electron main | `apps/desktop/electron/` | Window lifecycle, native OS integration, editor host, startup/shutdown, daemon supervision | Contain legal/business logic, own persistence, or become a second backend |
+| Maverick daemon | `src/service/`, `src/features/` | Authority: capability contracts, permissions, approvals, audit, provenance, SQLite, AG-UI transport boundary | Trust renderer or worker assertions; accept a caller-supplied delegation grant |
+| Maverick runtime | `packages/maverick-runtime/` | Agent execution, Pi sessions, tools, subagents, runtime events | Write SQLite or approve protected actions |
+| Extension providers | `packages/extensions/*`, registered adapters; contracts in `src/extensions/sdk.ts` | Only provider-contract implementations | Hold authority, persistence, or approvals |
+
+Controlled generative UI:
+
+- AG-UI events cross the daemon transport boundary; the renderer maps them to typed conversation cards.
+- Features own their registered card/tab components and receive validated data.
+- Executing arbitrary agent-generated React or HTML is prohibited. A2UI and MCP Apps are not part of this stage; adopting either requires an approved architecture change, not a feature decision.
+- CopilotKit is **not** present in the baseline and is not an accepted dependency. If a future accepted decision adopts a React agent-integration library, it must sit on top of the AG-UI contract without creating a second event or authority path (§21).
+
+Reuse rules:
+
+- Use the existing stack: React, Tailwind, Radix primitives, selective shadcn/ui patterns, `react-resizable-panels`, and the existing `packages/client-framework` contributions/store model.
+- Do not introduce Zustand or a second frontend state or component architecture. Add a state library only if a demonstrated requirement cannot be met by the existing single-writer store plus feature state.
+- Feature UI registers through `apps/desktop/src/features/<feature>/index.ts` and the generated contribution registry. Shell code does not import feature components directly (§18.8).
+
+### 24.2 Current implemented desktop (baseline fact, not target)
+
+As of this document's baseline, `apps/desktop` is a working prototype:
+
+- Left: a collapsible `GlobalRail` with nav items and a matter list.
+- Middle: a single central `ChatPanel` (`AppShell.tsx`).
+- Right: a collapsible `RightPane` that renders generated tabs filtered by area (`tabsForArea`), with matter-scoped tab memory held in session state.
+- Inline browser tab rendering a raw `<iframe>`; an Electron `mvryks:browser:fetchUrlBytes` IPC handler that fetches a URL without an egress allowlist.
+- No global Matter Context Selector, no dedicated Home harness distinct from the chat pane, no unified two-scope tab manager, no Focused Work Mode.
+- Tab IDs are not globally unique: `overview` and `settings` each appear in more than one area (`desktop-features.generated.ts`).
+
+The prototype's defects are recorded in §24.4 and the audit report; they are not architectural allowances. `features/browser`, `features/home`, and matter tabs exist as feature-owned UI, which satisfies the feature-ownership direction but not the target layout.
+
+### 24.3 Planned target workspace (not implemented)
+
+This is the accepted target design that guides UX work and the shared UI foundation. It is **planned**; no part of it should be described as current.
+
+**Three persistent working areas:**
+
+1. **Left — Global Navigation.** Collapsible; firm-level entries (Home, Firm, Statutes, Case Law, Research, All Documents, Tasks, Calendar, Review Inbox, Settings) plus matters. Navigation expresses location; it does not carry feature business logic.
+2. **Middle — Agent Workspace.** Conversations and sessions; streaming responses; tool-execution visibility; approval interrupts; rich feature-owned conversation components; a **Matter Context Selector**; and a composer that distinguishes, with explicit semantics, (a) temporary conversation attachments, (b) reference material, and (c) formal matter documents. Windows Explorer drag-and-drop is a suggested interaction, not a required protocol.
+3. **Right — Context Workspace.** One unified, resizable, collapsible workbench with a single tab manager and Focused Work Mode. The embedded document editor and embedded browser are hosted as tabs inside it, not as permanent fourth and fifth panels.
+
+**One tab manager, two scopes:**
+
+- **Scope A — persistent global tabs.** Independent of the selected matter (`All Matters`, `All Clients`, `Research`, `All Documents`, `Tasks`, `Calendar`, `Review Inbox`). They persist across matter switches and are never recreated if already open.
+- **Scope B — matter-scoped tabs.** Bound to a stable `matterId` (for example `matter:{matterId}:overview`, `parties`, `proceedings`, `files`, `research`, `notes`). Switching matters swaps the active matter tab group while preserving background matter tab state and unsaved-work protection. Switching matters must not force navigation away from an active global tab, and must not conflate conversation context with workspace navigation.
+- Tab identity is globally unique. A shared global tab and a matter tab never collide on id.
+
+**Embedded surfaces:**
+
+- The document editor is hosted inside Context Workspace tabs. `documents` keeps document authority and `editor` keeps session authority (§14); the tab is presentation.
+- The embedded browser respects Electron process isolation (an isolated view, not an unvalidated descendant-frame embed) and passes page content to agents only through explicitly authorized capture (§13.4, `FM-21.0`).
+
+**Home.** The Home dashboard is distinct from Context Workspace tabs and from the three working areas. It surfaces recent matters, hearings and deadlines, tasks, pending approvals, Review Inbox, recent documents and conversations, and quick actions.
+
+**Shell vs feature ownership:**
+
+- **Shell owns:** global layout, collapsible global navigation composition, the Agent Workspace container, the general-purpose Context Workspace container, the unified tab manager, panel resizing, Focused Work Mode, the shared design system, and cross-feature UI composition.
+- **Features own:** their screens, feature-specific components, feature data loading through daemon capability contracts, feature-local presentation state, feature-specific generative UI components, and their UI tests and acceptance.
+- The shell never centralizes feature business logic and never becomes a hard-coded per-feature registry. Backend and domain ownership are authoritative; UI layout never dictates them.
+
+### 24.4 Delivery milestones and known defects
+
+UI delivery follows the feature map rather than a parallel UI roadmap:
+
+1. **Architecture and governance (this phase).** Frontend boundaries, feature UI ownership, and UI governance are documented. Minimal usable UI exists only where an implemented backend feature needs it. No shared UI foundation and no final three-area layout yet.
+2. **Backend foundations (`FM-03.0` onward).** Each backend FM states its functional UI requirement and builds only the minimal usable UI it needs. A backend item never waits on final visual design.
+3. **UX design and validation gates.** Before the shared foundation, designated UX milestones produce product-wide UX specification, information architecture, user journeys, wireframes, interactive prototypes, and state/accessibility specifications, validated against legal procedures, deadlines, and human-in-the-loop workflows. Gaps found here surface as normal specs/decisions; they do not redesign backend ownership around screens. These gates are sequenced with `FM-09.0` (workflow engine) and `FM-10.0` (procedures) and are not separate numbered feature-map items.
+4. **Shared UI foundation.** Shared design tokens, reusable primitives, application shell, global navigation, Agent Workspace foundation, unified Context Workspace with the two-scope tab manager, Matter Context Selector, Focused Work Mode, and accessibility/UI test foundations are implemented and proven against a first substantial feature. The first substantial feature is `FM-11.0` Review Inbox unless a decision designates another; Review Inbox keeps its own `FM-11.0` identity, and the shared foundation is delivered alongside it rather than as a competing milestone number.
+5. **Feature-owned UI (`FM-11.0` onward).** Every applicable FM implements its own UI alongside its backend using the shared foundation. There is no later all-features UI phase.
+
+Known baseline defects and gaps (unfixed by this document; resolved by the named stages). This is the architecture-level index; the evidence and detail live in `history/prompt-1-audit-report.md` and the owning item's spec. Remove a row when its stage lands; the index is a snapshot, not a permanent allowance.
+
+| ID | Kind | Finding | Owner stage |
+|---|---|---|---|
+| `G-01` | Implementation defect | `human_delegate` has no kernel grant resolution; `decideApproval` hardcodes owner | Pre-`FM-03.0` (`D-65`) |
+| `G-02` | Implementation defect | `PolicyService` fails open for agents without an assignment; `scopeKind` not forwarded; `document.register` permits `agent_assignment` for `legal_source` | Pre-`FM-03.0` |
+| `G-03` | Implementation defect | Session/run mutations and tenant metadata declared `public` | Before `FM-22.0` |
+| `G-04` | Implementation defect | Verification rejects `legal_source` / `firm` evidence documents | Pre-`FM-03.0` |
+| `G-05` | Implementation defect | `CapabilityHandler` fixes `R = AppServices` | Before large FMs |
+| `G-06` | Implementation defect / verification gap | Cross-feature SQL reads; no SQL-owner check | `FM-04.0`–`FM-20.0` isolation |
+| `G-07` | Implementation defect | Read-only CodeMode allowlist includes write capabilities; runtime drops `approvalId` | Pre-`FM-03.0`, `FM-07.0`, `FM-12.0` |
+| `G-08` | Implementation defect | Resolver inverted over assembler; `[0]` truncation; hardcoded `purpose` | `FM-04.0`, `FM-05.0` |
+| `G-09` | Implementation defect | Ignored audit/interrupt appends; disk-before-transaction and split transactions | `FM-11.0`, `FM-12.0` |
+| `G-10` | Implementation defect / design gap | In-memory runs and fibers; no persisted delegation tree or limits | `FM-09.0`, `FM-12.0` (`D-65`) |
+| `G-11` | Implementation defect | Memory lacks firm guard, authority check, hash, supersession filters | `FM-06.0` |
+| `G-12` | Implementation defect | SSRF-unguarded URL fetch; unvalidated `<iframe>`; duplicate tab ids; no Matter Context Selector | `FM-03.0` UI, `FM-21.0` |
+| `G-13` | Documentation drift | Stale headers, stale `FM-14.0` readiness, missing checks, duplicate `/mcp` lookups | This document; `FM-03.0` |
+

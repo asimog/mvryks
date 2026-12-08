@@ -103,6 +103,12 @@ const isScopeWriteOperation = (op: string): boolean =>
   op.includes("merge") ||
   op.includes("export")
 
+const CODEMODE_CONTROL_CAPABILITIES = new Set([
+  "approval.request",
+  "codemode.run.start",
+  "codemode.run.finish"
+])
+
 export const evaluatePolicyDecision = (input: PolicyEvaluationInput): PolicyDecisionResult => {
   const { assignment, actor, capability, action, resource, ownership } = input
   const policyVersion = assignment?.policyVersion ?? DEFAULT_POLICY_VERSION
@@ -194,7 +200,7 @@ export const evaluatePolicyDecision = (input: PolicyEvaluationInput): PolicyDeci
   if (
     (resource?.scopeKind === "firm" || resource?.scopeKind === "legal_source") &&
     isScopeWriteOperation(op) &&
-    (actor.role !== "owner" || actor.performerKind !== "human")
+    (actor.role !== "owner" || actor.performerKind !== "human" || assignment !== undefined)
   ) {
     return {
       decision: "DENY",
@@ -227,12 +233,12 @@ export const evaluatePolicyDecision = (input: PolicyEvaluationInput): PolicyDeci
 
   // 4. Direct human call (no assignment context) -> defer to service-level owner/staff ACLs + approval rules above
   if (!assignment) {
-    if (LEGAL_APPROVAL_ACTION_SET.has(op) && actor.performerKind === "agent") {
+    if (actor.performerKind === "agent") {
       return {
-        decision: "REQUIRE_APPROVAL",
-        reason: `Operation "${op}" requires human Approval`,
+        decision: "DENY",
+        reason: `Agent "${actor.handle}" cannot execute "${op}" without a TrustedAssignmentContext`,
         policyVersion,
-        ruleId: "human.approval_required"
+        ruleId: "agent.assignment_required"
       }
     }
     return {
@@ -279,6 +285,8 @@ export const evaluatePolicyDecision = (input: PolicyEvaluationInput): PolicyDeci
   // CodeMode starts read-only. Writes require the host-issued "codemode:write" grant.
   if (
     input.channel === "codemode" &&
+    !CODEMODE_CONTROL_CAPABILITIES.has(capability) &&
+    !CODEMODE_CONTROL_CAPABILITIES.has(op) &&
     !matchesPrefix(capability, CODEMODE_READ_ALLOWED_PREFIXES) &&
     !matchesPrefix(op, CODEMODE_READ_ALLOWED_PREFIXES) &&
     !assignment.capabilities.includes("codemode:write")

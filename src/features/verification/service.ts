@@ -28,7 +28,7 @@ import type {
 } from "../../domain/models.ts"
 import { toStorageError } from "../../domain/storageErrors.ts"
 import { AuditService } from "../../services/AuditService.ts"
-import { requireAuthority, requireMatterAccess } from "../../services/Authorization.ts"
+import { requireMatterAccess, requireMatterAuthority } from "../../services/Authorization.ts"
 import { DocumentService } from "../documents/public.ts"
 import {
   canTransitionVerificationStatus,
@@ -359,11 +359,14 @@ export class VerificationService extends Context.Service<
 
         if (resolvedDocId !== null) {
           const hist = yield* docs.getDocumentHistory(actor, resolvedDocId)
-          if (hist.document.matterId !== row.matter_id) {
+          const isMatterDoc = hist.document.scopeKind === "matter" && hist.document.matterId === row.matter_id
+          const isSharedLegalOrFirmDoc =
+            hist.document.scopeKind === "firm" || hist.document.scopeKind === "legal_source"
+          if (!isMatterDoc && !isSharedLegalOrFirmDoc) {
             return yield* new Unauthorized({
               actorId: actor.userId,
               action: "verification.submitEvidence",
-              reason: `Evidence document "${resolvedDocId}" does not belong to Matter "${row.matter_id}"`
+              reason: `Evidence document "${resolvedDocId}" (scope "${hist.document.scopeKind}") is not valid evidence for Matter "${row.matter_id}"`
             })
           }
           const latest = hist.versions[0]
@@ -527,13 +530,8 @@ export class VerificationService extends Context.Service<
         actor: ActorContext,
         input: DecideVerificationInput
       ) {
-        yield* requireAuthority(actor, {
-          action: "verification.decide",
-          authority: "matter_authority",
-          delegation: "human_delegate"
-        })
-
         const row = yield* loadRow(input.verificationId)
+        yield* requireMatterAuthority(sql, actor, row.matter_id, "verification.decide")
         yield* requireMatterAccess(sql, actor, row.matter_id, "verification.decide")
 
         if (!isDecisionTransitionAllowed(row.status, input.decision)) {

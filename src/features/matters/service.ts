@@ -9,7 +9,7 @@ import { NotFound, StorageError, Unauthorized, ValidationFailed } from "../../do
 import { asClientId, asMatterId, asUserId, makeId } from "../../domain/ids.ts"
 import type { ActorContext, Matter, MatterAssignment } from "../../domain/models.ts"
 import { AuditService } from "../../services/AuditService.ts"
-import { mapMatterRow, type MatterRow, requireAuthority, requireMatterAccess } from "../../services/Authorization.ts"
+import { mapMatterRow, type MatterRow, requireMatterAccess, requireMatterAuthority } from "../../services/Authorization.ts"
 import { ActorService } from "../actors/public.ts"
 import { ClientService } from "../clients/public.ts"
 import { WorkspaceService } from "../workspace/public.ts"
@@ -355,11 +355,7 @@ export class MatterService extends Context.Service<
         matterId: string,
         userIdOrHandle: string
       ) {
-        yield* requireAuthority(actor, {
-          action: "matter.assignStaff",
-          authority: "matter_authority",
-          delegation: "human_delegate"
-        })
+        yield* requireMatterAuthority(sql, actor, matterId, "matter.assignStaff")
         const matter = yield* requireMatterAccess(sql, actor, matterId, "matter.assignStaff")
 
         const target = yield* actors.findUser(actor, userIdOrHandle)
@@ -408,11 +404,7 @@ export class MatterService extends Context.Service<
         matterId: string,
         userIdOrHandle: string
       ) {
-        yield* requireAuthority(actor, {
-          action: "matter.unassignStaff",
-          authority: "matter_authority",
-          delegation: "human_delegate"
-        })
+        yield* requireMatterAuthority(sql, actor, matterId, "matter.unassignStaff")
         const matter = yield* requireMatterAccess(sql, actor, matterId, "matter.unassignStaff")
 
         const target = yield* actors.findUser(actor, userIdOrHandle)
@@ -461,11 +453,7 @@ export class MatterService extends Context.Service<
         matterId: string,
         disposition?: string
       ) {
-        yield* requireAuthority(actor, {
-          action: "matter.close",
-          authority: "matter_authority",
-          delegation: "human_delegate"
-        })
+        yield* requireMatterAuthority(sql, actor, matterId, "matter.close")
         const matter = yield* requireMatterAccess(sql, actor, matterId, "matter.close")
         const now = new Date().toISOString()
         const closeDisposition = disposition?.trim() || null
@@ -507,11 +495,7 @@ export class MatterService extends Context.Service<
         actor: ActorContext,
         matterId: string
       ) {
-        yield* requireAuthority(actor, {
-          action: "matter.archive",
-          authority: "matter_authority",
-          delegation: "human_delegate"
-        })
+        yield* requireMatterAuthority(sql, actor, matterId, "matter.archive")
         const matter = yield* requireMatterAccess(sql, actor, matterId, "matter.archive")
         const now = new Date().toISOString()
 
@@ -710,11 +694,7 @@ export class MatterService extends Context.Service<
         actor: ActorContext,
         input: SetMatterLegalContextInput
       ) {
-        yield* requireAuthority(actor, {
-          action: "matter.setLegalContext",
-          authority: "matter_authority",
-          delegation: "human_delegate"
-        })
+        yield* requireMatterAuthority(sql, actor, input.matterId, "matter.setLegalContext")
         const matter = yield* requireMatterAccess(sql, actor, input.matterId, "matter.setLegalContext")
         let nextMatterTypeId = matter.matterTypeId ?? null
         if (input.matterTypeId !== undefined) {

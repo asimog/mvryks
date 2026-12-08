@@ -389,7 +389,12 @@ const makeApiLayer = (params: {
             }
             return result
           }
-          return yield* executeCapability(payload.capability, auth.actor.handle, payload.payload)
+          return yield* executeCapability(
+            payload.capability,
+            auth.actor.handle,
+            payload.payload,
+            payload.approvalId !== undefined ? { approvalId: payload.approvalId } : undefined
+          )
         })
       )
   )
@@ -993,6 +998,7 @@ const makeApiLayer = (params: {
             })
           }
           return yield* executeCapability(payload.capability, assignment.actorHandle, payload.payload, {
+            ...(payload.approvalId !== undefined ? { approvalId: payload.approvalId } : {}),
             assignment,
             channel: "codemode"
           }).pipe(

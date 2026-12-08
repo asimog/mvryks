@@ -49,7 +49,7 @@ import type {
 } from "../../domain/models.ts"
 import { ApprovalService } from "../../services/ApprovalService.ts"
 import { AuditService } from "../../services/AuditService.ts"
-import { type ContentScope, requireAuthority, requireContentScopeAccess, requireMatterAccess } from "../../services/Authorization.ts"
+import { type ContentScope, requireContentScopeAccess, requireMatterAccess, requireMatterAuthority, requireOwner } from "../../services/Authorization.ts"
 import { ConverterService } from "../../services/ConverterService.ts"
 import { computeLineDiff, type DiffHunk, reanchorLocator } from "./anchors.ts"
 import { type ExtractedTextPage, extractTextFromDocumentBytes } from "./DocumentExtraction.ts"
@@ -1547,17 +1547,24 @@ export class DocumentService extends Context.Service<
         actor: ActorContext,
         input: ApproveDocumentInput
       ) {
-        yield* requireAuthority(actor, {
-          action: "document.approve",
-          authority: "matter_authority",
-          delegation: "human_delegate"
-        })
+        if (actor.performerKind !== "human") {
+          return yield* new Unauthorized({
+            actorId: actor.userId,
+            action: "document.approve",
+            reason: "Only a human authority may approve a document"
+          })
+        }
         const { docRow, versionRows, absPath } = yield* findDocAndLatest(
           actor,
           input.documentId,
           "document.approve",
           "write"
         )
+        if (docRow.matter_id) {
+          yield* requireMatterAuthority(sql, actor, docRow.matter_id, "document.approve")
+        } else {
+          yield* requireOwner(actor, "document.approve")
+        }
         const latest = versionRows[0]
         if (!latest) {
           return yield* new NotFound({ entity: "DocumentVersion", id: input.documentId })

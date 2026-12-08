@@ -6,10 +6,12 @@
  */
 import { Schema } from "effect"
 import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
+import * as SqlClient from "effect/sql/SqlClient"
 import type { TrustedAssignmentContext } from "../domain/assignment.ts"
 import { ValidationFailed } from "../domain/errors.ts"
 import type { DomainError } from "../domain/errors.ts"
-import type { ActorContext, PerformerKind } from "../domain/models.ts"
+import type { ActorContext, DocumentScopeKind, PerformerKind } from "../domain/models.ts"
 import { ActorService } from "../features/actors/public.ts"
 import type { AppServices } from "../services/AppLayer.ts"
 import { requireCapabilityAuthority } from "../services/Authorization.ts"
@@ -106,7 +108,16 @@ export const executeCapability = Effect.fn("CapabilityCatalogue.executeCapabilit
     definition.permissions.authority === "workspace_owner" ||
     definition.permissions.authority === "matter_authority"
   ) {
-    yield* requireCapabilityAuthority(requireActor(actor, name), definition.name, definition.permissions)
+    const sqlOpt = yield* Effect.serviceOption(SqlClient.SqlClient)
+    const rawObj =
+      typeof rawPayload === "object" && rawPayload !== null
+        ? (rawPayload as Record<string, unknown>)
+        : {}
+    const rawMatterId = typeof rawObj.matterId === "string" ? rawObj.matterId : undefined
+    yield* requireCapabilityAuthority(requireActor(actor, name), definition.name, definition.permissions, {
+      ...(Option.isSome(sqlOpt) ? { sql: sqlOpt.value } : {}),
+      ...(rawMatterId !== undefined ? { matterId: rawMatterId } : {})
+    })
   }
 
   const decodedInput = yield* (rawCheck ? rawCheck(rawPayload ?? {}) : Effect.void).pipe(
@@ -119,6 +130,15 @@ export const executeCapability = Effect.fn("CapabilityCatalogue.executeCapabilit
         ? (decodedInput as Record<string, unknown>)
         : {}
     const matterIdVal = typeof payloadObj.matterId === "string" ? payloadObj.matterId : undefined
+    const scopeKindVal =
+      payloadObj.scopeKind === "matter" ||
+      payloadObj.scopeKind === "personal" ||
+      payloadObj.scopeKind === "firm" ||
+      payloadObj.scopeKind === "legal_source"
+        ? (payloadObj.scopeKind as DocumentScopeKind)
+        : undefined
+    const scopeOwnerIdVal =
+      typeof payloadObj.scopeOwnerId === "string" ? payloadObj.scopeOwnerId : undefined
     const targetDocVal =
       typeof payloadObj.documentId === "string"
         ? payloadObj.documentId
@@ -139,7 +159,9 @@ export const executeCapability = Effect.fn("CapabilityCatalogue.executeCapabilit
         resource: {
           kind: definition.category,
           ...(targetDocVal !== undefined ? { id: targetDocVal } : {}),
-          ...(matterIdVal !== undefined ? { matterId: matterIdVal } : {})
+          ...(matterIdVal !== undefined ? { matterId: matterIdVal } : {}),
+          ...(scopeKindVal !== undefined ? { scopeKind: scopeKindVal } : {}),
+          ...(scopeOwnerIdVal !== undefined ? { scopeOwnerId: scopeOwnerIdVal } : {})
         }
       },
       approvalIdVal !== undefined ? { approvalId: approvalIdVal } : undefined

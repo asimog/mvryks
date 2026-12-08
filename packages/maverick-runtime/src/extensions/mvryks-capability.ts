@@ -179,6 +179,7 @@ export function createMvryksCapabilityExtension(
             {
               capability,
               channel: "codemode",
+              ...(envelope.approvalId !== undefined ? { approvalId: envelope.approvalId } : {}),
               ...(envelope.args !== undefined ? { payload: envelope.args } : {}),
             },
             signal,

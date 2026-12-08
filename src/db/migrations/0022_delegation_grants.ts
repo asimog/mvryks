@@ -1,0 +1,16 @@
+import * as Effect from "effect/Effect"
+import * as SqlClient from "effect/sql/SqlClient"
+
+export const migration0022 = Effect.gen(function*() {
+  const sql = yield* SqlClient.SqlClient
+  yield* sql`
+    ALTER TABLE matter_assignments
+    ADD COLUMN authority_level TEXT NOT NULL DEFAULT 'contributor'
+    CHECK (authority_level IN ('contributor', 'matter_authority'))
+  `
+  yield* sql`
+    ALTER TABLE users
+    ADD COLUMN legal_source_reviewer INTEGER NOT NULL DEFAULT 0
+    CHECK (legal_source_reviewer IN (0, 1))
+  `
+})

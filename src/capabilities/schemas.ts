@@ -31,6 +31,7 @@ export const CapabilityEnvelopeSchema = Schema.Struct({
   capability: Schema.NonEmptyString,
   actor: Schema.optional(Schema.String),
   channel: Schema.optional(ExecutionChannel),
+  approvalId: Schema.optional(Schema.String),
   payload: Schema.optional(Schema.Unknown)
 })
 

@@ -27,6 +27,7 @@ import { migration0018 } from "./migrations/0018_anchored_documents_and_verifica
 import { migration0019 } from "./migrations/0019_persistent_approval_interrupts.ts"
 import { migration0020 } from "./migrations/0020_thread_binding_and_case_manager.ts"
 import { migration0021 } from "./migrations/0021_document_knowledge_review_scope.ts"
+import { migration0022 } from "./migrations/0022_delegation_grants.ts"
 
 export const migrations: Record<string, Effect.Effect<void, unknown, SqlClient.SqlClient>> = {
   "0001_workspace_and_staff": migration0001,
@@ -49,7 +50,8 @@ export const migrations: Record<string, Effect.Effect<void, unknown, SqlClient.S
   "0018_anchored_documents_and_verification": migration0018,
   "0019_persistent_approval_interrupts": migration0019,
   "0020_thread_binding_and_case_manager": migration0020,
-  "0021_document_knowledge_review_scope": migration0021
+  "0021_document_knowledge_review_scope": migration0021,
+  "0022_delegation_grants": migration0022
 }
 
 const configureConnection = Layer.effectDiscard(

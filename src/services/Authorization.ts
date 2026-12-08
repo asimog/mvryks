@@ -93,11 +93,82 @@ export const requireAuthority = (
   )
 }
 
+export const hasMatterAuthority = (
+  sql: SqlClient.SqlClient,
+  actor: ActorContext,
+  matterId: string
+): Effect.Effect<boolean, StorageError> => {
+  if (actor.performerKind !== "human") {
+    return Effect.succeed(false)
+  }
+  if (actor.role === "owner") {
+    return Effect.succeed(true)
+  }
+  return sql<{ readonly user_id: string }>`
+    SELECT ma.user_id
+    FROM matter_assignments ma
+    JOIN matters m ON m.id = ma.matter_id
+    WHERE (m.id = ${matterId} OR m.slug = ${matterId})
+      AND ma.user_id = ${actor.userId}
+      AND ma.authority_level = 'matter_authority'
+    LIMIT 1
+  `.pipe(
+    Effect.map((rows) => rows.length > 0),
+    Effect.mapError(toStorageError("Authorization.hasMatterAuthority"))
+  )
+}
+
+export const isLegalSourceReviewer = (
+  sql: SqlClient.SqlClient,
+  actor: ActorContext
+): Effect.Effect<boolean, StorageError> => {
+  if (actor.performerKind !== "human") {
+    return Effect.succeed(false)
+  }
+  if (actor.role === "owner") {
+    return Effect.succeed(true)
+  }
+  return sql<{ readonly id: string }>`
+    SELECT id
+    FROM users
+    WHERE id = ${actor.userId}
+      AND active = 1
+      AND legal_source_reviewer = 1
+    LIMIT 1
+  `.pipe(
+    Effect.map((rows) => rows.length > 0),
+    Effect.mapError(toStorageError("Authorization.isLegalSourceReviewer"))
+  )
+}
+
+export const requireMatterAuthority = (
+  sql: SqlClient.SqlClient,
+  actor: ActorContext,
+  matterId: string,
+  action: string
+): Effect.Effect<void, Unauthorized | StorageError> =>
+  Effect.gen(function*() {
+    const allowed = yield* hasMatterAuthority(sql, actor, matterId)
+    yield* requireAuthority(actor, {
+      action,
+      authority: "matter_authority",
+      delegation: "human_delegate",
+      delegatedHuman: allowed
+    })
+  })
+
+export interface CapabilityAuthorityContext {
+  readonly sql?: SqlClient.SqlClient
+  readonly matterId?: string
+  readonly legalSourceReview?: boolean
+}
+
 export const requireCapabilityAuthority = (
   actor: ActorContext | undefined,
   action: string,
-  permissions: CapabilityPermissions
-): Effect.Effect<void, Unauthorized> => {
+  permissions: CapabilityPermissions,
+  context?: CapabilityAuthorityContext
+): Effect.Effect<void, Unauthorized | StorageError> => {
   if (permissions.authority === "public") {
     return Effect.void
   }
@@ -111,6 +182,27 @@ export const requireCapabilityAuthority = (
     )
   }
   if (permissions.authority === "workspace_owner" || permissions.authority === "matter_authority") {
+    if (
+      permissions.delegation === "human_delegate" &&
+      actor.performerKind === "human" &&
+      actor.role !== "owner" &&
+      context?.sql
+    ) {
+      return Effect.gen(function*() {
+        let delegatedHuman = false
+        if (permissions.authority === "matter_authority" && context.matterId) {
+          delegatedHuman = yield* hasMatterAuthority(context.sql!, actor, context.matterId)
+        } else if (permissions.authority === "workspace_owner" && context.legalSourceReview) {
+          delegatedHuman = yield* isLegalSourceReviewer(context.sql!, actor)
+        }
+        yield* requireAuthority(actor, {
+          action,
+          authority: permissions.authority,
+          delegation: permissions.delegation,
+          delegatedHuman
+        })
+      })
+    }
     return requireAuthority(actor, {
       action,
       authority: permissions.authority,

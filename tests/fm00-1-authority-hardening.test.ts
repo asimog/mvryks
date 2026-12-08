@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
+import * as SqlClient from "effect/sql/SqlClient"
 import * as fs from "node:fs"
 import * as os from "node:os"
 import * as path from "node:path"
@@ -110,15 +111,49 @@ describe("FM-00.1 legal context authority", () => {
       expect(updatedDetail.fieldProvenance.governingLaws?.value).toEqual(["Singapore Contracts Act"])
       expect(updatedDetail.fieldProvenance.matterTypeId).toBeUndefined()
 
+      const sql = yield* SqlClient.SqlClient
+      const agentWithoutAssignment = yield* Effect.result(
+        executeCapability(
+          "matter.proposeLegalContext",
+          "owner",
+          {
+            matterId: matter.id,
+            jurisdictions: ["MY"],
+            rationale: "No assignment"
+          },
+          { performerKind: "agent" }
+        )
+      )
+      expect(agentWithoutAssignment._tag).toBe("Failure")
+      expect(agentWithoutAssignment._tag === "Failure" ? agentWithoutAssignment.failure._tag : null).toBe(
+        "Unauthorized"
+      )
+
+      const legalAssignmentId = "asg_fm001_legal"
+      const nowIso = new Date().toISOString()
+      yield* sql`
+        INSERT INTO assignments (
+          assignment_id, worker_id, profile_id, actor_id, actor_handle, actor_role,
+          workspace_id, workspace_root, matter_ids_json, thread_id, capabilities_json, policy_version,
+          correlation_id, status, issued_at, updated_at
+        ) VALUES (
+          ${legalAssignmentId}, ${"wrk_fm001_legal"}, ${"maverick-legal"},
+          ${humanOwner.userId}, ${humanOwner.handle}, ${humanOwner.role},
+          ${"wsp_fm001"}, ${baseDir}, ${JSON.stringify([matter.id])}, ${null},
+          ${JSON.stringify(["*"])}, ${"legal-default-v1"},
+          ${"cor_fm001_legal"}, ${"running"}, ${nowIso}, ${nowIso}
+        )
+      `
+
       const proposed = (yield* executeCapability(
         "matter.proposeLegalContext",
         "owner",
         {
-          matterId: matter.slug,
+          matterId: matter.id,
           jurisdictions: ["MY"],
           rationale: "Cross-border expansion"
         },
-        { performerKind: "agent" }
+        { performerKind: "agent", assignmentId: legalAssignmentId }
       )) as {
         readonly approval: {
           readonly id: string

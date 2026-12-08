@@ -18,6 +18,7 @@ import type {
   ApprovalStatus
 } from "../domain/models.ts"
 import { AuditService } from "./AuditService.ts"
+import { hasMatterAuthority } from "./Authorization.ts"
 
 export interface RequestApprovalInput {
   readonly assignmentId?: string | null
@@ -299,11 +300,11 @@ export class ApprovalService extends Context.Service<
         actor: ActorContext,
         input: DecideApprovalInput
       ) {
-        if (actor.role !== "owner" || actor.performerKind === "agent") {
+        if (actor.performerKind !== "human") {
           return yield* new Unauthorized({
             actorId: actor.userId,
             action: "approval.decide",
-            reason: "Only a human workspace owner may approve or reject protected actions"
+            reason: "Only a human actor may approve or reject protected actions"
           })
         }
 
@@ -311,6 +312,23 @@ export class ApprovalService extends Context.Service<
         const existing = rows[0]
         if (!existing) {
           return yield* new NotFound({ entity: "Approval", id: input.approvalId })
+        }
+        if (actor.role !== "owner") {
+          if (existing.matter_id === null) {
+            return yield* new Unauthorized({
+              actorId: actor.userId,
+              action: "approval.decide",
+              reason: "Only a human workspace owner may approve or reject non-matter governance actions"
+            })
+          }
+          const permitted = yield* hasMatterAuthority(sql, actor, existing.matter_id)
+          if (!permitted) {
+            return yield* new Unauthorized({
+              actorId: actor.userId,
+              action: "approval.decide",
+              reason: `Action "approval.decide" requires workspace owner or matter authority delegation on matter "${existing.matter_id}"`
+            })
+          }
         }
         if (existing.status !== "pending") {
           return yield* new ValidationFailed({
@@ -388,11 +406,11 @@ export class ApprovalService extends Context.Service<
         approvalId: string,
         rationale?: string
       ) {
-        if (actor.role !== "owner" || actor.performerKind === "agent") {
+        if (actor.performerKind !== "human") {
           return yield* new Unauthorized({
             actorId: actor.userId,
             action: "approval.revoke",
-            reason: "Only a human workspace owner may revoke an approval"
+            reason: "Only a human actor may revoke an approval"
           })
         }
 
@@ -400,6 +418,23 @@ export class ApprovalService extends Context.Service<
         const existing = rows[0]
         if (!existing) {
           return yield* new NotFound({ entity: "Approval", id: approvalId })
+        }
+        if (actor.role !== "owner") {
+          if (existing.matter_id === null) {
+            return yield* new Unauthorized({
+              actorId: actor.userId,
+              action: "approval.revoke",
+              reason: "Only a human workspace owner may revoke non-matter governance approvals"
+            })
+          }
+          const permitted = yield* hasMatterAuthority(sql, actor, existing.matter_id)
+          if (!permitted) {
+            return yield* new Unauthorized({
+              actorId: actor.userId,
+              action: "approval.revoke",
+              reason: `Action "approval.revoke" requires workspace owner or matter authority delegation on matter "${existing.matter_id}"`
+            })
+          }
         }
         if (existing.status !== "approved" && existing.status !== "pending") {
           return yield* new ValidationFailed({

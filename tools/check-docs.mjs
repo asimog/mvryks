@@ -322,7 +322,6 @@ const requiredSpecSections = [
   "Files to Inspect and Change",
   "Tests and Verification",
   "Out of Scope",
-  "Plan Mode Input",
   "Definition of Done"
 ]
 for (const id of mdCards.keys()) {
@@ -342,6 +341,15 @@ for (const id of mdCards.keys()) {
   for (const section of requiredSpecSections) {
     if (!new RegExp(`^##\\s+.*${section}`, "m").test(spec)) {
       fail(`docs/specs/${id}.md: missing section "${section}"`)
+    }
+  }
+  const hasImplSequence = /^##\s+.*Implementation Sequence/m.test(spec)
+  const hasLegacyPlanMode = /^##\s+.*Plan Mode Input/m.test(spec)
+  if (!hasImplSequence) {
+    if (hasLegacyPlanMode) {
+      warn(`docs/specs/${id}.md: legacy section "Plan Mode Input" (rename to "Implementation Sequence")`)
+    } else {
+      fail(`docs/specs/${id}.md: missing section "Implementation Sequence"`)
     }
   }
   for (const match of spec.matchAll(/\b(D-\d{2})\b/g)) {

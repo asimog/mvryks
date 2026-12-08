@@ -7,13 +7,13 @@
 1. **[`architecture.md`](architecture.md)** — the only normative architecture: Dune doctrine, ownership, contracts, legal knowledge, agents, workflows, memory, documents, security, enforcement, testing.
 2. **[`decisions.md`](decisions.md)** — accepted decision reasoning (`D-01`–`D-57`). Required reading for the decisions a spec cites.
 3. **[`feature-map.md`](feature-map.md)** — the human index: sequence, tier, readiness, prerequisites, owner, public contract, state ownership, surfaces, verification, decision tags, architecture links, spec link.
-4. **[`feature-map.json`](feature-map.json)** — the generated machine index for Plan Mode and coding agents; canonical items live in [`feature-map.source.json`](feature-map.source.json).
+4. **[`feature-map.json`](feature-map.json)** — the generated machine index for coding agents and tooling; canonical items live in [`feature-map.source.json`](feature-map.source.json).
 5. **[`exceptions.md`](exceptions.md)** — the only valid mechanism for a controlled deviation from an invariant or accepted decision.
 6. **[`../tech-stack.md`](../tech-stack.md)** — technology stack and Effect TS v4 conventions.
 
 ## Spec packs
 
-Each FM item gets one self-contained spec pack in [`../specs/`](../specs/), written when the item is next to implement. The spec pack is the implementation input for Plan Mode: it restates the facts Plan Mode needs and names the decisions the item was derived from. Before writing code, the implementing agent must read every decision entry the spec cites in [`decisions.md`](decisions.md). See [`../specs/README.md`](../specs/README.md).
+Each FM item gets one self-contained spec pack in [`../specs/`](../specs/), written when the item is next to implement. The spec pack is the authoritative implementation specification for its item: it restates the facts an implementing agent needs, defines the implementation sequence and verification requirements, and names the decisions the item was derived from. Before writing code, the implementing agent must read every decision entry the spec cites in [`decisions.md`](decisions.md). See [`../specs/README.md`](../specs/README.md).
 
 ## Optional history
 

@@ -12,7 +12,8 @@ export interface ContractParityDefinition {
   readonly errorTags: ReadonlyArray<string>
   readonly permissions: {
     readonly actorRequired: boolean
-    readonly ownerOnly: boolean
+    readonly authority: "public" | "authenticated_actor" | "matter_authority" | "workspace_owner"
+    readonly delegation: "none" | "human_delegate" | "trusted_provider" | "agent_assignment" | "agent_with_approval"
     readonly approvalRequired: boolean
   }
   readonly executionType: "sync" | "job" | "runtime"
@@ -106,14 +107,20 @@ export const checkContractModel = (model: ContractParityModel): ReadonlyArray<Co
         `Unknown executionType "${String(definition.executionType)}"`
       )
     }
-    if (definition.permissions.ownerOnly && !definition.permissions.actorRequired) {
-      add("owner-only-requires-actor", definition.name, "ownerOnly capabilities must require an actor")
+    if (definition.permissions.authority !== "public" && !definition.permissions.actorRequired) {
+      add("authority-requires-actor", definition.name, "Non-public authority capabilities must require an actor")
     }
-    if (definition.mcpExposedByDefault && (definition.executionType !== "sync" || definition.permissions.ownerOnly)) {
+    if (
+      definition.mcpExposedByDefault &&
+      (definition.executionType !== "sync" ||
+        (definition.permissions.authority !== "public" && definition.permissions.authority !== "authenticated_actor") ||
+        (definition.permissions.delegation !== "agent_assignment" &&
+          definition.permissions.delegation !== "agent_with_approval"))
+    ) {
       add(
         "mcp-flag-not-projectable",
         definition.name,
-        "mcpExposedByDefault is only honoured for synchronous, non-owner-only capabilities"
+        "mcpExposedByDefault is only honoured for synchronous capabilities whose authority and delegation permit agent execution"
       )
     }
     if (definition.cliAlias !== undefined && !definition.cliAlias.startsWith(CLI_PREFIX)) {
@@ -256,8 +263,17 @@ export const checkContractModel = (model: ContractParityModel): ReadonlyArray<Co
     if (!isCore && definition.executionType !== "sync") {
       add("mcp-tool-not-executable", entry.tool, `Capability "${entry.capability}" is not executable`)
     }
-    if (!isCore && definition.permissions.ownerOnly) {
-      add("mcp-tool-owner-only", entry.tool, `Owner-only capability "${entry.capability}" must not be a safe tool`)
+    if (
+      !isCore &&
+      ((definition.permissions.authority !== "public" && definition.permissions.authority !== "authenticated_actor") ||
+        (definition.permissions.delegation !== "agent_assignment" &&
+          definition.permissions.delegation !== "agent_with_approval"))
+    ) {
+      add(
+        "mcp-tool-authority-not-delegable",
+        entry.tool,
+        `Non-agent-delegable capability "${entry.capability}" must not be a safe tool`
+      )
     }
     if (!/^[a-z][a-z0-9_]*$/.test(entry.tool)) {
       add("mcp-tool-name", entry.tool, "MCP tool names must be lower snake case")
@@ -268,7 +284,14 @@ export const checkContractModel = (model: ContractParityModel): ReadonlyArray<Co
   }
   for (const definition of model.definitions) {
     if (!definition.mcpExposedByDefault) continue
-    if (definition.executionType !== "sync" || definition.permissions.ownerOnly) continue
+    if (
+      definition.executionType !== "sync" ||
+      (definition.permissions.authority !== "public" && definition.permissions.authority !== "authenticated_actor") ||
+      (definition.permissions.delegation !== "agent_assignment" &&
+        definition.permissions.delegation !== "agent_with_approval")
+    ) {
+      continue
+    }
     const projected = model.mcpTools.filter((entry) => entry.capability === definition.name)
     if (projected.length !== 1) {
       add(

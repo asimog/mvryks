@@ -18,7 +18,7 @@ import { runServiceDaemon } from "../src/service/Server.ts"
 import { ActorService } from "../src/features/actors/public.ts"
 import { makeCoreAppLayer } from "../src/services/AppLayer.ts"
 import { AuditService } from "../src/services/AuditService.ts"
-import { requireOwner } from "../src/services/Authorization.ts"
+import { requireAuthority, requireOwner } from "../src/services/Authorization.ts"
 import { ContextAssembler } from "../src/features/context/public.ts"
 import { CustomFieldService } from "../src/features/custom-fields/public.ts"
 import { DocumentService } from "../src/features/documents/public.ts"
@@ -212,6 +212,54 @@ describe("B2: requireOwner human-only authority", () => {
 
       const suggestErr = yield* Effect.flip(customFields.listSuggestions(agentOwner))
       expect(suggestErr._tag).toBe("Unauthorized")
+
+
+      yield* actors.createStaffUser(humanOwner, { handle: "staffone", displayName: "Staff One" })
+      const humanStaff: ActorContext = yield* actors.resolveActor("staffone", "human")
+      const agentStaff: ActorContext = yield* actors.resolveActor("staffone", "agent")
+
+      const govErr = yield* Effect.flip(
+        requireAuthority(humanStaff, {
+          action: "provider.route",
+          authority: "workspace_owner",
+          delegation: "none",
+          delegatedHuman: true
+        })
+      )
+      expect(govErr._tag).toBe("Unauthorized")
+
+      const ungrantedErr = yield* Effect.flip(
+        requireAuthority(humanStaff, {
+          action: "document.approve",
+          authority: "matter_authority",
+          delegation: "human_delegate"
+        })
+      )
+      expect(ungrantedErr._tag).toBe("Unauthorized")
+
+      yield* requireAuthority(humanStaff, {
+        action: "document.approve",
+        authority: "matter_authority",
+        delegation: "human_delegate",
+        delegatedHuman: true
+      })
+
+      const agentDelegateErr = yield* Effect.flip(
+        requireAuthority(agentStaff, {
+          action: "document.approve",
+          authority: "matter_authority",
+          delegation: "human_delegate",
+          delegatedHuman: true
+        })
+      )
+      expect(agentDelegateErr._tag).toBe("Unauthorized")
+
+      yield* requireAuthority(agentStaff, {
+        action: "document.commitVersion",
+        authority: "authenticated_actor",
+        delegation: "agent_assignment"
+      })
+
     }).pipe(Effect.provide(layer))
   })
 })

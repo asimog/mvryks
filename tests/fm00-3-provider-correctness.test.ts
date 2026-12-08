@@ -142,6 +142,31 @@ describe("FM-00.3 canonical provider contracts", () => {
     )
     expect(invalid._tag).toBe("ValidationFailed")
 
+    const retiredGeneric = Effect.runSync(
+      Effect.flip(
+        validateManifestObject(
+          baseManifest({
+            id: "local.legacy.generic",
+            provides: [{ contract: "legal.source", id: "x" }]
+          })
+        )
+      )
+    )
+    expect(retiredGeneric._tag).toBe("ValidationFailed")
+
+    const splitValid = Effect.runSync(
+      validateManifestObject(
+        baseManifest({
+          id: "local.split.valid",
+          provides: [
+            { contract: "statute.source", id: "statute.feed" },
+            { contract: "caseLaw.source", id: "caselaw.feed" }
+          ]
+        })
+      )
+    )
+    expect(splitValid.provides?.length).toBe(2)
+
     const valid = Effect.runSync(validateManifestObject(baseManifest({ id: "local.valid" })))
     expect(valid.id).toBe("local.valid")
   })
@@ -168,14 +193,14 @@ describe("FM-00.3 installed providers", () => {
       expect(yield* registry.selectProvider("court.adapter")).toBe("in.supreme-court")
       expect(yield* registry.selectProvider("citation.resolver")).toBe("in.citation")
       expect(yield* registry.selectProvider("procedure.provider")).toBe("in.criminal.procedure")
-      expect(yield* registry.selectProvider("legal.source")).toBe("in.legislation")
+      expect(yield* registry.selectProvider("statute.source")).toBe("in.legislation")
 
       const indiaContributions = yield* registry.contributions()
       for (const expected of [
         "court.adapter:in.supreme-court",
         "citation.resolver:in.citation",
         "procedure.provider:in.criminal.procedure",
-        "legal.source:in.legislation"
+        "statute.source:in.legislation"
       ]) {
         expect(
           indiaContributions.some(

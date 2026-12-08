@@ -7,7 +7,7 @@ import { NotFound, StorageError, Unauthorized, ValidationFailed } from "../../do
 import { makeId } from "../../domain/ids.ts"
 import type { ActorContext } from "../../domain/models.ts"
 import { AuditService } from "../../services/AuditService.ts"
-import { requireMatterAccess, requireOwner } from "../../services/Authorization.ts"
+import { requireAuthority, requireMatterAccess, requireOwner } from "../../services/Authorization.ts"
 
 export type ReviewRowStatus = "unreviewed" | "in_review" | "accepted" | "rejected" | "flagged"
 
@@ -548,7 +548,11 @@ export class ReviewTableService extends Context.Service<
       })
 
       const approve = Effect.fn("ReviewTableService.approve")(function*(actor: ActorContext, tableId: string) {
-        yield* requireOwner(actor, "reviewTable.approve")
+        yield* requireAuthority(actor, {
+          action: "reviewTable.approve",
+          authority: "matter_authority",
+          delegation: "human_delegate"
+        })
         const table = yield* loadTable(actor, tableId)
         const now = new Date().toISOString()
         yield* sql`UPDATE review_tables SET status = 'approved', updated_at = ${now} WHERE id = ${table.id}`.pipe(

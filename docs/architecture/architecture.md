@@ -39,12 +39,12 @@ Decision IDs (`D-xx`) are traceability tags into [`decisions.md`](decisions.md).
 7. **Typed host and client.** The daemon is the Host; the renderer uses a typed Client. No ad-hoc channel strings.
 8. **One extension registry.** `ExtensionRegistryService` is the only provider/plugin registry.
 9. **No second backend or database.** No microservices, PostgreSQL, event store, ORM/repository layer, Docker, or containers.
-10. **Human authority.** Approval decisions, owner-only actions, verification decisions, legal-context writes, table approval, extension install/route, and owner-only capabilities require the human owner. Human staff with matter access may accept/reject review rows; agents may not.
-11. **Agents inherit, never escalate.** Agents inherit the initiating user's scope and permissions; they never receive implicit owner authority.
+10. **Human authority with explicit delegation (`D-64`).** Maverick separates **Ownership** (which feature/scope owns the data and lifecycle), **Authority** (who holds decision entitlement: `public`, `authenticated_actor`, `matter_authority`, or `workspace_owner`), and **Delegation** (who may execute on behalf of an authority: `none`, `human_delegate`, `trusted_provider`, `agent_assignment`, or `agent_with_approval`). Direct `workspace_owner` governance (staff creation/activation, approval decide/revoke, provider routing/credentials, extension lifecycle, firm policy, taxonomy/custom-field definitions) has `delegation: "none"` so the owner retains ultimate authority without becoming a bottleneck for routine legal work. Matter/legal decisions (`document.approve`, `verification.decide`, `reviewTable.approve`, `matter.setLegalContext`, `matter.assign/unassign/close/archive`) carry `matter_authority` with `human_delegate` semantics; human staff with matter access may accept/reject review rows; agents may not make final human sign-off decisions.
+11. **Agents perform substantial work via delegation without escalating authority.** Agents always execute under a host-issued `TrustedAssignmentContext` (`agent_assignment` or `agent_with_approval` delegation). Within their assigned matters and capability allowlist, agents perform substantial legal work (drafting, editing working copies, building review tables, extracting propositions, submitting verification evidence, running workflows) rather than only trivial suggestions, while never receiving implicit owner or final-decision authority.
 12. **Original evidence is immutable.**
-13. **Approved/filed/legal-source artifacts are immutable without a new hash-bound approval.**
+13. **Approved, filed, and legal-source document artifacts are byte-immutable.** Approved and filed artifacts require a new hash-bound approval to change; registered `legal_source` document bytes are immutable (`documents` byte immutability is distinct from legal approval).
 14. **Document bytes have one authority.** `documents` owns bytes, versions, hashes, anchors, and merges.
-15. **Legal content is signed.** Legal sources/rules are cited, effective-dated, versioned, and lawyer-approved.
+15. **Legal Content: Source, Integrity and Legal Approval.** Legal content must be traceable to its source, versioned, and subject to appropriate legal review: (1) **Source** — record the origin of legal content and available evidence of its authenticity; (2) **Integrity** — use cryptographic hashes to verify that stored documents and versions have not changed; (3) **Legal approval** — authorised lawyers may approve legal sources, extracted legal content, or their applicability, recording who approved what and when. Automated ingestion, provider verification, and hash checks do not constitute legal approval. Legal content must also retain its jurisdiction and relevant effective dates.
 16. **Personal and firm libraries are not law.** They carry non-authoritative provenance.
 17. **Conversation is not matter state.**
 18. **Derived knowledge is source-bound.** Facts, findings, summaries, and table cells carry `CitationRef`s.
@@ -104,7 +104,7 @@ Desktop topology:
 
 `src/features/*` and migrated services:
 
-`matters`, `clients`, `contacts`, `parties`, `custom-fields`, `documents`, `editor`, `verification`, `review-tables`, `threads`, `workspace-sessions`, `memory`, `context`, `knowledge`, `legal-sources`, `workflows`, `procedures`, `review-inbox`, `skills`, `agents`, `jobs`, `tasks`, `scheduling`, `practice`, `research`, `intake`, `workspace`, `auth`, `actors`.
+`matters`, `clients`, `contacts`, `parties`, `custom-fields`, `documents`, `editor`, `verification`, `review-tables`, `threads`, `workspace-sessions`, `memory`, `context`, `knowledge`, `statutes`, `case-law`, `workflows`, `procedures`, `review-inbox`, `skills`, `agents`, `jobs`, `tasks`, `scheduling`, `practice`, `research`, `intake`, `workspace`, `auth`, `actors`.
 
 **Ring 3 — Replaceable implementations:**
 
@@ -212,16 +212,17 @@ Adapters (HTTP, CLI, MCP, desktop, agent tools) route to the same capabilities. 
 | `contacts` | Contact identity, merge/dedupe, contact lookup |
 | `parties` | Party role links |
 | `custom-fields` | Custom field definitions/values/suggestions |
-| `documents` | Document identity/scope/bytes/versions/anchors/merges/extraction/index hooks |
+| `documents` | Source document bytes, immutable document versions, cryptographic hashes, document anchors and source locations, document storage and retrieval, identity/scope/merges/extraction/index hooks |
 | `editor` | Editor sessions/adapters/read-only/compare |
 | `verification` | Verification records/evidence/checks/state machine |
 | `review-tables` | Review tables/rows/provenance/row status |
 | `threads` | Thread, thread-matter, case-manager mapping, summary/session binding |
 | `workspace-sessions` | Workspace layout/browser/editor refs/active thread |
 | `memory` | Memory entries, promotion, supersession |
-| `context` | Legal context resolver + context assembler + context assemblies + firm/lawyer profile configuration |
+| `context` | Legal context resolver (cross-source legal applicability) + context assembler (combined legal-context assembly) + context assemblies + firm/lawyer profile configuration |
 | `knowledge` | Knowledge index/chunks/retrieval adapter use |
-| `legal-sources` | Legal sources/sections/rules/versions/diffs |
+| `statutes` | Legislation, statutory instruments, provisions, amendments, commencement, repeal, legislative history, statutory rules, versions, and diffs |
+| `case-law` | Judicial decisions, opinions, published representations, paragraphs, propositions, recorded citations, and subsequent judicial treatment |
 | `workflows` | Workflow definitions/instances/events/transitions |
 | `procedures` | Procedure definitions/sign-off/versioning |
 | `review-inbox` | Inbox projection + per-user state |
@@ -279,7 +280,7 @@ New feature work goes in an isolated directory with recognizable entry points. D
 
 Every capability name belongs to exactly one feature. Namespaces follow ownership:
 
-`matter.*`, `contact.*`, `client.*`, `party.*`, `document.*`, `editor.*`, `verification.*`, `reviewTable.*`, `thread.*`, `memory.*`, `knowledge.*`, `legalSource.*`, `workflow.*`, `procedure.*`, `inbox.*`, `skill.*`, `agent.*`, `job.*`, `task.*`, `schedule.*`, `hearing.*`, `practice.*`, `research.*`, `actor.*`, `workspace.*`, `auth.*`, `approval.*`.
+`matter.*`, `contact.*`, `client.*`, `party.*`, `document.*`, `editor.*`, `verification.*`, `reviewTable.*`, `thread.*`, `memory.*`, `knowledge.*`, `statute.*`, `caseAuthority.*`, `workflow.*`, `procedure.*`, `inbox.*`, `skill.*`, `agent.*`, `job.*`, `task.*`, `schedule.*`, `hearing.*`, `practice.*`, `research.*`, `actor.*`, `workspace.*`, `auth.*`, `approval.*`.
 
 No feature may implement another feature's namespace.
 
@@ -326,7 +327,8 @@ interface CapabilityContract {
   errorTags: DomainErrorTag[]
   permissions: {
     actorRequired: boolean
-    ownerOnly: boolean
+    authority: "public" | "authenticated_actor" | "matter_authority" | "workspace_owner"
+    delegation: "none" | "human_delegate" | "trusted_provider" | "agent_assignment" | "agent_with_approval"
     approvalRequired: boolean
   }
   executionType: "sync" | "job" | "runtime"
@@ -341,8 +343,9 @@ interface CapabilityContract {
 
 Rules:
 
-- `ownerOnly` means human owner.
-- `mcpExposedByDefault` only applies to sync, non-owner-only capabilities.
+- Non-`public` authorities always require `actorRequired: true`.
+- `authority` declares decision entitlement (`workspace_owner`, `matter_authority`, `authenticated_actor`, `public`); `delegation` declares who may execute on behalf of that authority (`none`, `human_delegate`, `trusted_provider`, `agent_assignment`, `agent_with_approval`), separate from feature data `ownership` (`D-64`).
+- `mcpExposedByDefault` only applies to sync capabilities whose authority is `public` or `authenticated_actor` and whose delegation permits agents (`agent_assignment` or `agent_with_approval`).
 - Every non-runtime capability has a resolving CLI alias or explicit assignment-only exemption.
 - Every declared desktop channel maps to exactly one capability.
 - No capability implementation per surface.
@@ -350,12 +353,18 @@ Rules:
 - A capability handler's Effect requirement is its feature's actual services, not `AppServices`. `AppServices` belongs at the composition root and outer dispatch boundary only.
 - An output schema is enforced on at least one authoritative execution path or explicitly labelled metadata. It is not a universal runtime promise merely because it is declared.
 
-### 7.2 Actor and assignment
+### 7.2 Ownership, Authority, and Delegation
+
+Maverick separates three orthogonal permission concepts (`D-64`) and avoids `owner-only` as a general permission convention:
+
+1. **Ownership:** Which Dune feature (and content scope: `matter`, `personal`, `firm`, `legal_source`) owns the durable state and lifecycle. Ownership determines persistence boundaries and public contracts, not runtime executor identity.
+2. **Authority:** Who is entitled to hold or make a decision (`public`, `authenticated_actor`, `matter_authority`, `workspace_owner`). The workspace owner retains ultimate governance authority (`workspace_owner`) without becoming an operational bottleneck for routine legal work.
+3. **Delegation:** Who is permitted to execute an operation on behalf of an authority (`none`, `human_delegate`, `trusted_provider`, `agent_assignment`, `agent_with_approval`). Agents are intended to perform substantial legal work—not merely passive suggestions—through `agent_assignment` and `agent_with_approval` delegation within `TrustedAssignmentContext` bounds.
 
 - `ActorContext`: user id, handle, display name, role, performer kind.
 - `TrustedAssignmentContext`: host-created, actor-bound, workspace/matter scope, capability allowlist, policy version, correlation/worker IDs.
 - Agents are always assignment-bound.
-- Human calls may be direct actor calls or assignment-initiated.
+- Human calls may be direct actor calls, delegated human calls under explicit grant, or assignment-initiated.
 
 ### 7.3 Errors
 
@@ -424,7 +433,8 @@ A plugin is a signed bundle containing any of:
 
 - `jurisdiction.provider`
 - `court.adapter`
-- `legal.source`
+- `statute.source`
+- `caseLaw.source`
 - `citation.resolver`
 - `procedure.provider`
 - `practiceArea.config`
@@ -449,7 +459,7 @@ A plugin is a signed bundle containing any of:
 
 Install materializes both. `selectProvider(contract)` merges installed contributions and built-ins for provider contracts. Contribution-only contracts (skills, seeds, review schemas, event types, UI) are queried by their owning feature through the registry; they do not need `selectProvider`. A provider declared only in `provides` is visible to routing and selection.
 
-A connector is a configured external HTTP/MCP integration with credentials and egress policy. A knowledge pack is plugin content (statutes, court rules, practice material) with signed source metadata and no executable authority. "Agent" is not a component type; an agent is an assignment/session with a profile, skills, loadout, scope, and policy.
+A connector is a configured external HTTP/MCP integration with credentials and egress policy. A knowledge pack is plugin content (statutes, court rules, practice material) with source provenance and integrity metadata and no executable authority. "Agent" is not a component type; an agent is an assignment/session with a profile, skills, loadout, scope, and policy.
 
 ### 8.3 Provider selection
 
@@ -491,93 +501,98 @@ No deviation from the invariants or an accepted decision is valid by chat, code 
 
 ## 9. Legal Knowledge Model
 
-### 9.1 `LegalSource`
+### 9.1 Independent Legal Knowledge Features: Statutes and Case Law
 
-```ts
-interface LegalSource {
-  id: string
-  kind: "statute" | "regulation" | "court_rule" | "practice_direction" | "judgment" | "commentary"
-  jurisdictionId: string
-  courtId?: string
-  citation: string
-  title: string
-  publisher?: string
-  sourceUrl?: string
-  documentId?: string          // local bytes in documents(scope=legal_source)
-  sourceSha256: string
-  effectiveFrom: string
-  effectiveTo?: string
-  version: string
-  status: "draft" | "signed" | "superseded" | "repealed"
-  signedBy?: string
-  signedAt?: string
-}
-```
+Maverick models primary legal knowledge as two independent features with separate domain models, persistence, migrations, and public contracts:
 
-**Migration from `legal_authorities`:** case-law rows are migrated into `LegalSource(kind="judgment")` with `sourceId`, citation, court, date, treatment, and effective metadata. `legal_authorities` remains a read-only compatibility view/table for one release; it has no second writer. New code reads/writes `legal-sources` only.
+- **`statutes`** owns legislation, statutory instruments, provisions, amendments, commencement, repeal, legislative history, and statutory rule projections.
+- **`case-law`** owns judicial decisions, opinions, published representations, paragraphs, issues and candidate/reviewed propositions, recorded citations, and subsequent judicial treatment.
 
-### 9.2 `LegalSourceSection`
+Statutes and judgments must not be collapsed into one generic `LegalSource` or `LegalAuthority` domain model, combined with a discriminator such as `type: statute | judgment`, or placed under a third `legal-authorities` feature or shared legal-authority domain module.
 
-Stable section path, heading, text, effective dates, hash. Sections are version-bound.
+**Document ownership boundary:** `documents` remains the sole owner of source document bytes, immutable document versions, cryptographic hashes, document anchors and source locations, and document storage and retrieval. `statutes` and `case-law` own their respective legal-domain records and reference stored documents through `documents.public`. Neither feature becomes another document-management system.
 
-### 9.3 `LegalRule`
+### 9.2 Legal Content: Source, Integrity and Legal Approval
 
-```ts
-interface LegalRule {
-  ruleId: string
-  sourceId: string
-  sectionRef: string
-  category: "jurisdiction" | "procedure" | "pleading" | "presentation" | "limitation"
-  jurisdictionId: string
-  courtId?: string
-  proceedingTypes: string[]
-  effectiveFrom: string
-  effectiveTo?: string
-  referenceDateBasis: "cause_of_action" | "filing" | "hearing" | "service"
-  specificity: number
-  parameters: Record<string, unknown>
-  sourceSha256: string
-  signedBy: string
-  signedAt: string
-}
-```
+**Legal Content: Source, Integrity and Legal Approval**
+
+Legal content must be traceable to its source, versioned, and subject to appropriate legal review.
+
+1. **Source:** Record the origin of legal content and available evidence of its authenticity.
+2. **Integrity:** Use cryptographic hashes to verify that stored documents and versions have not changed.
+3. **Legal approval:** Authorised lawyers may approve legal sources, extracted legal content or their applicability. Record who approved what and when.
+
+Automated ingestion, provider verification and hash checks do not constitute legal approval. Legal content must also retain its jurisdiction and relevant effective dates.
+
+The architecture enforces these distinctions across every feature and consumer:
+
+- Provenance and authenticity evidence belong under the **Source** principle.
+- A cryptographic hash establishes **Integrity** against a recorded hash; it does not establish authenticity or legal authority.
+- Source registration does not mean lawyer approval.
+- Provider attestation does not mean lawyer approval.
+- Legal approval is attributable to an authorised lawyer and scoped to what was approved.
+- Approval of a source does not automatically approve every extracted proposition or its application.
+- Lawyer approval is not a universal prerequisite for ingestion or registration.
+- Version, jurisdiction, publication date, commencement date, and effective dates are properties of legal content, not additional trust categories.
+
+Detailed ingestion, extraction, and review methods belong in the owning feature specifications rather than a universal trust framework here. Trust state must distinguish six separate dimensions rather than collapsing them into one enum: (1) source provenance, (2) byte integrity, (3) authenticity evidence, (4) source status (official, reported, unofficial, user-supplied), (5) human legal review, and (6) legal applicability. Human owners govern trust policy, extension routing, and scoped provider ingestion grants; approved providers may ingest within their grant via `documents.public` (`registerLegalSourceDocument`), delegated human reviewers perform routine legal review/metadata/treatment operations per policy, and agents may read and propose candidates only.
+
+### 9.3 Integration Boundary and Consumer Composition
+
+`statutes` and `case-law` are independent writers with separate models, tables, migrations, and public capability contracts. Neither feature directly queries the other's tables or shares a generic legal-authority module.
+
+Separate domain ownership does not prohibit integration through consumer-owned composition:
+
+- Cross-source legal applicability belongs to **FM-04** (`matters` / `context`).
+- Combined legal-context assembly belongs to **FM-05** (`context`).
+- Document processing and retrieval belong to **FM-07** (`documents` / `knowledge`), subject to existing ownership.
+- Research orchestration belongs to **FM-13** (`research`).
+- Source-change monitoring, synchronization orchestration, and operational workflows belong to **FM-16** (`workflows` and `review-inbox`), consuming `statutes` and `case-law` diff/impact contracts without duplicating domain ownership.
+- Research, drafting, procedures, verification, and other consumers read `statutes` and `case-law` through public contracts rather than accessing feature internals.
+
+For byte ingestion, `documents` reserves public `document.register` for `legal_source` scope to direct `workspace_owner` authority and denies all post-registration byte mutations, while exposing `registerLegalSourceDocument` on `documents.public` for trusted core-feature ingestion (`human_delegate` or `trusted_provider`, `D-62`, `D-64`). The legacy `legal_authorities` table and `src/features/legal-sources` (`authority.*`) are retired cleanly by FM-03.0 as a pre-release schema redesign with no backfill or compatibility layer (`D-63`).
 
 ### 9.4 Consumers
 
-| Rule category | Consumer |
+| Domain output / rule category | Consumer |
 |---|---|
-| jurisdiction/forum/limitation | `LegalContextResolver`, `procedures` |
-| procedure/filing/deadline/service | `procedures`, `workflows`, `scheduling` |
-| pleading/averment/verification | drafting skills, `verification` |
-| presentation | `editor`/export |
-| citation conventions | `citation.resolver`, `research`, drafting |
+| Statutory rules and jurisdiction/limitation applicability (`statutes`, jurisdiction packs) | `LegalContextResolver` (FM-04), `procedures` |
+| Procedure, filing, deadline, and service rules (`statutes`, court packs) | `procedures`, `workflows`, `scheduling` |
+| Judicial decisions, propositions, treatment, and citations (`case-law`) | `LegalContextResolver` (FM-04), `ContextAssembler` (FM-05), `research`, drafting, `verification` |
+| Pleading, averment, and verification requirements | Drafting skills, `verification` |
+| Presentation profiles | `editor`/export |
+| Citation conventions | `citation.resolver`, `research`, drafting |
 
 ### 9.5 Precedence
 
-1. Signed statute/regulation in force on reference date.
-2. Binding superior-court rule/judgment.
-3. Specific court/bench practice direction.
-4. General procedural/territorial default.
-5. Matter-level lawyer override (human owner, rationale, audit).
-6. Firm policy/lawyer preference where permitted.
-7. Personal precedent/commentary.
-8. Agent suggestion.
+Cross-source precedence and applicability are resolved by consumers (FM-04) using jurisdiction and court packs (`jurisdiction.provider`, `court.adapter`), statutory commencement and effective dates (`statutes`), judicial hierarchy, bench, issue, and subsequent treatment (`case-law`), and the Source, Integrity, and Legal Approval state of each item. Core features do not hardcode a universal court hierarchy or a universal `binding` classification.
 
-Same-precedence conflict → explicit conflict finding; no automatic choice.
+Where applicable within a jurisdiction, consumer-owned resolution respects the general authority order:
+
+1. In-force legislation and statutory instruments on the reference date (`statutes`).
+2. Applicable judicial authority under the relevant court hierarchy and subsequent treatment (`case-law`).
+3. Specific court or bench practice directions.
+4. General procedural or territorial defaults.
+5. Matter-level lawyer override (human owner, rationale, audit).
+6. Firm policy or lawyer preference where permitted.
+7. Personal precedent or commentary (non-binding).
+8. Agent suggestion (never authoritative).
+
+Same-precedence or unresolved conflicts produce an explicit conflict finding and block automatic choice.
 
 ### 9.6 Versioning and horizon scanning
 
-- New source version creates a diff (`oldSha256`, `newSha256`, affected rules, effective date).
-- Running workflow/procedure instances pin old rule versions.
-- Affected matters/workflows surface as Review Inbox items.
-- Human signs off before updating active rules or procedures.
+- **`statutes`** preserves original legislation, amending legislation, consolidated statutory text, partial commencement, savings/transitional provisions, and version diffs/impact without treating every amendment as whole-instrument replacement.
+- **`case-law`** distinguishes corrections to published representations from subsequent judicial treatment of individual issues or propositions, preserving the original source record and treatment history.
+- Running workflow and procedure instances pin source versions/references.
+- **FM-16** monitors source changes through `statutes` and `case-law` public contracts and surfaces affected matters and workflows as Review Inbox items for human review and sign-off.
 
 ### 9.7 Personal/firm/matter libraries
 
-- Personal: owner-only; `originKind=personal_precedent`; never binding.
+- Personal: owned by its `scopeOwnerId` user under direct human `workspace_owner` authority (`delegation: "none"`); `originKind=personal_precedent`; never binding.
 - Firm: firm-curated; owner/curator writes; staff read by default; versioned. No per-library ACL until a concrete firm requirement requires one.
 - Matter: matter-scoped; assignment ACL.
-- Legal source: signed; all read; owner authors.
+- Legal source bytes (`documents` `legal_source` scope): all read; byte-immutable once registered (`documents` byte registration is distinct from legal approval in `statutes` and `case-law`).
 - Citation records `sourceKind` + locator + hash.
 
 ---
@@ -610,7 +625,7 @@ interface Proceeding {
 - Simple advisory/contract matters may have zero proceedings.
 - `matter_legal_context` remains matter-level defaults.
 - `Hearing` may reference `proceedingId`.
-- Resolver merges matter defaults + proceeding overrides.
+- Resolver merges matter defaults + proceeding overrides while keeping legal dimensions distinct: **jurisdiction** (legal system/territorial framework), **court/forum**, **governing law**, **procedural law**, **practice area**, and **matter type**. A matter may span multiple jurisdictions, governing laws, or forums; governing law is never inferred from lawyer, client, workspace, or court location.
 - A matter is the persistent environment: records, documents/versions, knowledge, research, facts/chronology, issues, tasks, artifacts, approvals, conversations, and durable execution history. Multiple threads share matter state without sharing private chat.
 
 ### 10.2 Document
@@ -626,7 +641,7 @@ interface Document {
   title: string
   docType: string
   artifactRole: "original_evidence" | "working_draft" | "proposed_change" | "approved_artifact" | "filed_final" | "legal_source"
-  reviewStatus: "draft" | "in_review" | "approved"
+  reviewStatus: "draft" | "in_review" | "approved" | null
   originKind: string
   parentDocumentId?: string
   parentVersionNo?: number
@@ -639,23 +654,23 @@ interface Document {
 
 Rules:
 
-- `original_evidence`, `approved_artifact`, `filed_final`, `legal_source` immutable without approval.
+- `original_evidence`, `approved_artifact`, `filed_final` are immutable without approval; `legal_source` bytes are immutable once registered (`documents` byte immutability is distinct from legal approval).
 - `working_draft` editable by owner/authorized agent.
 - `proposed_change` is a proposal; apply requires approval when target protected.
 - `DocumentVersion` immutable; hash is identity.
 - `DocumentMerge` pins source version/hash and target base hash.
 - Legacy `status`/`lifecycle_state` are compatibility projections only.
 
-Document progression: original source (`original_evidence`) → extracted/normalized (`document_version_texts`) → derived structured knowledge (chunks, review tables, memory) → working copy (`working_draft`) → agent proposal (`proposed_change` or `DocumentMerge(status=proposed)`) → lawyer-edited version → approved version (`approved_artifact`, hash-bound approval) → filed/final (`filed_final`, immutable with export receipt/hash). `legal_source` is a separate artifact role for authoritative legal bytes.
+Document progression: original source (`original_evidence`) → extracted/normalized (`document_version_texts`) → derived structured knowledge (chunks, review tables, memory) → working copy (`working_draft`) → agent proposal (`proposed_change` or `DocumentMerge(status=proposed)`) → lawyer-edited version → approved version (`approved_artifact`, hash-bound approval) → filed/final (`filed_final`, immutable with export receipt/hash). `legal_source` is a separate artifact role for immutable legal-source document bytes; `statutes` and `case-law` own legal-domain records and legal approvals independently.
 
 ### 10.3 Scope rules
 
 | Scope | Owner/ACL | Indexed? | Authority |
 |---|---|---|---|
 | `matter` | Matter assignments | Yes | Matter record |
-| `personal` | Owner user only | Yes, owner-only | Personal, non-binding |
+| `personal` | Owned by `scopeOwnerId` (`workspace_owner` authority, `delegation: "none"`) | Yes, personal scope | Personal, non-binding |
 | `firm` | Firm/staff policy | Yes | Firm-curated, non-binding |
-| `legal_source` | Signed source, read-all | Yes | Authoritative law |
+| `legal_source` | Owner registers via `document.register`; trusted core ingestion via `documents.public` (`registerLegalSourceDocument`); read-all; byte-immutable; `reviewStatus = null` | Yes | Source document bytes for `statutes` / `case-law` (registration ≠ legal approval) |
 
 Path roots:
 
@@ -999,12 +1014,12 @@ interface ProcedureDefinition {
   requiredEvidence: string[]
   guards: ReadonlyArray<{ id: string; ruleId: string; condition: string }>
   locked: true
-  signedBy: string
-  signedAt: string
+  approvedBy: string
+  approvedAt: string
 }
 ```
 
-- Compiled from signed `LegalRule`s.
+- Compiled from owner-approved statutory and procedural rules.
 - Executed by the workflow engine.
 - Users cannot edit locked states/transitions/evidence.
 - Instances pin version.
@@ -1026,7 +1041,7 @@ Work form:
 |---|---|---|
 | Parse PDF, OCR, extract text | Capability + document processor adapter | Deterministic |
 | Extract dates/chronology from many documents | Workflow/job + delegation | High volume, structured output |
-| Resolve court rules/eligibility | Resolver + procedures | Deterministic over signed rules |
+| Resolve court rules/eligibility | Resolver + procedures | Deterministic over approved rules and pack data |
 | Search/synthesize judgments | Child assignment with output schema | Context isolation |
 | Compare pleadings / detect contradictions | `document.diff` + agent + review table | Deterministic diff + semantic reasoning |
 | Draft a counter-affidavit | Drafting workflow/thread | Multi-step, human approval |
@@ -1038,21 +1053,23 @@ Work form:
 
 | Capability | Owner | Execution | Permissions | Owns/reads state |
 |---|---|---|---|---|
-| `legalSource.register`, `.sign`, `.supersede` | `legal-sources` | sync | owner-only sign; actor for read | writes `legal_sources`, sections, rules |
-| `legalSource.list/get/rules/diff` | `legal-sources` | sync | actor | reads legal sources/rules |
-| `workflow.define/publish/start/advance/complete/cancel/get/list` | `workflows` | sync | owner/firm edit; assigned run | writes workflow definitions/instances/events |
-| `procedure.define/import/list/get` | `procedures` | sync | owner-only define/sign | writes procedure definitions; reads rules |
-| `inbox.list/count/dismiss/snooze` | `review-inbox` | sync | actor | writes per-user inbox state; reads providers |
-| `skill.list/describe` | `skills` | sync | actor | reads skill catalogue |
-| `agent.delegate` | `agents` | job | assignment/actor | writes delegation + child assignment |
-| `provider.list/route` | `practice` | sync | owner-only route | writes provider routing |
-| `research.search/fetch` | `research` | sync/job | assigned actor | reads providers; writes research results via memory |
-| `context.assemble/explain/citations` | `context` | sync | actor/assignment | writes context assembly; reads public providers |
-| `memory.propose/list/promote/supersede` | `memory` | sync | human promote; agent approval | writes memory entries |
-| `knowledge.index/query/status/remove` | `knowledge` | sync/job | actor/assignment | writes knowledge index; reads documents public |
-| `contact.create/list/resolve` | `contacts` | sync | actor | writes contact identity |
-| `matter.proposeLegalContext` | `matters` | sync | agent/actor proposal; owner acceptance | writes suggestion/approval, never legal context directly |
-| `matter.setLegalContext` | `matters` | sync | owner-only | writes matter legal context |
+| `statute.grant.*`, `.register`, `.ingestOfficial`, `.review`, `.correctMetadata`, `.supersede` | `statutes` | sync | `workspace_owner` + `none` on grants; `human_delegate` / `trusted_provider` per policy; agents denied | writes provider grants, statutory records, provisions, amendments, rules, versions, reviews |
+| `statute.list/get/rules/checkPins/diff/impact` | `statutes` | sync | `authenticated_actor` + `agent_assignment` | reads statutory text, history, rules, pin checks, diffs, impact |
+| `caseAuthority.grant.*`, `.register`, `.ingestOfficial`, `.review`, `.correctMetadata`, `.recordTreatment`, `.supersede` | `case-law` | sync | `workspace_owner` + `none` on grants; `human_delegate` / `trusted_provider` per policy; agents denied | writes provider grants, judicial decisions, representations, opinions, paragraphs, propositions, citations, treatment, reviews |
+| `caseAuthority.list/get/resolve/citations/checkPins/diff/impact` | `case-law` | sync | `authenticated_actor` + `agent_assignment` | reads decisions, representations, propositions, citations, treatment, pin checks, diffs, impact |
+| `workflow.define/publish/start/advance/complete/cancel/get/list` | `workflows` | sync | `workspace_owner` / `human_delegate` edit; `authenticated_actor` + `agent_assignment` run | writes workflow definitions/instances/events |
+| `procedure.define/import/list/get` | `procedures` | sync | `workspace_owner` + `none` define/sign; `authenticated_actor` + `agent_assignment` read | writes procedure definitions; reads rules |
+| `inbox.list/count/dismiss/snooze` | `review-inbox` | sync | `authenticated_actor` + `human_delegate` | writes per-user inbox state; reads providers |
+| `skill.list/describe` | `skills` | sync | `authenticated_actor` + `agent_assignment` | reads skill catalogue |
+| `agent.delegate` | `agents` | job | `authenticated_actor` + `agent_assignment` | writes delegation + child assignment |
+| `provider.list/route` | `practice` | sync | `list`: `authenticated_actor` + `agent_assignment`; `route`: `workspace_owner` + `none` | writes provider routing |
+| `research.search/fetch` | `research` | sync/job | `authenticated_actor` + `agent_assignment` | reads providers; writes research results via memory |
+| `context.assemble/explain/citations` | `context` | sync | `authenticated_actor` + `agent_assignment` | writes context assembly; reads public providers |
+| `memory.propose/list/promote/supersede` | `memory` | sync | `human_delegate` promote; `agent_with_approval` / `agent_assignment` propose | writes memory entries |
+| `knowledge.index/query/status/remove` | `knowledge` | sync/job | `authenticated_actor` + `agent_assignment` | writes knowledge index; reads documents public |
+| `contact.create/list/resolve` | `contacts` | sync | `authenticated_actor` + `agent_assignment` | writes contact identity |
+| `matter.proposeLegalContext` | `matters` | sync | `authenticated_actor` + `agent_assignment`; human authority acceptance | writes suggestion/approval, never legal context directly |
+| `matter.setLegalContext` | `matters` | sync | `matter_authority` + `human_delegate` | writes matter legal context |
 
 Exact input/output schemas are defined in each feature `contract.ts`; owner routing uses the one extension registry.
 
@@ -1104,8 +1121,9 @@ The word "knowledge" must always be qualified; these are not interchangeable.
 | Derived document knowledge | Extracted text, chunks, indexes | Derived, version-bound | `documents` / `knowledge` |
 | Matter-derived knowledge | Facts, chronology, issues, contradictions, summaries | Derived, source-bound | `memory` + `review-tables` |
 | Firm knowledge | Templates, clauses, playbooks, precedent bank | Firm-curated, versioned | `documents` firm scope + `knowledge` |
-| Legal-source knowledge | Statutes, regulations, court rules, judgments, commentary | Signed/external law | `legal-sources` |
-| Procedural knowledge | Applicable rules, stages, deadlines, filings | Effective-dated, signed | `procedures` |
+| Statutory knowledge | Statutes, statutory instruments, amendments, commencement, rules | Source-tracked, hash-verified, scoped legal approval | `statutes` |
+| Case-law knowledge | Judicial decisions, opinions, propositions, citations, treatment | Source-tracked, hash-verified, scoped legal approval | `case-law` |
+| Procedural knowledge | Applicable rules, stages, deadlines, filings | Effective-dated, owner-approved | `procedures` |
 | Operational knowledge | Skills, prompts, loadouts, context assemblies, audit | Operational | `skills` / `context` / audit |
 | Personal knowledge | Personal precedents, notes, research, templates | Owner-scoped | `documents` personal scope |
 
@@ -1183,7 +1201,7 @@ Rules:
 
 - `inbox.list`, `inbox.count`, `inbox.dismiss`, `inbox.snooze`.
 - Views: Home (assigned to me), Matter, Firm.
-- Providers: approvals, verification, workflows, procedures, review tables, tasks, legal-source changes, provider unavailability.
+- Providers: approvals, verification, workflows, procedures, review tables, tasks, statute and case-law changes, provider unavailability.
 
 ### 15.2 Item
 
@@ -1210,9 +1228,9 @@ Only per-user `readAt`, `dismissedAt`, `snoozedUntil`. No record copies. Provide
 
 ## 16. Security and Authority
 
-1. Human authority. Approval decisions, owner-only actions, verification decisions, legal-context writes, table approval, extension install/route, and owner-only capabilities require the human owner. Human staff with matter access may accept/reject review rows; agents may not.
-2. Agents inherit the initiating actor's scope; they never get implicit owner authority.
-3. Agents cannot modify original evidence, approved/filed artifacts, or legal sources.
+1. Human authority and explicit delegation (`D-64`). Direct `workspace_owner` governance (`approval.decide/revoke`, staff management, provider routing/credentials, extension lifecycle, firm policy, taxonomy/custom-field schemas) has `delegation: "none"`. Matter/legal decisions (`document.approve`, `verification.decide`, `reviewTable.approve`, `matter.setLegalContext`, `matter.assign/unassign/close/archive`) carry `matter_authority` with `human_delegate` delegation; human staff with matter access may accept/reject review rows; agents may not decide approvals or sign off legal records.
+2. Agents execute substantial legal work under `TrustedAssignmentContext` (`agent_assignment` / `agent_with_approval` delegation) while inheriting the initiating actor's scope and never escalating authority.
+3. Agents cannot modify original evidence, approved/filed artifacts, legal-source bytes, or `statutes`/`case-law` authoritative records.
 4. Agents cannot set `matter.setLegalContext`; use `matter.proposeLegalContext` and owner acceptance.
 5. Agents cannot set review-row `accepted`/`rejected`.
 6. Approved documents open read-only unless a valid approval is presented.
@@ -1222,7 +1240,7 @@ Only per-user `readAt`, `dismissedAt`, `snoozedUntil`. No record copies. Provide
 10. Only the daemon opens SQLite; WAL, busy timeout, foreign keys, transactions.
 11. Worker credentials are per-assignment; no master token in workers.
 12. Extension code runs only in the worker sandbox.
-13. Legal content is signed and effective-dated.
+13. Legal content follows Source, Integrity, and Legal Approval (source provenance, hash integrity, effective dates, and attributable, scoped lawyer approval; ingestion, provider verification, and hash checks never constitute legal approval).
 14. Provenance is passed, not guessed.
 15. Audit is not ignored.
 16. Secrets are not plaintext; rotation/revocation supported.
@@ -1249,7 +1267,7 @@ Only per-user `readAt`, `dismissedAt`, `snoozedUntil`. No record copies. Provide
 
 1. **Scope** (`0020+`): documents/knowledge scope; path roots; personal owner; legal-source links.
 2. **Proceeding** (`0021+`): `matter_proceedings`; hearing proceeding link; legal-context provenance.
-3. **Legal sources** (`0022+`): sources/sections/rules/versions/diffs; legal_authorities migration/link.
+3. **Statutes and case law** (`0022+`): pre-release schema redesign — drop `legal_authorities` (no backfill or compatibility layer) and create independent `statutes` and `case-law` schemas.
 4. **Context/memory** (`0023+`): citation columns; supersession indexes; context bundle fields.
 5. **Workflows/procedures** (`0024+`): definitions/instances/events; procedure definitions.
 6. **Inbox/delegation** (`0025+`): inbox state; agent delegations; job kinds.
@@ -1368,7 +1386,7 @@ Target checks:
 | Renderer | Testing Library, commands, loading/error | `check:renderer` + tests |
 | Electron E2E | boot, matter, chat, editor save, approval, workflow, inbox | `test:e2e` |
 | Visual | screenshots of Home/Matter/Inbox/Editor | artifacts |
-| Security | cross-matter, worker token, owner-only, path escape, authority | `npm test` |
+| Security | cross-matter, worker token, authority/delegation, path escape | `npm test` |
 | Packaging | clean install, daemon, CLI, MCP, editor, upgrade | release gate |
 
 Definition of done for a capability:
@@ -1408,7 +1426,7 @@ Definition of done for a capability:
 - No per-agent tool registry.
 - No separate personal-library service.
 - No separate procedure engine.
-- No separate legal-source registry.
+- No generic `LegalSource` / `LegalAuthority` domain model, `legal-authorities` feature, or shared legal-authority module.
 - No automatic agent acceptance of facts/rows.
 - No conversation transcript as authority.
 - No full-corpus prompt.
@@ -1434,7 +1452,7 @@ Decision IDs are tags, but they are not optional reading. Before implementing an
 | D-08 | Advocate/firm profiles |
 | D-09 | Client/contact/party/matter relationships |
 | D-10 | Document/version/working/approved distinction |
-| D-11 | Legal authority/provenance |
+| D-11 | Legal authority/provenance (superseded by D-58, D-59) |
 | D-12 | Jurisdiction adapters |
 | D-13 | Court adapters |
 | D-14 | Practice-area packs |
@@ -1481,6 +1499,13 @@ Decision IDs are tags, but they are not optional reading. Before implementing an
 | D-55 | Effect client-adapter boundary |
 | D-56 | Feature-platform completion and archived baseline |
 | D-57 | Targeted central-file reduction |
+| D-58 | Independent `statutes` and `case-law` ownership and domain history |
+| D-59 | Source, Integrity, and Legal Approval for legal content |
+| D-60 | Jurisdiction-neutral core legal features with pack-supplied rules |
+| D-61 | Cross-feature composition and `documents` byte authority |
+| D-62 | Owner-governed trust framework, scoped provider ingestion, delegated review, and `documents` ingestion boundary |
+| D-63 | Pre-release schema transition for `legal_authorities` retirement |
+| D-64 | Separation of Ownership, Authority, and Delegation |
 
 ---
 

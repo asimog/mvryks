@@ -191,12 +191,87 @@ describe("FM-02.0 document scope and artifact roles", () => {
         content: "law"
       })
       expect(legal.document.artifactRole).toBe("legal_source")
-      expect(legal.document.reviewStatus).toBe("approved")
+      expect(legal.document.reviewStatus).toBeNull()
+      expect(legal.document.status).toBe("draft")
       const staffLegal = yield* documents.listDocuments(staff, {
         scopeKind: "legal_source",
         legalSourceId: "contract-act-1872"
       })
       expect(staffLegal.map((doc) => doc.id)).toContain(legal.document.id)
+      const providerLegal = yield* documents.registerLegalSourceDocument({
+        authorization: {
+          kind: "trusted_provider_grant",
+          actor: staff,
+          grantId: "grant-in-1",
+          extensionId: "mvryks.india-legal",
+          providerId: "in.legislation",
+          sourceKind: "statute"
+        },
+        legalSourceId: "bnss-2023",
+        relativePath: "acts/bnss-2023.txt",
+        title: "BNSS 2023",
+        docType: "statute",
+        content: "bnss text",
+        originKind: "official_gazette"
+      })
+      expect(providerLegal.document.artifactRole).toBe("legal_source")
+      expect(providerLegal.document.reviewStatus).toBeNull()
+      const providerMutation = yield* Effect.flip(
+        documents.commitNewVersion(owner, {
+          documentId: providerLegal.document.id,
+          expectedSha256: providerLegal.versions[0]!.sha256,
+          newContent: "tampered"
+        })
+      )
+      expect(providerMutation._tag).toBe("Unauthorized")
+      const agentBypass = yield* Effect.flip(
+        documents.registerLegalSourceDocument({
+          authorization: {
+            kind: "trusted_provider_grant",
+            actor: agentOwner,
+            grantId: "grant-bad",
+            extensionId: "mvryks.india-legal",
+            providerId: "in.legislation",
+            sourceKind: "statute"
+          },
+          legalSourceId: "bnss-2023",
+          relativePath: "acts/agent.txt",
+          title: "Agent Bypass",
+          docType: "statute",
+          content: "bad",
+          originKind: "agent"
+        })
+      )
+      expect(agentBypass._tag).toBe("Unauthorized")
+      const undelegatedStaff = yield* Effect.flip(
+        documents.registerLegalSourceDocument({
+          authorization: {
+            kind: "owner_or_delegated_human",
+            actor: staff
+          },
+          legalSourceId: "bnss-2023",
+          relativePath: "acts/staff.txt",
+          title: "Staff Manual",
+          docType: "statute",
+          content: "bad",
+          originKind: "manual"
+        })
+      )
+      expect(undelegatedStaff._tag).toBe("Unauthorized")
+      const delegatedStaff = yield* documents.registerLegalSourceDocument({
+        authorization: {
+          kind: "owner_or_delegated_human",
+          actor: staff,
+          policyGrantId: "policy-grant-staff-1"
+        },
+        legalSourceId: "bnss-2023",
+        relativePath: "acts/staff-delegated.txt",
+        title: "Staff Delegated",
+        docType: "statute",
+        content: "delegated",
+        originKind: "manual"
+      })
+      expect(delegatedStaff.document.reviewStatus).toBeNull()
       const legalMutation = yield* Effect.flip(
         documents.commitNewVersion(owner, {
           documentId: legal.document.id,
@@ -466,6 +541,19 @@ describe("FM-02.0 document scope and artifact roles", () => {
 
       const violations = yield* sql`PRAGMA foreign_key_check`
       expect(violations).toHaveLength(0)
+
+      const invalidLegalReview = yield* Effect.exit(
+        sql`
+          INSERT INTO documents (
+            id, scope_kind, matter_id, scope_owner_id, legal_source_id, relative_path, title, doc_type,
+            artifact_role, review_status, status, lifecycle_state, origin_kind, created_by, created_at, updated_at
+          ) VALUES (
+            'doc_bad_legal', 'legal_source', NULL, NULL, 'act-1', 'a.txt', 'Bad', 'statute',
+            'legal_source', 'approved', 'draft', 'original_evidence', 'human', 'usr_owner', '2026-01-01', '2026-01-01'
+          )
+        `
+      )
+      expect(invalidLegalReview._tag).toBe("Failure")
 
       const approvalsFk = yield* sql<{ readonly table: string }>`PRAGMA foreign_key_list(approvals)`
       expect(approvalsFk.map((row) => row.table)).toContain("documents")

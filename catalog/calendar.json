@@ -8,11 +8,13 @@
       "description": "Show upcoming hearings and task due dates visible to the actor",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "StorageError"

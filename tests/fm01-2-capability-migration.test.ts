@@ -15,7 +15,7 @@ const checkerPath = path.join(repoRoot, "tools/check-features.mjs")
 const generatorPath = path.join(repoRoot, "tools/generate-capabilities.mjs")
 
 const EXPECTED_NAMES_SHA256 = "ff28fb6772b8301ff3592ddb9ba5b7059ee10eb1c95271b1a121434896c98f83"
-const EXPECTED_SCHEMAS_SHA256 = "54732d111dbe5b47bec338f575b4adcafe7862eb4e6cc3e2aa4fcd15de2a6800"
+const EXPECTED_SCHEMAS_SHA256 = "0cb2396447b3f40f5fd63f2206b27584ca477995e63caacab7ec46103fe46f13"
 
 const FEATURE_FILES = ["contract.ts", "service.ts", "capabilities.ts", "public.ts"] as const
 

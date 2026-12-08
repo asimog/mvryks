@@ -8,11 +8,13 @@
       "description": "Record the outcome of a CodeMode script execution (ok, error, timeout, cancelled)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "ValidationFailed",
         "StorageError"
@@ -223,11 +225,13 @@
       "description": "Record the start of a CodeMode script execution for correlated audit",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "ValidationFailed",
         "StorageError"

@@ -9,7 +9,7 @@ export const procedureListContract = {
   inputSchema: Schema.Struct({ actor: Schema.String }),
   outputSchema: Schema.Array(Schema.String),
   errorTags: ["ValidationFailed"],
-  permissions: { actorRequired: true, ownerOnly: false, approvalRequired: false },
+  permissions: { actorRequired: true, authority: "authenticated_actor", delegation: "agent_assignment", approvalRequired: false },
   executionType: "sync",
   supportsCancellation: false,
   mcpExposedByDefault: true,

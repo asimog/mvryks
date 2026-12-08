@@ -2,6 +2,7 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as SqlClient from "effect/sql/SqlClient"
+import type { CapabilityPermissions } from "../domain/permissions.ts"
 import type { TrustedAssignmentContext } from "../domain/assignment.ts"
 import {
   ApprovalRequired,
@@ -59,6 +60,7 @@ export interface PolicyEvaluationInput {
   readonly actor: ActorContext
   readonly capability: string
   readonly action: string
+  readonly permissions?: CapabilityPermissions | undefined
   readonly resource?: PolicyResource | undefined
   readonly ownership?: PolicyOwnership | undefined
   readonly channel?: ExecutionChannel | undefined
@@ -158,7 +160,23 @@ export const evaluatePolicyDecision = (input: PolicyEvaluationInput): PolicyDeci
     }
   }
 
-  // 2c. Content-scope authority: personal is workspace-owner-only; firm/legal-source writes are owner-only
+  if (
+    (actor.performerKind === "agent" || assignment !== undefined) &&
+    input.permissions !== undefined &&
+    (input.permissions.authority === "workspace_owner" ||
+      (input.permissions.authority === "matter_authority" &&
+        input.permissions.delegation !== "agent_assignment" &&
+        input.permissions.delegation !== "agent_with_approval"))
+  ) {
+    return {
+      decision: "DENY",
+      reason: `Agent/worker "${assignment?.profileId ?? actor.handle}" lacks authority "${input.permissions.authority}" (delegation "${input.permissions.delegation}") for "${op}"`,
+      policyVersion,
+      ruleId: "agent.authority_not_delegated"
+    }
+  }
+
+  // 2c. Content-scope ownership and authority: personal is non-delegable workspace-owner; firm/legal_source writes require authority or scoped delegation
   if (resource?.scopeKind === "personal") {
     if (
       actor.role !== "owner" ||
@@ -180,7 +198,7 @@ export const evaluatePolicyDecision = (input: PolicyEvaluationInput): PolicyDeci
   ) {
     return {
       decision: "DENY",
-      reason: `Scope "${resource.scopeKind}" writes require the human workspace owner`,
+      reason: `Scope "${resource.scopeKind}" writes require workspace owner or delegated legal-source ingestion authority`,
       policyVersion,
       ruleId: "doc.scope_owner_write_only"
     }

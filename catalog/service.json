@@ -8,11 +8,13 @@
       "description": "Start the long-lived headless mvryks application service",
       "permissions": {
         "actorRequired": false,
-        "ownerOnly": false,
+        "authority": "public",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": false,
-      "ownerOnly": false,
+      "authority": "public",
+      "delegation": "none",
       "errorTags": [
         "ValidationFailed",
         "StorageError"
@@ -110,11 +112,13 @@
       "description": "Check whether the headless mvryks service is running for the target database",
       "permissions": {
         "actorRequired": false,
-        "ownerOnly": false,
+        "authority": "public",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": false,
-      "ownerOnly": false,
+      "authority": "public",
+      "delegation": "none",
       "errorTags": [
         "ShareUnavailable",
         "StorageError"
@@ -165,11 +169,13 @@
       "description": "Gracefully stop the running mvryks service daemon",
       "permissions": {
         "actorRequired": false,
-        "ownerOnly": false,
+        "authority": "public",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": false,
-      "ownerOnly": false,
+      "authority": "public",
+      "delegation": "none",
       "errorTags": [
         "ShareUnavailable",
         "StorageError"

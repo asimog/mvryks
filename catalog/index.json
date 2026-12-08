@@ -3,19 +3,21 @@
   "generatedBy": "tools/generate-capabilities.mjs",
   "capabilityCount": 187,
   "namesSha256": "ff28fb6772b8301ff3592ddb9ba5b7059ee10eb1c95271b1a121434896c98f83",
-  "schemasSha256": "54732d111dbe5b47bec338f575b4adcafe7862eb4e6cc3e2aa4fcd15de2a6800",
+  "schemasSha256": "0cb2396447b3f40f5fd63f2206b27584ca477995e63caacab7ec46103fe46f13",
   "capabilities": [
     {
       "name": "actor.createStaff",
       "category": "staff",
-      "description": "Create a new staff identity (owner only)",
+      "description": "Create a new staff identity (workspace owner authority)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "workspace_owner",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "workspace_owner",
+      "delegation": "none",
       "errorTags": [
         "Unauthorized",
         "ValidationFailed",
@@ -38,11 +40,13 @@
       "description": "List workspace users",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "StorageError"
@@ -58,14 +62,16 @@
     {
       "name": "actor.setUserActive",
       "category": "staff",
-      "description": "Activate or deactivate a staff user (owner only)",
+      "description": "Activate or deactivate a staff user (workspace owner authority)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "workspace_owner",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "workspace_owner",
+      "delegation": "none",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -88,11 +94,13 @@
       "description": "Abort the active Maverick turn",
       "permissions": {
         "actorRequired": false,
-        "ownerOnly": false,
+        "authority": "public",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": false,
-      "ownerOnly": false,
+      "authority": "public",
+      "delegation": "none",
       "errorTags": [
         "ShareUnavailable",
         "StorageError"
@@ -110,11 +118,13 @@
       "description": "Create a TrustedAssignmentContext, provision workspace, and optionally start an isolated worker",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "human_delegate",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "human_delegate",
       "errorTags": [
         "ValidationFailed",
         "NotFound",
@@ -143,11 +153,13 @@
       "description": "List assignments and live isolated worker statuses",
       "permissions": {
         "actorRequired": false,
-        "ownerOnly": false,
+        "authority": "public",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": false,
-      "ownerOnly": false,
+      "authority": "public",
+      "delegation": "none",
       "errorTags": [
         "StorageError"
       ],
@@ -168,11 +180,13 @@
       "description": "Queue a follow-up message in an active Maverick session",
       "permissions": {
         "actorRequired": false,
-        "ownerOnly": false,
+        "authority": "public",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": false,
-      "ownerOnly": false,
+      "authority": "public",
+      "delegation": "none",
       "errorTags": [
         "ValidationFailed",
         "ShareUnavailable",
@@ -194,11 +208,13 @@
       "description": "Reset the active Maverick runtime into a fresh session",
       "permissions": {
         "actorRequired": false,
-        "ownerOnly": false,
+        "authority": "public",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": false,
-      "ownerOnly": false,
+      "authority": "public",
+      "delegation": "none",
       "errorTags": [
         "ShareUnavailable",
         "StorageError"
@@ -213,14 +229,16 @@
     {
       "name": "agent.profile.register",
       "category": "agent",
-      "description": "Register a custom extensible assignment profile (owner only)",
+      "description": "Register a custom extensible assignment profile (workspace owner authority)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "workspace_owner",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "workspace_owner",
+      "delegation": "none",
       "errorTags": [
         "ValidationFailed",
         "NotFound",
@@ -249,11 +267,13 @@
       "description": "List built-in and registered extensible assignment profiles",
       "permissions": {
         "actorRequired": false,
-        "ownerOnly": false,
+        "authority": "public",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": false,
-      "ownerOnly": false,
+      "authority": "public",
+      "delegation": "none",
       "errorTags": [
         "StorageError"
       ],
@@ -271,11 +291,13 @@
       "description": "Send a prompt message to an already-started Maverick runtime session",
       "permissions": {
         "actorRequired": false,
-        "ownerOnly": false,
+        "authority": "public",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": false,
-      "ownerOnly": false,
+      "authority": "public",
+      "delegation": "none",
       "errorTags": [
         "ValidationFailed",
         "ShareUnavailable",
@@ -295,11 +317,13 @@
       "description": "Submit a prompt to the supervised Maverick runtime",
       "permissions": {
         "actorRequired": false,
-        "ownerOnly": false,
+        "authority": "public",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": false,
-      "ownerOnly": false,
+      "authority": "public",
+      "delegation": "none",
       "errorTags": [
         "ValidationFailed",
         "ShareUnavailable",
@@ -328,11 +352,13 @@
       "description": "Abort a running Maverick agent run by run ID",
       "permissions": {
         "actorRequired": false,
-        "ownerOnly": false,
+        "authority": "public",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": false,
-      "ownerOnly": false,
+      "authority": "public",
+      "delegation": "none",
       "errorTags": [
         "NotFound",
         "ShareUnavailable",
@@ -353,11 +379,13 @@
       "description": "Check the status of a Maverick agent run by run ID",
       "permissions": {
         "actorRequired": false,
-        "ownerOnly": false,
+        "authority": "public",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": false,
-      "ownerOnly": false,
+      "authority": "public",
+      "delegation": "none",
       "errorTags": [
         "NotFound",
         "ShareUnavailable",
@@ -378,11 +406,13 @@
       "description": "Dispose an active Maverick session in the supervised runtime",
       "permissions": {
         "actorRequired": false,
-        "ownerOnly": false,
+        "authority": "public",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": false,
-      "ownerOnly": false,
+      "authority": "public",
+      "delegation": "none",
       "errorTags": [
         "NotFound",
         "ShareUnavailable",
@@ -403,11 +433,13 @@
       "description": "Fork an existing Maverick session into a new session file",
       "permissions": {
         "actorRequired": false,
-        "ownerOnly": false,
+        "authority": "public",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": false,
-      "ownerOnly": false,
+      "authority": "public",
+      "delegation": "none",
       "errorTags": [
         "NotFound",
         "StorageError"
@@ -430,11 +462,13 @@
       "description": "List Maverick JSONL sessions for the workspace or all directories",
       "permissions": {
         "actorRequired": false,
-        "ownerOnly": false,
+        "authority": "public",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": false,
-      "ownerOnly": false,
+      "authority": "public",
+      "delegation": "none",
       "errorTags": [
         "StorageError"
       ],
@@ -455,11 +489,13 @@
       "description": "Show metadata and entries for a Maverick session by ID or path",
       "permissions": {
         "actorRequired": false,
-        "ownerOnly": false,
+        "authority": "public",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": false,
-      "ownerOnly": false,
+      "authority": "public",
+      "delegation": "none",
       "errorTags": [
         "NotFound",
         "StorageError"
@@ -481,11 +517,13 @@
       "description": "Start a supervised Maverick session under an explicit actor and optional Matter",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "human_delegate",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "human_delegate",
       "errorTags": [
         "Unauthorized",
         "ValidationFailed",
@@ -519,11 +557,13 @@
       "description": "Show Maverick supervisor and active RPC session status",
       "permissions": {
         "actorRequired": false,
-        "ownerOnly": false,
+        "authority": "public",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": false,
-      "ownerOnly": false,
+      "authority": "public",
+      "delegation": "none",
       "errorTags": [
         "ShareUnavailable",
         "StorageError"
@@ -541,11 +581,13 @@
       "description": "Send a steering message into an active Maverick session",
       "permissions": {
         "actorRequired": false,
-        "ownerOnly": false,
+        "authority": "public",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": false,
-      "ownerOnly": false,
+      "authority": "public",
+      "delegation": "none",
       "errorTags": [
         "ValidationFailed",
         "ShareUnavailable",
@@ -567,11 +609,13 @@
       "description": "Stop the active Maverick runtime session",
       "permissions": {
         "actorRequired": false,
-        "ownerOnly": false,
+        "authority": "public",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": false,
-      "ownerOnly": false,
+      "authority": "public",
+      "delegation": "none",
       "errorTags": [
         "ShareUnavailable",
         "StorageError"
@@ -589,11 +633,13 @@
       "description": "Stop/kill an isolated assignment worker process",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "human_delegate",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "human_delegate",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -612,14 +658,16 @@
     {
       "name": "approval.decide",
       "category": "approval",
-      "description": "Approve or reject a pending hash-bound approval (human owner only)",
+      "description": "Approve or reject a pending hash-bound approval (human workspace owner authority)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "workspace_owner",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "workspace_owner",
+      "delegation": "none",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -644,11 +692,13 @@
       "description": "List hash-bound approval requests",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "StorageError"
@@ -671,11 +721,13 @@
       "description": "Request a hash-bound human approval for a protected action",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "ValidationFailed",
@@ -700,14 +752,16 @@
     {
       "name": "approval.revoke",
       "category": "approval",
-      "description": "Revoke an existing approval (human owner only)",
+      "description": "Revoke an existing approval (human workspace owner authority)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "workspace_owner",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "workspace_owner",
+      "delegation": "none",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -727,14 +781,16 @@
     {
       "name": "audit.listRecent",
       "category": "audit",
-      "description": "List recent global audit events (owner only)",
+      "description": "List recent global audit events (workspace owner authority)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "workspace_owner",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "workspace_owner",
+      "delegation": "none",
       "errorTags": [
         "Unauthorized",
         "StorageError"
@@ -757,11 +813,13 @@
       "description": "Issue a per-user bearer token (owner may issue for any user; staff only for self)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "human_delegate",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "human_delegate",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -785,11 +843,13 @@
       "description": "List per-user bearer token metadata without secret values",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "human_delegate",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "human_delegate",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -810,11 +870,13 @@
       "description": "Revoke a per-user bearer token",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "human_delegate",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "human_delegate",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -835,11 +897,13 @@
       "description": "Compare two authorities: binding/newer/higher court outranks older pack material",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "StorageError"
@@ -860,11 +924,13 @@
       "description": "List recorded legal authorities",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "StorageError"
       ],
@@ -881,11 +947,13 @@
       "description": "Record legal authority metadata (binding status, court, hierarchy, treatment)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "ValidationFailed",
         "StorageError"
@@ -914,11 +982,13 @@
       "description": "Resolve a citation against recorded legal authority metadata",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "ValidationFailed",
@@ -939,11 +1009,13 @@
       "description": "Show upcoming hearings and task due dates visible to the actor",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "StorageError"
@@ -961,11 +1033,13 @@
       "description": "Describe a single capability, permissions, and Draft 2020-12 / Draft-07 JSON Schemas",
       "permissions": {
         "actorRequired": false,
-        "ownerOnly": false,
+        "authority": "public",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": false,
-      "ownerOnly": false,
+      "authority": "public",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -978,7 +1052,7 @@
       "inputFields": [
         "name"
       ],
-      "contractSha256": "c4024b06a20e674a60f642b4c5bf80a6ab480e4eac9593c6718496d71b192c3d"
+      "contractSha256": "b4752a016355e0a36e7350bb729e8dc04472ef7da7028624a9595311d93ff8f8"
     },
     {
       "name": "capabilities.list",
@@ -986,11 +1060,13 @@
       "description": "List available mvryks capabilities",
       "permissions": {
         "actorRequired": false,
-        "ownerOnly": false,
+        "authority": "public",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": false,
-      "ownerOnly": false,
+      "authority": "public",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "StorageError"
@@ -1010,11 +1086,13 @@
       "description": "Search capabilities by keyword",
       "permissions": {
         "actorRequired": false,
-        "ownerOnly": false,
+        "authority": "public",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": false,
-      "ownerOnly": false,
+      "authority": "public",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "StorageError"
@@ -1034,11 +1112,13 @@
       "description": "Create a contact and client record",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "ValidationFailed",
@@ -1066,11 +1146,13 @@
       "description": "Get a client record by ID",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -1091,11 +1173,13 @@
       "description": "List clients in the workspace",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "StorageError"
@@ -1114,11 +1198,13 @@
       "description": "Record the outcome of a CodeMode script execution (ok, error, timeout, cancelled)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "ValidationFailed",
         "StorageError"
@@ -1142,11 +1228,13 @@
       "description": "Record the start of a CodeMode script execution for correlated audit",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "ValidationFailed",
         "StorageError"
@@ -1167,11 +1255,13 @@
       "description": "Assemble authorized legal context (tiers, matter config, firm/lawyer profile, extensions) before a turn",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -1195,11 +1285,13 @@
       "description": "Set firm legal context policy (jurisdiction/law defaults) for assembly",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "workspace_owner",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "workspace_owner",
+      "delegation": "none",
       "errorTags": [
         "Unauthorized",
         "ValidationFailed",
@@ -1226,11 +1318,13 @@
       "description": "Set a lawyer profile's legal context defaults",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -1249,14 +1343,16 @@
     {
       "name": "customField.acceptSuggestion",
       "category": "customField",
-      "description": "Accept a proposed custom field definition (owner only)",
+      "description": "Accept a proposed custom field definition (workspace owner authority)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "workspace_owner",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "workspace_owner",
+      "delegation": "none",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -1278,11 +1374,13 @@
       "description": "Define a typed custom field for core records, matter types, users, or extensions",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "workspace_owner",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "workspace_owner",
+      "delegation": "none",
       "errorTags": [
         "Unauthorized",
         "ValidationFailed",
@@ -1317,11 +1415,13 @@
       "description": "Read custom field values for a matter, client, party, document, task, or hearing",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -1344,11 +1444,13 @@
       "description": "List custom field definitions visible to the actor",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "StorageError"
       ],
@@ -1368,11 +1470,13 @@
       "description": "Set a validated custom field value subject to field permissions and approvals",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -1399,11 +1503,13 @@
       "description": "Propose a custom field definition without altering the authoritative definition",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "ValidationFailed",
         "StorageError"
@@ -1421,14 +1527,16 @@
     {
       "name": "customField.suggestions",
       "category": "customField",
-      "description": "List proposed custom field definitions (owner only)",
+      "description": "List proposed custom field definitions (workspace owner authority)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "workspace_owner",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "workspace_owner",
+      "delegation": "none",
       "errorTags": [
         "Unauthorized",
         "StorageError"
@@ -1443,14 +1551,16 @@
     {
       "name": "customField.updateDefinition",
       "category": "customField",
-      "description": "Update a custom field definition (owner only; agents may only suggest)",
+      "description": "Update a custom field definition (workspace owner authority; agents may suggest)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "workspace_owner",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "workspace_owner",
+      "delegation": "none",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -1482,11 +1592,13 @@
       "description": "Authoritative Home cards: matters, tasks, upcoming events, pending approvals, firm counts",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "StorageError"
       ],
@@ -1504,11 +1616,13 @@
       "description": "Create a version-bound structural or text anchor on a tracked document",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -1538,11 +1652,13 @@
       "description": "List anchors and replies on a tracked document",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -1564,11 +1680,13 @@
       "description": "Add a reply to an existing document anchor",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -1592,11 +1710,13 @@
       "description": "Mark a document anchor resolved or reopen it",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -1619,11 +1739,13 @@
       "description": "Apply a proposed document merge with SHA-256 conflict and approval enforcement",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -1647,14 +1769,16 @@
     {
       "name": "document.approve",
       "category": "document",
-      "description": "Transition a document to lawyer_approved or approved_version (owner only)",
+      "description": "Transition a document to lawyer_approved or approved_version (human matter authority)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "matter_authority",
+        "delegation": "human_delegate",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "matter_authority",
+      "delegation": "human_delegate",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -1672,7 +1796,7 @@
         "targetLifecycleState",
         "approvalId"
       ],
-      "contractSha256": "330d65f4fabbb3973987488680fc540763942c9202854c617343b354d291ca1d"
+      "contractSha256": "9ec28d922c177da4250f1539b0280e14dc302e8c6cb4b5a520abeca1ae85f6b2"
     },
     {
       "name": "document.diff",
@@ -1680,11 +1804,13 @@
       "description": "Compare two versions of a document or two documents by extracted text",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -1710,11 +1836,13 @@
       "description": "Export a tracked document to PDF synchronously or asynchronously via JobService",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -1731,7 +1859,7 @@
         "documentId",
         "targetRelativePath"
       ],
-      "contractSha256": "07ce455b42724761a188c7a1b827fa554ddb1294905bb39c520aa64421ccc348"
+      "contractSha256": "1ef3438d1c9b79f135100905792fb7f0e13c92001539066ef4594ae0d2b7ddad"
     },
     {
       "name": "document.fork",
@@ -1739,11 +1867,13 @@
       "description": "Fork a tracked document into a child working document preserving lineage and active anchors",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -1763,7 +1893,7 @@
         "versionNo",
         "docType"
       ],
-      "contractSha256": "e0cfff89c87ca772a0467b74e39bda1984580fb177c7961908679597194b9b67"
+      "contractSha256": "3f85bde682df7d04b90ee6e863177c596438612dc7048456b8fa2c04a41b8926"
     },
     {
       "name": "document.history",
@@ -1771,11 +1901,13 @@
       "description": "Inspect version history and SHA-256 hashes for a document",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -1789,7 +1921,7 @@
       "inputFields": [
         "documentId"
       ],
-      "contractSha256": "405260b4689d739edbd06ab2223bec5d580a0f53092650c0ace2bcb2d05ad999"
+      "contractSha256": "dc8171e7d8c37d6e4388acc40c5f35706641556f089a9cf2e108d6fd637ebfc2"
     },
     {
       "name": "document.list",
@@ -1797,11 +1929,13 @@
       "description": "List tracked documents in a matter, personal, firm, or legal-source scope",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -1818,7 +1952,7 @@
         "matterId",
         "legalSourceId"
       ],
-      "contractSha256": "3da1a27180421c37f4c3482380170ee4aad72c8bba2dfde0fe7955b2c166a8dc"
+      "contractSha256": "99941557fae393453a371bcfc381420c9002fd7e3078c6b27b72ad17e108ee99"
     },
     {
       "name": "document.merge.list",
@@ -1826,11 +1960,13 @@
       "description": "List proposed, applied, or rejected merges for a document or matter",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -1856,11 +1992,13 @@
       "description": "Reject a proposed document merge without modifying the target document",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -1884,11 +2022,13 @@
       "description": "Propose merging a forked or working document back into a target document",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -1915,11 +2055,13 @@
       "description": "Register, import from bytes, or create a tracked document from content or Euro-Office template",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -1944,7 +2086,7 @@
         "artifactRole",
         "lifecycleState"
       ],
-      "contractSha256": "49aa6b45a84002559b67d973fda463aa3a6e5c1853a382ac6584738426d6f972"
+      "contractSha256": "5e51f832738c39f9d3e704c4166f5786c2009d723a060e3fd60c578af66968cf"
     },
     {
       "name": "document.resolvePath",
@@ -1952,11 +2094,13 @@
       "description": "Resolve the absolute local file path for a tracked document",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -1978,11 +2122,13 @@
       "description": "Commit a new document version from base64-encoded bytes with optimistic SHA-256 concurrency check",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -2009,11 +2155,13 @@
       "description": "Sync document SHA-256 from disk and record a new version if changed",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -2035,11 +2183,13 @@
       "description": "List registered editor adapters and their active provider selection for document formats",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "ValidationFailed",
@@ -2061,11 +2211,13 @@
       "description": "Close an active editor session by token",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "StorageError"
@@ -2085,11 +2237,13 @@
       "description": "Get metadata for an active editor session by token",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -2110,11 +2264,13 @@
       "description": "Open a document editor session via the registry-selected adapter with read-only policy enforcement",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -2132,7 +2288,7 @@
         "mode",
         "approvalId"
       ],
-      "contractSha256": "9c9ef2395a4c07bd069e1c7e4f462798c5aa2326ac455bc335eb704ec80609c6"
+      "contractSha256": "d5cc80e2c4f5f9d5f70e683a946d3e21f98c8a6f86c7989d0d30ebe5d42d5b66"
     },
     {
       "name": "editor.saveBytes",
@@ -2140,11 +2296,13 @@
       "description": "Save edited session bytes back as a new document version with SHA-256 concurrency check",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -2172,11 +2330,13 @@
       "description": "Copy an extension source into the creator staging workspace as an install candidate",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "ValidationFailed",
         "StorageError"
@@ -2197,11 +2357,13 @@
       "description": "List active extension contributions grouped by public contract",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "StorageError"
       ],
@@ -2218,11 +2380,13 @@
       "description": "Disable an extension, deactivating contributions while preserving contributed data",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "workspace_owner",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "workspace_owner",
+      "delegation": "none",
       "errorTags": [
         "NotFound",
         "StorageError"
@@ -2242,11 +2406,13 @@
       "description": "Re-enable a disabled extension and restore its contributed fields",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "workspace_owner",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "workspace_owner",
+      "delegation": "none",
       "errorTags": [
         "NotFound",
         "ValidationFailed",
@@ -2267,11 +2433,13 @@
       "description": "Inspect one installed extension, its versions, and its contributions",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "StorageError"
@@ -2288,14 +2456,16 @@
     {
       "name": "extension.install",
       "category": "extension",
-      "description": "Install an approved staged extension version (owner only, hash-bound approval required)",
+      "description": "Install an approved staged extension version (workspace owner authority, hash-bound approval required)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "workspace_owner",
+        "delegation": "none",
         "approvalRequired": true
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "workspace_owner",
+      "delegation": "none",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -2320,11 +2490,13 @@
       "description": "List installed extensions, versions, trust levels, and lifecycle status",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "StorageError"
       ],
@@ -2342,11 +2514,13 @@
       "description": "Propose installation of a staged extension version for human owner approval",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "ValidationFailed",
@@ -2367,11 +2541,13 @@
       "description": "Roll an extension back to a previously installed version",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "workspace_owner",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "workspace_owner",
+      "delegation": "none",
       "errorTags": [
         "NotFound",
         "ValidationFailed",
@@ -2393,11 +2569,13 @@
       "description": "Validate and stage an extension candidate in the isolated staging workspace",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "ValidationFailed",
@@ -2418,11 +2596,13 @@
       "description": "Validate an extension manifest, contributions, and artifact hash from a local path",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "ValidationFailed",
         "StorageError"
@@ -2443,11 +2623,13 @@
       "description": "List hearings for an authorized Matter",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -2469,11 +2651,13 @@
       "description": "Record the outcome of a scheduled hearing",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -2495,11 +2679,13 @@
       "description": "Schedule or update a court hearing on an authorized Matter",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -2528,11 +2714,13 @@
       "description": "Cancel a queued or running job",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -2554,11 +2742,13 @@
       "description": "Inspect a background job by ID",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -2579,11 +2769,13 @@
       "description": "List background jobs visible to the actor",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -2606,11 +2798,13 @@
       "description": "Read the parsed result of a succeeded job",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -2632,11 +2826,13 @@
       "description": "Submit an asynchronous background job (e.g. document.exportPdf)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -2660,11 +2856,13 @@
       "description": "Run crash-prone OCR/conversion-style work in an isolated child process recorded as a job",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "ValidationFailed",
         "StorageError"
@@ -2685,11 +2883,13 @@
       "description": "Index a tracked matter document for hybrid retrieval",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -2713,11 +2913,13 @@
       "description": "Query the matter knowledge index with source-linked retrieval hits",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -2744,11 +2946,13 @@
       "description": "Remove a document from the matter knowledge index",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -2769,11 +2973,13 @@
       "description": "Show knowledge index status for a matter or the firm",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "StorageError"
@@ -2793,14 +2999,16 @@
     {
       "name": "matter.archive",
       "category": "matter",
-      "description": "Archive a Matter (owner only)",
+      "description": "Archive a Matter (human matter authority)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "matter_authority",
+        "delegation": "human_delegate",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "matter_authority",
+      "delegation": "human_delegate",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -2818,14 +3026,16 @@
     {
       "name": "matter.assign",
       "category": "matter",
-      "description": "Assign a staff user to a Matter (owner only)",
+      "description": "Assign a staff user to a Matter (human matter authority)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "matter_authority",
+        "delegation": "human_delegate",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "matter_authority",
+      "delegation": "human_delegate",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -2849,11 +3059,13 @@
       "description": "List staff assignments on an authorized Matter",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -2874,11 +3086,13 @@
       "description": "Get or create the primary planning thread for an authorized Matter",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -2898,14 +3112,16 @@
     {
       "name": "matter.close",
       "category": "matter",
-      "description": "Close a Matter with optional disposition (owner only)",
+      "description": "Close a Matter with optional disposition (human matter authority)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "matter_authority",
+        "delegation": "human_delegate",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "matter_authority",
+      "delegation": "human_delegate",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -2927,11 +3143,13 @@
       "description": "Get full structured context bundle for an authorized Matter",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -2954,11 +3172,13 @@
       "description": "Create a new agent_working draft inside an assigned matter",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -2976,7 +3196,7 @@
         "title",
         "content"
       ],
-      "contractSha256": "271a42f2135a0cfdcb3ac79cf8e0b55b94b23c9391f275eaa34b8260e0f0802c"
+      "contractSha256": "246755778415d573f9c2334992ceb032545b0c698111aa763bc05603b4e17aef"
     },
     {
       "name": "matter.edit_own_draft",
@@ -2984,11 +3204,13 @@
       "description": "Edit an agent_working draft owned by the current assignment",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -3014,11 +3236,13 @@
       "description": "Extract text from an assigned matter document without mutating original evidence",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -3041,11 +3265,13 @@
       "description": "Resolve the local folder path for an authorized Matter",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -3066,11 +3292,13 @@
       "description": "Get an authorized Matter by ID or slug",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -3091,11 +3319,13 @@
       "description": "Get a Matter's matter type, practice areas, jurisdictions, governing laws, and forums",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -3117,11 +3347,13 @@
       "description": "List Matters visible to the acting user",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "StorageError"
@@ -3140,11 +3372,13 @@
       "description": "List assigned matter files through the policy-enforced file broker",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -3166,11 +3400,13 @@
       "description": "Open a new Matter (client-linked or notes-first)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -3199,11 +3435,13 @@
       "description": "Create a proposed_change document linked to a target document without altering it",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -3221,7 +3459,7 @@
         "summary",
         "relativePath"
       ],
-      "contractSha256": "a174e7f82565db7a38627aa0b556fb33f48c8fa11736ac28a1e72bcea77f6341"
+      "contractSha256": "44605b1d01e1142d4c92c9e8be1df2769836ff531b38b8b57be32040560786b4"
     },
     {
       "name": "matter.proposeLegalContext",
@@ -3229,11 +3467,13 @@
       "description": "Propose a complete matter legal-context snapshot for human owner approval",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -3261,11 +3501,13 @@
       "description": "Read a tracked matter document via the file broker",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -3282,7 +3524,7 @@
         "documentId",
         "relativePath"
       ],
-      "contractSha256": "42cb57e751ba532dda89b49f18a579e839a7f87975d3411cfdc6f03541593133"
+      "contractSha256": "607b1428a8aa310b54a343540a615b0afddc90eed105da53b74d6873a74e12cd"
     },
     {
       "name": "matter.read_evidence",
@@ -3290,11 +3532,13 @@
       "description": "Read an immutable original_evidence document via the file broker",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -3311,7 +3555,7 @@
         "documentId",
         "relativePath"
       ],
-      "contractSha256": "86539924c954d619c9a70424b22bbfac0722f96b6d0b577c86ed899c51def987"
+      "contractSha256": "0e120d61b976ca0868fc0d4eeb8c9c7c51376af7472d86e283c8b625701e3a21"
     },
     {
       "name": "matter.resolveContext",
@@ -3319,11 +3563,13 @@
       "description": "Resolve jurisdiction, governing law, practice area, skill/capability scope, and missing-context clarification prompts using 6-tier precedence",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -3344,11 +3590,13 @@
       "description": "Set a Matter's matter type, practice areas, jurisdictions, governing laws, and forums",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "matter_authority",
+        "delegation": "human_delegate",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "matter_authority",
+      "delegation": "human_delegate",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -3375,11 +3623,13 @@
       "description": "Submit a document or proposed change for hash-bound owner approval",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -3406,11 +3656,13 @@
       "description": "Generate a structured summary for an authorized Matter",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -3429,14 +3681,16 @@
     {
       "name": "matter.unassign",
       "category": "matter",
-      "description": "Remove a staff assignment from a Matter (owner only)",
+      "description": "Remove a staff assignment from a Matter (human matter authority)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "matter_authority",
+        "delegation": "human_delegate",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "matter_authority",
+      "delegation": "human_delegate",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -3458,11 +3712,13 @@
       "description": "Create a configurable matter type without a schema change (owner only)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "workspace_owner",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "workspace_owner",
+      "delegation": "none",
       "errorTags": [
         "Unauthorized",
         "ValidationFailed",
@@ -3486,11 +3742,13 @@
       "description": "List configurable matter types",
       "permissions": {
         "actorRequired": false,
-        "ownerOnly": false,
+        "authority": "public",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": false,
-      "ownerOnly": false,
+      "authority": "public",
+      "delegation": "agent_assignment",
       "errorTags": [
         "StorageError"
       ],
@@ -3508,11 +3766,13 @@
       "description": "Rename, reorder, or deactivate a matter type (owner only)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "workspace_owner",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "workspace_owner",
+      "delegation": "none",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -3538,11 +3798,13 @@
       "description": "List structured memory entries with verification state and provenance",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -3567,11 +3829,13 @@
       "description": "Promote a memory entry; accepted facts and decisions require human approval for agents",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -3596,11 +3860,13 @@
       "description": "Propose a structured matter or firm memory entry with provenance",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -3630,11 +3896,13 @@
       "description": "Add a working note to an authorized Matter",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -3660,11 +3928,13 @@
       "description": "List notes on an authorized Matter",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -3687,11 +3957,13 @@
       "description": "Create a party (distinct from clients) linked to a deduplicated contact",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -3720,11 +3992,13 @@
       "description": "Link a party to a Matter with a litigation or transaction role",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -3748,11 +4022,13 @@
       "description": "List parties visible to the actor, optionally filtered by matter",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -3771,14 +4047,16 @@
     {
       "name": "practice.install",
       "category": "practice",
-      "description": "Install an approved practice configuration plan (owner-only hash-bound approval)",
+      "description": "Install an approved practice configuration plan (workspace owner authority, hash-bound approval)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "workspace_owner",
+        "delegation": "none",
         "approvalRequired": true
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "workspace_owner",
+      "delegation": "none",
       "errorTags": [
         "NotFound",
         "ApprovalRequired",
@@ -3801,11 +4079,13 @@
       "description": "Turn a natural-language practice description into an approvable installation plan",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "ValidationFailed",
         "StorageError"
@@ -3825,11 +4105,13 @@
       "description": "Create a configurable practice area (owner only)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "workspace_owner",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "workspace_owner",
+      "delegation": "none",
       "errorTags": [
         "Unauthorized",
         "ValidationFailed",
@@ -3853,11 +4135,13 @@
       "description": "List configurable practice areas",
       "permissions": {
         "actorRequired": false,
-        "ownerOnly": false,
+        "authority": "public",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": false,
-      "ownerOnly": false,
+      "authority": "public",
+      "delegation": "agent_assignment",
       "errorTags": [
         "StorageError"
       ],
@@ -3875,11 +4159,13 @@
       "description": "Rename or deactivate a practice area (owner only)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "workspace_owner",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "workspace_owner",
+      "delegation": "none",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -3905,11 +4191,13 @@
       "description": "List shared Pi SDK model provider credential status (no secret keys exposed)",
       "permissions": {
         "actorRequired": false,
-        "ownerOnly": false,
+        "authority": "public",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": false,
-      "ownerOnly": false,
+      "authority": "public",
+      "delegation": "none",
       "errorTags": [
         "StorageError"
       ],
@@ -3926,14 +4214,16 @@
     {
       "name": "provider.credentials.remove",
       "category": "agent",
-      "description": "Remove a shared model provider credential from Pi SDK AuthStorage (owner only)",
+      "description": "Remove a shared model provider credential from Pi SDK AuthStorage (workspace owner authority)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "workspace_owner",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "workspace_owner",
+      "delegation": "none",
       "errorTags": [
         "ValidationFailed",
         "NotFound",
@@ -3954,14 +4244,16 @@
     {
       "name": "provider.credentials.set",
       "category": "agent",
-      "description": "Save a shared model provider API key into Pi SDK AuthStorage (owner only)",
+      "description": "Save a shared model provider API key into Pi SDK AuthStorage (workspace owner authority)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "workspace_owner",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "workspace_owner",
+      "delegation": "none",
       "errorTags": [
         "ValidationFailed",
         "NotFound",
@@ -3987,11 +4279,13 @@
       "description": "List provider contracts, contributing providers, routing, and selection state",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "StorageError"
       ],
@@ -4008,14 +4302,16 @@
     {
       "name": "provider.route",
       "category": "practice",
-      "description": "Route one provider contract to a specific provider (owner only)",
+      "description": "Route one provider contract to a specific provider (workspace owner authority)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "workspace_owner",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "workspace_owner",
+      "delegation": "none",
       "errorTags": [
         "Unauthorized",
         "ValidationFailed",
@@ -4038,11 +4334,13 @@
       "description": "Add a row; agent-generated rows must include source provenance",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -4066,14 +4364,16 @@
     {
       "name": "reviewTable.approve",
       "category": "reviewTable",
-      "description": "Approve a review table as a human lawyer (owner only)",
+      "description": "Approve a review table as a human matter authority",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "matter_authority",
+        "delegation": "human_delegate",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "matter_authority",
+      "delegation": "human_delegate",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -4096,11 +4396,13 @@
       "description": "Create a shared review table linked to a matter with source provenance",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -4129,11 +4431,13 @@
       "description": "Get a review table with all rows, provenance, comments, and review status",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -4155,11 +4459,13 @@
       "description": "List review tables for a matter or across visible matters",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -4182,11 +4488,13 @@
       "description": "Update row cells, review status, assignment, comments, or confidence",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -4215,11 +4523,13 @@
       "description": "Unified agenda combining schedule events, hearings, and task due dates",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "StorageError"
       ],
@@ -4239,11 +4549,13 @@
       "description": "Cancel a scheduled event",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -4265,11 +4577,13 @@
       "description": "Create a hearing, meeting, appointment, deadline, reminder, or extension event type",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -4300,11 +4614,13 @@
       "description": "List scheduled events for a matter or the firm within a time window",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -4329,11 +4645,13 @@
       "description": "Start the long-lived headless mvryks application service",
       "permissions": {
         "actorRequired": false,
-        "ownerOnly": false,
+        "authority": "public",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": false,
-      "ownerOnly": false,
+      "authority": "public",
+      "delegation": "none",
       "errorTags": [
         "ValidationFailed",
         "StorageError"
@@ -4354,11 +4672,13 @@
       "description": "Check whether the headless mvryks service is running for the target database",
       "permissions": {
         "actorRequired": false,
-        "ownerOnly": false,
+        "authority": "public",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": false,
-      "ownerOnly": false,
+      "authority": "public",
+      "delegation": "none",
       "errorTags": [
         "ShareUnavailable",
         "StorageError"
@@ -4376,11 +4696,13 @@
       "description": "Gracefully stop the running mvryks service daemon",
       "permissions": {
         "actorRequired": false,
-        "ownerOnly": false,
+        "authority": "public",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": false,
-      "ownerOnly": false,
+      "authority": "public",
+      "delegation": "none",
       "errorTags": [
         "ShareUnavailable",
         "StorageError"
@@ -4398,11 +4720,13 @@
       "description": "Show workspace metadata, database path, and active service/Maverick status",
       "permissions": {
         "actorRequired": false,
-        "ownerOnly": false,
+        "authority": "public",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": false,
-      "ownerOnly": false,
+      "authority": "public",
+      "delegation": "none",
       "errorTags": [
         "StorageError"
       ],
@@ -4419,11 +4743,13 @@
       "description": "Assign a task on an authorized Matter",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -4452,11 +4778,13 @@
       "description": "List tasks on an authorized Matter",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -4478,11 +4806,13 @@
       "description": "List tasks across the firm with scope, assignee, status and due-date filters",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "StorageError"
       ],
@@ -4506,11 +4836,13 @@
       "description": "Reschedule or clear a task due date (assignor or owner only)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -4533,11 +4865,13 @@
       "description": "Update status of a task (open, in_progress, done, cancelled)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -4560,11 +4894,13 @@
       "description": "List open and in-progress tasks visible to the actor",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "StorageError"
@@ -4582,11 +4918,13 @@
       "description": "Close a thread without deleting its history",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -4607,11 +4945,13 @@
       "description": "Create a global, single-matter, or explicitly multi-matter thread with a purpose",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -4639,11 +4979,13 @@
       "description": "Get a thread by ID",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -4665,11 +5007,13 @@
       "description": "Link a thread to a matter after explicit confirmation",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -4694,11 +5038,13 @@
       "description": "List threads visible to the actor with purpose/scope filters",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "StorageError"
       ],
@@ -4721,11 +5067,13 @@
       "description": "Store a controlled summary for CaseManager/Firm CRM Manager (never transcript copying)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -4749,11 +5097,13 @@
       "description": "Show combined upcoming calendar and open tasks queue for the actor",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "StorageError"
@@ -4770,14 +5120,16 @@
     {
       "name": "verification.decide",
       "category": "verification",
-      "description": "Decide an in-review verification record (verified, rejected, or needs_more_evidence; human owner only)",
+      "description": "Decide an in-review verification record (verified, rejected, or needs_more_evidence; human matter authority)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "matter_authority",
+        "delegation": "human_delegate",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "matter_authority",
+      "delegation": "human_delegate",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -4803,11 +5155,13 @@
       "description": "Get a verification record along with its submitted evidence and checks",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -4829,11 +5183,13 @@
       "description": "List verification records visible to the actor with optional matter and status filters",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -4856,11 +5212,13 @@
       "description": "Create an unverified verification record for a matter claim, document, or artifact",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -4890,11 +5248,13 @@
       "description": "Submit hash-validated and provenance-bound evidence to advance a verification record into review",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -4925,11 +5285,13 @@
       "description": "Initialize a new mvryks workspace and owner identity",
       "permissions": {
         "actorRequired": false,
-        "ownerOnly": false,
+        "authority": "public",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": false,
-      "ownerOnly": false,
+      "authority": "public",
+      "delegation": "none",
       "errorTags": [
         "ValidationFailed",
         "StorageError"
@@ -4954,11 +5316,13 @@
       "description": "Show initialized workspace metadata",
       "permissions": {
         "actorRequired": false,
-        "ownerOnly": false,
+        "authority": "public",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": false,
-      "ownerOnly": false,
+      "authority": "public",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "StorageError"
@@ -4977,11 +5341,13 @@
       "description": "Close a workspace session without deleting its matter, threads, or documents",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -5002,11 +5368,13 @@
       "description": "Create a restorable workspace session for a matter",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -5031,11 +5399,13 @@
       "description": "Get a workspace session's view, tabs, browser and editor state",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -5057,11 +5427,13 @@
       "description": "List restorable workspace sessions",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -5084,11 +5456,13 @@
       "description": "Persist workspace view, tabs, browser navigation and document/editor references",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",

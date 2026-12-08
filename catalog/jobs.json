@@ -8,11 +8,13 @@
       "description": "Cancel a queued or running job",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -237,11 +239,13 @@
       "description": "Inspect a background job by ID",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -465,11 +469,13 @@
       "description": "List background jobs visible to the actor",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -763,11 +769,13 @@
       "description": "Read the parsed result of a succeeded job",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -1014,11 +1022,13 @@
       "description": "Submit an asynchronous background job (e.g. document.exportPdf)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -1287,11 +1297,13 @@
       "description": "Run crash-prone OCR/conversion-style work in an isolated child process recorded as a job",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "ValidationFailed",
         "StorageError"

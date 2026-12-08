@@ -5,14 +5,16 @@
     {
       "name": "matter.archive",
       "category": "matter",
-      "description": "Archive a Matter (owner only)",
+      "description": "Archive a Matter (human matter authority)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "matter_authority",
+        "delegation": "human_delegate",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "matter_authority",
+      "delegation": "human_delegate",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -269,14 +271,16 @@
     {
       "name": "matter.assign",
       "category": "matter",
-      "description": "Assign a staff user to a Matter (owner only)",
+      "description": "Assign a staff user to a Matter (human matter authority)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "matter_authority",
+        "delegation": "human_delegate",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "matter_authority",
+      "delegation": "human_delegate",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -405,11 +409,13 @@
       "description": "List staff assignments on an authorized Matter",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -533,11 +539,13 @@
       "description": "Get or create the primary planning thread for an authorized Matter",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -606,14 +614,16 @@
     {
       "name": "matter.close",
       "category": "matter",
-      "description": "Close a Matter with optional disposition (owner only)",
+      "description": "Close a Matter with optional disposition (human matter authority)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "matter_authority",
+        "delegation": "human_delegate",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "matter_authority",
+      "delegation": "human_delegate",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -894,11 +904,13 @@
       "description": "Get full structured context bundle for an authorized Matter",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -1408,11 +1420,13 @@
       "description": "Create a new agent_working draft inside an assigned matter",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -1566,11 +1580,18 @@
                     ]
                   },
                   "reviewStatus": {
-                    "type": "string",
-                    "enum": [
-                      "draft",
-                      "in_review",
-                      "approved"
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "draft",
+                          "in_review",
+                          "approved"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
                     ]
                   },
                   "status": {
@@ -1885,11 +1906,18 @@
                     ]
                   },
                   "reviewStatus": {
-                    "type": "string",
-                    "enum": [
-                      "draft",
-                      "in_review",
-                      "approved"
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "draft",
+                          "in_review",
+                          "approved"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
                     ]
                   },
                   "status": {
@@ -2135,11 +2163,13 @@
       "description": "Edit an agent_working draft owned by the current assignment",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -2456,11 +2486,13 @@
       "description": "Extract text from an assigned matter document without mutating original evidence",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -2662,11 +2694,13 @@
       "description": "Resolve the local folder path for an authorized Matter",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -2736,11 +2770,13 @@
       "description": "Get an authorized Matter by ID or slug",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -3000,11 +3036,13 @@
       "description": "Get a Matter's matter type, practice areas, jurisdictions, governing laws, and forums",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -3075,11 +3113,13 @@
       "description": "List Matters visible to the acting user",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "StorageError"
@@ -3327,11 +3367,13 @@
       "description": "List assigned matter files through the policy-enforced file broker",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -3488,11 +3530,13 @@
       "description": "Open a new Matter (client-linked or notes-first)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -3950,11 +3994,13 @@
       "description": "Create a proposed_change document linked to a target document without altering it",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -4120,11 +4166,18 @@
                     ]
                   },
                   "reviewStatus": {
-                    "type": "string",
-                    "enum": [
-                      "draft",
-                      "in_review",
-                      "approved"
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "draft",
+                          "in_review",
+                          "approved"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
                     ]
                   },
                   "status": {
@@ -4439,11 +4492,18 @@
                     ]
                   },
                   "reviewStatus": {
-                    "type": "string",
-                    "enum": [
-                      "draft",
-                      "in_review",
-                      "approved"
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "draft",
+                          "in_review",
+                          "approved"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
                     ]
                   },
                   "status": {
@@ -4689,11 +4749,13 @@
       "description": "Propose a complete matter legal-context snapshot for human owner approval",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -5516,11 +5578,13 @@
       "description": "Read a tracked matter document via the file broker",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -5689,11 +5753,18 @@
                     ]
                   },
                   "reviewStatus": {
-                    "type": "string",
-                    "enum": [
-                      "draft",
-                      "in_review",
-                      "approved"
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "draft",
+                          "in_review",
+                          "approved"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
                     ]
                   },
                   "status": {
@@ -6013,11 +6084,18 @@
                     ]
                   },
                   "reviewStatus": {
-                    "type": "string",
-                    "enum": [
-                      "draft",
-                      "in_review",
-                      "approved"
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "draft",
+                          "in_review",
+                          "approved"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
                     ]
                   },
                   "status": {
@@ -6268,11 +6346,13 @@
       "description": "Read an immutable original_evidence document via the file broker",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -6441,11 +6521,18 @@
                     ]
                   },
                   "reviewStatus": {
-                    "type": "string",
-                    "enum": [
-                      "draft",
-                      "in_review",
-                      "approved"
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "draft",
+                          "in_review",
+                          "approved"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
                     ]
                   },
                   "status": {
@@ -6765,11 +6852,18 @@
                     ]
                   },
                   "reviewStatus": {
-                    "type": "string",
-                    "enum": [
-                      "draft",
-                      "in_review",
-                      "approved"
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "draft",
+                          "in_review",
+                          "approved"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
                     ]
                   },
                   "status": {
@@ -7020,11 +7114,13 @@
       "description": "Resolve jurisdiction, governing law, practice area, skill/capability scope, and missing-context clarification prompts using 6-tier precedence",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -7108,11 +7204,13 @@
       "description": "Set a Matter's matter type, practice areas, jurisdictions, governing laws, and forums",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "matter_authority",
+        "delegation": "human_delegate",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "matter_authority",
+      "delegation": "human_delegate",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -7318,11 +7416,13 @@
       "description": "Submit a document or proposed change for hash-bound owner approval",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -7940,11 +8040,13 @@
       "description": "Generate a structured summary for an authorized Matter",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -8092,14 +8194,16 @@
     {
       "name": "matter.unassign",
       "category": "matter",
-      "description": "Remove a staff assignment from a Matter (owner only)",
+      "description": "Remove a staff assignment from a Matter (human matter authority)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "matter_authority",
+        "delegation": "human_delegate",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "matter_authority",
+      "delegation": "human_delegate",
       "errorTags": [
         "Unauthorized",
         "NotFound",

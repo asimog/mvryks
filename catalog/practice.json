@@ -5,14 +5,16 @@
     {
       "name": "practice.install",
       "category": "practice",
-      "description": "Install an approved practice configuration plan (owner-only hash-bound approval)",
+      "description": "Install an approved practice configuration plan (workspace owner authority, hash-bound approval)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "workspace_owner",
+        "delegation": "none",
         "approvalRequired": true
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "workspace_owner",
+      "delegation": "none",
       "errorTags": [
         "NotFound",
         "ApprovalRequired",
@@ -92,11 +94,13 @@
       "description": "Turn a natural-language practice description into an approvable installation plan",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "ValidationFailed",
         "StorageError"
@@ -165,11 +169,13 @@
       "description": "List provider contracts, contributing providers, routing, and selection state",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "StorageError"
       ],
@@ -249,14 +255,16 @@
     {
       "name": "provider.route",
       "category": "practice",
-      "description": "Route one provider contract to a specific provider (owner only)",
+      "description": "Route one provider contract to a specific provider (workspace owner authority)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "workspace_owner",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "workspace_owner",
+      "delegation": "none",
       "errorTags": [
         "Unauthorized",
         "ValidationFailed",

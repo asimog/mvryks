@@ -21,7 +21,7 @@ Ordering rules:
 1. Hardening before feature work.
 2. Platform before migration of the remaining 127 capabilities.
 3. Document/knowledge scope before personal, firm, and legal-source libraries.
-4. Signed legal sources before procedures and intelligence.
+4. Statutes and case law before procedures and intelligence.
 5. Context before drafting intelligence.
 6. Workflow engine before procedures and intelligence workflows.
 7. Delegation after retrieval and skills.
@@ -45,7 +45,7 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 | 6 | FM-01.2 | Migrate remaining capabilities into features | Slice 7B | Implemented | current | FM-01.1 |
 | 7 | FM-01.3 | Retire duplicate composition and surfaces | Slice 7C | Implemented | current | FM-01.2 |
 | 8 | FM-02.0 | Document/knowledge scope and artifact roles | Legal foundation | Implemented | current | FM-01.2 |
-| 9 | FM-03.0 | Legal sources: statutes and case law | Legal foundation | Requires extension | target | FM-02.0 |
+| 9 | FM-03.0 | Statutes and case law | Legal foundation | Requires extension | target | FM-02.0 |
 | 10 | FM-04.0 | Proceedings and legal-context resolution | Legal foundation | Requires extension | target | FM-02.0, FM-03.0 |
 | 11 | FM-05.0 | Context assembler and CitationRef bundle | Context foundation | Requires extension | target | FM-03.0, FM-04.0 |
 | 12 | FM-06.0 | Structured memory completion | Context foundation | Partially implemented | target | FM-05.0 |
@@ -80,7 +80,7 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 **Sequence:** 1 · **Tier:** Foundational correction · **Readiness:** Implemented · **Status:** current
 **Prerequisites:** None
 **Owner:** matters, review-tables, documents
-**Public contract:** matter.setLegalContext (owner-only); matter.proposeLegalContext (agent proposal); reviewTable.create/updateRow status rules; editor.open read-only enforcement
+**Public contract:** matter.setLegalContext (matter_authority + human_delegate); matter.proposeLegalContext (agent proposal); reviewTable.create/updateRow status rules; editor.open read-only enforcement
 **State ownership:** matters owns legal context; review-tables owns rows and status; documents owns document lifecycle; editor owns sessions only
 **Surfaces:** CLI, MCP, desktop, agent denial paths
 **Verification:** agent legal-context write denied; human owner legal-context write succeeds and audits; agent review-row acceptance denied; approved document opens read-only without approval; human staff with matter access may accept/reject rows; npm run check green
@@ -110,7 +110,7 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 **Sequence:** 3 · **Tier:** Foundational correction · **Readiness:** Implemented · **Status:** current
 **Prerequisites:** FM-00.1, FM-00.2
 **Owner:** extensions, practice
-**Public contract:** provider.list and provider.route (owner-only route); canonical provider keys; ExtensionRegistryService.selectProvider; install materializes manifest.provides
+**Public contract:** provider.list and provider.route (workspace_owner authority, delegation none); canonical provider keys (statute.source and caseLaw.source replace legal.source); ExtensionRegistryService.selectProvider; install materializes manifest.provides
 **State ownership:** extensions owns registry and extension records; practice owns provider routing
 **Surfaces:** CLI, MCP, desktop, owner route
 **Verification:** india-legal court.adapter and citation.resolver selectable after install; knowledge-rag knowledge.retrieval selectable; plugin editor route fails cleanly without a runtime adapter; practice plan recognizes a new jurisdiction from manifest metadata; check:contracts and check:generated green
@@ -189,42 +189,42 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 **Sequence:** 8 · **Tier:** Legal foundation · **Readiness:** Implemented · **Status:** current
 **Prerequisites:** FM-01.2
 **Owner:** documents, knowledge, review-tables, matters
-**Public contract:** document.* scoped operations; knowledge.* scoped operations; reviewTable.* scoped operations
-**State ownership:** documents owns scope, bytes, versions; knowledge index mirrors scope; review-tables scope matter or firm; verification remains matter-only; approvals matter optional
+**Public contract:** document.* scoped operations; DocumentService.registerLegalSourceDocument (trusted core ingestion); knowledge.* scoped operations; reviewTable.* scoped operations
+**State ownership:** documents owns scope, bytes, versions (reviewStatus = null for legal_source); knowledge index mirrors scope; review-tables scope matter or firm; verification remains matter-only; approvals matter optional
 **Surfaces:** UI, CLI, MCP, agent read
-**Verification:** personal document register/read/search owner-only; firm document readable by staff, not cross-firm; legal source readable and immutable; existing matter rows migrate; no cross-scope query; npm run check green
-**Decisions:** D-10, D-15, D-16, D-28, D-43, D-54
+**Verification:** personal document register/read/search (workspace_owner authority, delegation none); firm document readable by staff, not cross-firm; legal source readable, byte-immutable, reviewStatus null, and supports scoped trusted ingestion; existing matter rows migrate; no cross-scope query; npm run check green
+**Decisions:** D-10, D-15, D-16, D-28, D-43, D-54, D-59, D-62
 **Architecture:** [§102 document](architecture.md#102-document) · [§103 scope rules](architecture.md#103-scope-rules) · [§104 review tables](architecture.md#104-review-tables) · [§16 security and authority](architecture.md#16-security-and-authority) · [§17 persistence and migrations](architecture.md#17-persistence-and-migrations)
 **Spec:** [FM-02.0](../specs/FM-02.0.md)
 **Intent:** Remove the matter_id NOT NULL assumption blocking personal, firm, and legal-source libraries.
 **Harvey signal:** Vault / Spaces / Knowledge - local libraries with explicit provenance.
 
-## FM-03.0 — Legal sources: statutes and case law
+## FM-03.0 — Statutes and case law
 
 **Sequence:** 9 · **Tier:** Legal foundation · **Readiness:** Requires extension · **Status:** target
 **Prerequisites:** FM-02.0
 **Owner:** statutes, case-law
-**Public contract:** statute.register; statute.attest; statute.attestBatch; statute.ingestOfficial; statute.supersede; statute.list/get; statute.rules; statute.checkPins; statute.diff; statute.impact; caseAuthority.register; caseAuthority.attest; caseAuthority.attestBatch; caseAuthority.ingestOfficial; caseAuthority.recordTreatment; caseAuthority.supersede; caseAuthority.list/get; caseAuthority.resolve; caseAuthority.citations; caseAuthority.checkPins
-**State ownership:** statutes owns acts, regulations, court rules, provisions, rules, versions, attestations, provenance, diffs; case-law owns judgments, orders, paragraphs, citations, treatment, attestations, provenance; documents owns legal-source bytes; no module, type, or table is shared between the two legal features
-**Surfaces:** UI statutes library, UI case law library, CLI, MCP, agent read, owner-only write/attest
-**Verification:** legal_authorities is dropped with no backfill and no compatibility view; migration 0008 keeps its other tables and taxonomy seeds; one statute yields jurisdiction, procedure, pleading, presentation, limitation rules; gazette and portal provenance resolve without owner attestation; unverified never resolves; reporter and court provenance resolve without owner attestation; party copy requires it; supersede never blanks either feature and reports a pending update; statute.diff and statute.impact report affected rules for horizon scanning; overruling closes the effective window and stops resolution; case citations are recorded text and resolved across no other store; neither legal feature imports or reads the other; npm run check green
-**Decisions:** D-11, D-12, D-13, D-17, D-18, D-19, D-54
-**Architecture:** [§9 legal knowledge model](architecture.md#9-legal-knowledge-model) · [§95 precedence](architecture.md#95-precedence) · [§96 versioning and horizon scanning](architecture.md#96-versioning-and-horizon-scanning) · [§108 citationref](architecture.md#108-citationref) · [§16 security and authority](architecture.md#16-security-and-authority)
+**Public contract:** statute.grant.create/revoke/list; statute.register; statute.ingestOfficial; statute.review; statute.correctMetadata; statute.supersede; statute.list/get; statute.rules; statute.checkPins; statute.diff; statute.impact; caseAuthority.grant.create/revoke/list; caseAuthority.register; caseAuthority.ingestOfficial; caseAuthority.review; caseAuthority.correctMetadata; caseAuthority.recordTreatment; caseAuthority.supersede; caseAuthority.list/get; caseAuthority.resolve; caseAuthority.citations; caseAuthority.checkPins; caseAuthority.diff; caseAuthority.impact
+**State ownership:** statutes owns acts, regulations, court rules, provisions, amendments, commencement/repeal history, rules, versions, source/integrity/review records, provider grants, diffs, and impact; case-law owns judicial decisions, published representations, opinions, paragraphs, citations, propositions, granular treatment, source/integrity/review records, provider grants, diffs, and impact; documents owns legal-source bytes, hashes, and anchors (reviewStatus = null; trusted ingestion via DocumentService.registerLegalSourceDocument); no module, type, or table is shared between the two legal features
+**Surfaces:** UI statutes library, UI case law library, CLI, MCP, agent read/propose, workspace_owner trust policy/grants (delegation none); delegated human legal review; trusted-provider scoped ingestion
+**Verification:** legal_authorities is dropped cleanly in pre-release schema redesign with no backfill or compatibility view; migration 0008 keeps its unrelated tables and seeds; statutes models separate enactment, publication, commencement, partial commencement, amendment, transitional, and retrospective dates for point-in-time resolution; case-law separates decision, multiple published representations, opinions, paragraphs, verbatim-vs-resolved citations, candidate-vs-verified propositions, and proposition/opinion/issue-scoped treatment; six trust dimensions (provenance, byte integrity, authenticity evidence, source status, legal review, legal applicability) remain distinct; owner-governed provider grants allow scoped official ingestion via documents.registerLegalSourceDocument while ordinary legal_source mutation remains denied; jurisdiction-neutral core consumes jurisdiction.provider, court.adapter, statute.source, caseLaw.source, and citation.resolver packs; neither legal feature imports or reads the other; consumers compose via public contracts; npm run check green
+**Decisions:** D-10, D-12, D-13, D-17, D-18, D-19, D-20, D-28, D-54, D-58, D-59, D-60, D-61, D-62, D-63
+**Architecture:** [§9 legal knowledge model](architecture.md#9-legal-knowledge-model) · [§91 independent legal knowledge features statutes and case law](architecture.md#91-independent-legal-knowledge-features-statutes-and-case-law) · [§92 legal content source integrity and legal approval](architecture.md#92-legal-content-source-integrity-and-legal-approval) · [§93 integration boundary and consumer composition](architecture.md#93-integration-boundary-and-consumer-composition) · [§95 precedence](architecture.md#95-precedence) · [§96 versioning and horizon scanning](architecture.md#96-versioning-and-horizon-scanning) · [§108 citationref](architecture.md#108-citationref) · [§16 security and authority](architecture.md#16-security-and-authority)
 **Spec:** [FM-03.0](../specs/FM-03.0.md)
-**Intent:** Two independent legal knowledge bases: attested effective-dated statutes with diffs and impact, and attested judgments with a recorded citation graph and append-only treatment.
-**Harvey signal:** Knowledge / Horizon Scanning - attested statutes and diffs; Legal Work - precedent that records when it stopped binding.
+**Intent:** Two independent legal knowledge features: statutes (legislation, amendments, commencement, point-in-time rules, diffs, impact) and case-law (decisions, representations, opinions, propositions, citations, granular treatment), governed by Source, Integrity, and Legal Approval.
+**Harvey signal:** Knowledge / Horizon Scanning - versioned statutes and diffs; Legal Work - proposition-scoped judicial treatment and provenance.
 
 ## FM-04.0 — Proceedings and legal-context resolution
 
 **Sequence:** 10 · **Tier:** Legal foundation · **Readiness:** Requires extension · **Status:** target
 **Prerequisites:** FM-02.0, FM-03.0
 **Owner:** matters, context
-**Public contract:** proceeding.create/update/list; matter.resolveContext; matter.setLegalContext (owner-only); matter.proposeLegalContext (agent)
-**State ownership:** matters owns proceedings and matter legal context; context owns resolution and assemblies
+**Public contract:** proceeding.create/update/list; matter.resolveContext; matter.setLegalContext (matter_authority + human_delegate); matter.proposeLegalContext (agent)
+**State ownership:** matters owns proceedings and matter legal context; context owns cross-source legal applicability resolution and assemblies; consumes statutes (statute.*) and case-law (caseAuthority.*) public contracts
 **Surfaces:** UI proceeding tabs/selector, CLI, MCP, agent read
 **Verification:** writ scenario with two proceedings and different courts/rules; unresolved fields produce clarification prompts; agent cannot set legal context, human can; matter.resolveContext returns rule IDs, not prompt text; npm run check green
-**Decisions:** D-07, D-08, D-19, D-34, D-51
-**Architecture:** [§101 matter and proceeding](architecture.md#101-matter-and-proceeding) · [§111 legalcontextresolver](architecture.md#111-legalcontextresolver) · [§16 security and authority](architecture.md#16-security-and-authority)
+**Decisions:** D-07, D-08, D-19, D-34, D-51, D-58, D-60, D-61
+**Architecture:** [§93 integration boundary and consumer composition](architecture.md#93-integration-boundary-and-consumer-composition) · [§95 precedence](architecture.md#95-precedence) · [§101 matter and proceeding](architecture.md#101-matter-and-proceeding) · [§111 legalcontextresolver](architecture.md#111-legalcontextresolver) · [§16 security and authority](architecture.md#16-security-and-authority)
 **Spec:** [FM-04.0](../specs/FM-04.0.md)
 **Intent:** Model multi-forum matters without hardcoding a court hierarchy.
 **Harvey signal:** Knowledge / Legal Work - per-proceeding resolution for real litigation.
@@ -235,11 +235,11 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 **Prerequisites:** FM-03.0, FM-04.0
 **Owner:** context
 **Public contract:** context.assemble; context.explain; context.citations
-**State ownership:** context owns context assemblies and profile configuration; context reads providers through public contracts
+**State ownership:** context owns context assemblies and profile configuration; context reads statutes, case-law, documents, memory, and knowledge through public contracts
 **Surfaces:** UI, CLI, MCP, agent runtime
 **Verification:** drafting prompt includes accepted facts and citations; full corpus not loaded; source refs survive into review/memory; context hash reproducible; npm run check green
-**Decisions:** D-11, D-31, D-33, D-34, D-35, D-53
-**Architecture:** [§108 citationref](architecture.md#108-citationref) · [§11 context and memory architecture](architecture.md#11-context-and-memory-architecture) · [§128 intelligence composition](architecture.md#128-intelligence-composition)
+**Decisions:** D-31, D-33, D-34, D-35, D-53, D-59, D-61
+**Architecture:** [§93 integration boundary and consumer composition](architecture.md#93-integration-boundary-and-consumer-composition) · [§108 citationref](architecture.md#108-citationref) · [§11 context and memory architecture](architecture.md#11-context-and-memory-architecture) · [§128 intelligence composition](architecture.md#128-intelligence-composition)
 **Spec:** [FM-05.0](../specs/FM-05.0.md)
 **Intent:** Make context bounded, cited, reproducible, and provider-composed.
 **Harvey signal:** Vault / Memory - bounded cited context instead of an opaque long prompt.
@@ -315,11 +315,11 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 **State ownership:** procedures owns locked definitions, sign-off, version; workflows owns instance state; editor applies presentation
 **Surfaces:** UI checklist/deadlines and formatting preview, CLI, MCP, agent
 **Verification:** SLP counter-affidavit procedure includes filing, deadline, annexure, verification requirements; presentation applies paper/margins/font/spacing; locked definition cannot be edited; rule version pinned; npm run check green
-**Decisions:** D-18, D-19, D-25, D-27
-**Architecture:** [§93 legalrule](architecture.md#93-legalrule) · [§95 precedence](architecture.md#95-precedence) · [§127 procedure](architecture.md#127-procedure) · [§14 documents and editor](architecture.md#14-documents-and-editor)
+**Decisions:** D-18, D-19, D-25, D-27, D-59, D-60
+**Architecture:** [§91 independent legal knowledge features statutes and case law](architecture.md#91-independent-legal-knowledge-features-statutes-and-case-law) · [§94 consumers](architecture.md#94-consumers) · [§95 precedence](architecture.md#95-precedence) · [§127 procedure](architecture.md#127-procedure) · [§14 documents and editor](architecture.md#14-documents-and-editor)
 **Spec:** [FM-10.0](../specs/FM-10.0.md)
-**Intent:** Compile signed rules into locked procedural definitions instead of a second engine.
-**Harvey signal:** Legal Work Orchestration / Contract Intelligence - signed procedure.
+**Intent:** Compile approved statutory and procedural rules into locked procedural definitions instead of a second engine.
+**Harvey signal:** Legal Work Orchestration / Contract Intelligence - locked, owner-approved procedure.
 
 ## FM-11.0 — Review Inbox
 
@@ -359,10 +359,10 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 **Prerequisites:** FM-03.0, FM-05.0
 **Owner:** research, connectors, plugin-host
 **Public contract:** research.search; research.fetch; provider.list; provider.route
-**State ownership:** research owns provider orchestration and result routing; memory stores research findings; extensions owns provider records
+**State ownership:** research owns provider orchestration and result routing; memory stores research findings; extensions owns provider records; consumes statutes, case-law, and documents via public contracts without owning legal-domain records
 **Surfaces:** UI research pane/provider status, CLI, MCP, agent
 **Verification:** swap provider without changing consumers; offline fallback works; egress outside allowlist blocked; citations retained; npm run check green
-**Decisions:** D-02, D-03, D-11, D-12, D-13, D-33
+**Decisions:** D-02, D-03, D-12, D-13, D-33, D-59, D-61
 **Architecture:** [§8 extension model](architecture.md#8-extension-model) · [§133 researchprovider](architecture.md#133-researchprovider) · [§9 legal knowledge model](architecture.md#9-legal-knowledge-model) · [§16 security and authority](architecture.md#16-security-and-authority)
 **Spec:** [FM-13.0](../specs/FM-13.0.md)
 **Intent:** Bring any legal database or offline corpus without vendor lock-in.
@@ -402,13 +402,13 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 
 **Sequence:** 22 · **Tier:** Legal knowledge · **Readiness:** Requires extension · **Status:** target
 **Prerequisites:** FM-03.0, FM-11.0
-**Owner:** statutes, case-law, review-inbox
-**Public contract:** statute.sync; statute.impact; caseAuthority.sync; caseAuthority.impact; inbox.*
-**State ownership:** statutes owns statutory versions, diffs, impact; case-law owns judicial versions, diffs, impact; review-inbox owns per-user state; running instances pin old versions
+**Owner:** review-inbox, workflows
+**Public contract:** horizon.scan/sync (FM-16 orchestration); statute.diff and statute.impact (consumed from statutes); caseAuthority.diff and caseAuthority.impact (consumed from case-law); inbox.*
+**State ownership:** workflows and review-inbox own source-change polling/synchronization orchestration, matter matching, notifications, and per-user inbox triage; statutes and case-law retain sole ownership of statutory/judicial versions, diffs, and legal impact evidence; running instances pin old versions
 **Surfaces:** UI change feed/affected matters, CLI, MCP, agent
 **Verification:** statute or judgment update affects matching matter; inbox item created and owner signs off; running instance pinned to old version; audit records change; npm run check green
-**Decisions:** D-17, D-19, D-43
-**Architecture:** [§96 versioning and horizon scanning](architecture.md#96-versioning-and-horizon-scanning) · [§95 precedence](architecture.md#95-precedence) · [§15 review inbox](architecture.md#15-review-inbox)
+**Decisions:** D-17, D-19, D-43, D-58, D-61
+**Architecture:** [§93 integration boundary and consumer composition](architecture.md#93-integration-boundary-and-consumer-composition) · [§96 versioning and horizon scanning](architecture.md#96-versioning-and-horizon-scanning) · [§95 precedence](architecture.md#95-precedence) · [§15 review inbox](architecture.md#15-review-inbox)
 **Spec:** [FM-16.0](../specs/FM-16.0.md)
 **Intent:** Source-verified, versioned impact instead of opaque alerts.
 **Harvey signal:** Horizon Scanning - source diff, rule impact, inbox, owner sign-off.
@@ -497,7 +497,7 @@ Spec link convention: every card links to `../specs/FM-XX.Y.md`. A missing spec 
 **State ownership:** documents owns captured bytes/hash; research owns capture orchestration; browser session scope is explicit
 **Surfaces:** UI capture action, CLI, agent
 **Verification:** capture court order into matter evidence with hash; URL citation works; no cross-matter browser leakage; npm run check green
-**Decisions:** D-11, D-16, D-36, D-43
+**Decisions:** D-16, D-36, D-43, D-59, D-61
 **Architecture:** [§134 browser research](architecture.md#134-browser-research) · [§102 document](architecture.md#102-document) · [§108 citationref](architecture.md#108-citationref) · [§16 security and authority](architecture.md#16-security-and-authority)
 **Spec:** [FM-21.0](../specs/FM-21.0.md)
 **Intent:** Capture research into hash-bound records without making the browser an authority.

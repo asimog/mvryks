@@ -1,5 +1,6 @@
 import * as Effect from "effect/Effect"
 import * as SqlClient from "effect/sql/SqlClient"
+import type { CapabilityAuthority, CapabilityDelegation, CapabilityPermissions } from "../domain/permissions.ts"
 import { toStorageError } from "../domain/storageErrors.ts"
 import { NotFound, StorageError, Unauthorized } from "../domain/errors.ts"
 import { asClientId, asMatterId, asUserId } from "../domain/ids.ts"
@@ -33,6 +34,13 @@ export const mapMatterRow = (row: MatterRow): Matter => ({
   updatedAt: row.updated_at
 })
 
+export interface AuthorityCheckOptions {
+  readonly action: string
+  readonly authority: CapabilityAuthority
+  readonly delegation: CapabilityDelegation
+  readonly delegatedHuman?: boolean
+}
+
 export const requireOwner = (actor: ActorContext, action: string): Effect.Effect<void, Unauthorized> =>
   actor.role === "owner" && actor.performerKind === "human"
     ? Effect.void
@@ -40,9 +48,77 @@ export const requireOwner = (actor: ActorContext, action: string): Effect.Effect
         new Unauthorized({
           actorId: actor.userId,
           action,
-          reason: `Action "${action}" requires human owner authority`
+          reason: `Action "${action}" requires human workspace owner authority`
         })
       )
+
+export const requireAuthority = (
+  actor: ActorContext,
+  options: AuthorityCheckOptions
+): Effect.Effect<void, Unauthorized> => {
+  if (options.authority === "public") {
+    return Effect.void
+  }
+  if (options.authority === "authenticated_actor") {
+    if (options.delegation === "none" && actor.performerKind !== "human") {
+      return Effect.fail(
+        new Unauthorized({
+          actorId: actor.userId,
+          action: options.action,
+          reason: `Action "${options.action}" cannot be delegated to non-human performers`
+        })
+      )
+    }
+    return Effect.void
+  }
+  if (actor.role === "owner" && actor.performerKind === "human") {
+    return Effect.void
+  }
+  if (
+    options.delegation === "human_delegate" &&
+    actor.performerKind === "human" &&
+    options.delegatedHuman === true
+  ) {
+    return Effect.void
+  }
+  return Effect.fail(
+    new Unauthorized({
+      actorId: actor.userId,
+      action: options.action,
+      reason:
+        options.authority === "matter_authority"
+          ? `Action "${options.action}" requires matter decision authority or an authorized human delegation`
+          : `Action "${options.action}" requires human workspace owner authority`
+    })
+  )
+}
+
+export const requireCapabilityAuthority = (
+  actor: ActorContext | undefined,
+  action: string,
+  permissions: CapabilityPermissions
+): Effect.Effect<void, Unauthorized> => {
+  if (permissions.authority === "public") {
+    return Effect.void
+  }
+  if (!actor) {
+    return Effect.fail(
+      new Unauthorized({
+        actorId: "anonymous",
+        action,
+        reason: `Action "${action}" requires an authenticated actor`
+      })
+    )
+  }
+  if (permissions.authority === "workspace_owner" || permissions.authority === "matter_authority") {
+    return requireAuthority(actor, {
+      action,
+      authority: permissions.authority,
+      delegation: permissions.delegation
+    })
+  }
+  return Effect.void
+}
 
 export const requireMatterAccess = (
   sql: SqlClient.SqlClient,

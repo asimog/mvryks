@@ -5,6 +5,15 @@ import { NotFound, Unauthorized, ValidationFailed } from "../domain/errors.ts"
 import type { DomainError } from "../domain/errors.ts"
 import type { ActorContext, ExecutionChannel, PerformerKind, Role } from "../domain/models.ts"
 import type { TrustedAssignmentContext } from "../domain/assignment.ts"
+import {
+  CAPABILITY_AUTHORITIES,
+  CAPABILITY_DELEGATIONS,
+  isAgentDelegablePermission,
+  isDirectGovernancePermission,
+  isMcpSafePermission,
+  isStaffVisiblePermission
+} from "../domain/permissions.ts"
+import type { CapabilityAuthority, CapabilityDelegation, CapabilityPermissions } from "../domain/permissions.ts"
 import type { AppServices } from "../services/AppLayer.ts"
 
 export const CAPABILITY_CATEGORIES = [
@@ -48,11 +57,15 @@ export type CapabilityCategory = (typeof CAPABILITY_CATEGORIES)[number]
 
 export type CapabilityExecutionType = "sync" | "job" | "runtime"
 
-export interface CapabilityPermissions {
-  readonly actorRequired: boolean
-  readonly ownerOnly: boolean
-  readonly approvalRequired: boolean
+export {
+  CAPABILITY_AUTHORITIES,
+  CAPABILITY_DELEGATIONS,
+  isAgentDelegablePermission,
+  isDirectGovernancePermission,
+  isMcpSafePermission,
+  isStaffVisiblePermission
 }
+export type { CapabilityAuthority, CapabilityDelegation, CapabilityPermissions }
 
 export type CapabilitySchema = Schema.Top & { readonly DecodingServices: never }
 
@@ -94,7 +107,8 @@ export interface CapabilitySummary {
   readonly description: string
   readonly permissions: CapabilityPermissions
   readonly actorRequired: boolean
-  readonly ownerOnly: boolean
+  readonly authority: CapabilityAuthority
+  readonly delegation: CapabilityDelegation
   readonly errorTags: ReadonlyArray<DomainError["_tag"]>
   readonly executionType: CapabilityExecutionType
   readonly supportsCancellation: boolean
@@ -171,7 +185,8 @@ export const toCapabilitySummary = (definition: CapabilityContract): CapabilityS
   description: definition.description,
   permissions: definition.permissions,
   actorRequired: definition.permissions.actorRequired,
-  ownerOnly: definition.permissions.ownerOnly,
+  authority: definition.permissions.authority,
+  delegation: definition.permissions.delegation,
   errorTags: definition.errorTags,
   executionType: definition.executionType,
   supportsCancellation: definition.supportsCancellation,
@@ -189,7 +204,7 @@ export const toCapabilityDescriptor = (definition: CapabilityContract): Capabili
 })
 
 const isVisibleToRole = (definition: CapabilityContract, actorRole: Role | undefined): boolean =>
-  actorRole === "staff" ? !definition.permissions.ownerOnly : true
+  actorRole === "staff" ? isStaffVisiblePermission(definition.permissions) : true
 
 /**
  * Builds the whole catalogue index once from the generated entry list. The result is

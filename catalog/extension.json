@@ -8,11 +8,13 @@
       "description": "Copy an extension source into the creator staging workspace as an install candidate",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "ValidationFailed",
         "StorageError"
@@ -110,11 +112,13 @@
       "description": "List active extension contributions grouped by public contract",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "StorageError"
       ],
@@ -164,11 +168,13 @@
       "description": "Disable an extension, deactivating contributions while preserving contributed data",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "workspace_owner",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "workspace_owner",
+      "delegation": "none",
       "errorTags": [
         "NotFound",
         "StorageError"
@@ -237,11 +243,13 @@
       "description": "Re-enable a disabled extension and restore its contributed fields",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "workspace_owner",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "workspace_owner",
+      "delegation": "none",
       "errorTags": [
         "NotFound",
         "ValidationFailed",
@@ -311,11 +319,13 @@
       "description": "Inspect one installed extension, its versions, and its contributions",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "StorageError"
@@ -381,14 +391,16 @@
     {
       "name": "extension.install",
       "category": "extension",
-      "description": "Install an approved staged extension version (owner only, hash-bound approval required)",
+      "description": "Install an approved staged extension version (workspace owner authority, hash-bound approval required)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "workspace_owner",
+        "delegation": "none",
         "approvalRequired": true
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "workspace_owner",
+      "delegation": "none",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -490,11 +502,13 @@
       "description": "List installed extensions, versions, trust levels, and lifecycle status",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "StorageError"
       ],
@@ -545,11 +559,13 @@
       "description": "Propose installation of a staged extension version for human owner approval",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "ValidationFailed",
@@ -619,11 +635,13 @@
       "description": "Roll an extension back to a previously installed version",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "workspace_owner",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "workspace_owner",
+      "delegation": "none",
       "errorTags": [
         "NotFound",
         "ValidationFailed",
@@ -702,11 +720,13 @@
       "description": "Validate and stage an extension candidate in the isolated staging workspace",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "ValidationFailed",
@@ -776,11 +796,13 @@
       "description": "Validate an extension manifest, contributions, and artifact hash from a local path",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "ValidationFailed",
         "StorageError"

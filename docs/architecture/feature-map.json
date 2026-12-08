@@ -30,7 +30,7 @@
         "documents"
       ],
       "publicContract": [
-        "matter.setLegalContext (owner-only)",
+        "matter.setLegalContext (matter_authority + human_delegate)",
         "matter.proposeLegalContext (agent proposal)",
         "reviewTable.create/updateRow status rules",
         "editor.open read-only enforcement"
@@ -155,8 +155,8 @@
         "practice"
       ],
       "publicContract": [
-        "provider.list and provider.route (owner-only route)",
-        "canonical provider keys",
+        "provider.list and provider.route (workspace_owner authority, delegation none)",
+        "canonical provider keys (statute.source and caseLaw.source replace legal.source)",
         "ExtensionRegistryService.selectProvider",
         "install materializes manifest.provides"
       ],
@@ -458,11 +458,12 @@
       ],
       "publicContract": [
         "document.* scoped operations",
+        "DocumentService.registerLegalSourceDocument (trusted core ingestion)",
         "knowledge.* scoped operations",
         "reviewTable.* scoped operations"
       ],
       "stateOwnership": [
-        "documents owns scope, bytes, versions",
+        "documents owns scope, bytes, versions (reviewStatus = null for legal_source)",
         "knowledge index mirrors scope",
         "review-tables scope matter or firm",
         "verification remains matter-only",
@@ -475,9 +476,9 @@
         "agent read"
       ],
       "verification": [
-        "personal document register/read/search owner-only",
+        "personal document register/read/search (workspace_owner authority, delegation none)",
         "firm document readable by staff, not cross-firm",
-        "legal source readable and immutable",
+        "legal source readable, byte-immutable, reviewStatus null, and supports scoped trusted ingestion",
         "existing matter rows migrate",
         "no cross-scope query",
         "npm run check green"
@@ -488,7 +489,9 @@
         "D-16",
         "D-28",
         "D-43",
-        "D-54"
+        "D-54",
+        "D-59",
+        "D-62"
       ],
       "architectureSections": [
         "#102-document",
@@ -505,7 +508,7 @@
     {
       "id": "FM-03.0",
       "sequence": 9,
-      "name": "Legal sources: statutes and case law",
+      "name": "Statutes and case law",
       "tier": "Legal foundation",
       "readiness": "Requires extension",
       "status": "target",
@@ -517,31 +520,35 @@
         "case-law"
       ],
       "publicContract": [
+        "statute.grant.create/revoke/list",
         "statute.register",
-        "statute.attest",
-        "statute.attestBatch",
         "statute.ingestOfficial",
+        "statute.review",
+        "statute.correctMetadata",
         "statute.supersede",
         "statute.list/get",
         "statute.rules",
         "statute.checkPins",
         "statute.diff",
         "statute.impact",
+        "caseAuthority.grant.create/revoke/list",
         "caseAuthority.register",
-        "caseAuthority.attest",
-        "caseAuthority.attestBatch",
         "caseAuthority.ingestOfficial",
+        "caseAuthority.review",
+        "caseAuthority.correctMetadata",
         "caseAuthority.recordTreatment",
         "caseAuthority.supersede",
         "caseAuthority.list/get",
         "caseAuthority.resolve",
         "caseAuthority.citations",
-        "caseAuthority.checkPins"
+        "caseAuthority.checkPins",
+        "caseAuthority.diff",
+        "caseAuthority.impact"
       ],
       "stateOwnership": [
-        "statutes owns acts, regulations, court rules, provisions, rules, versions, attestations, provenance, diffs",
-        "case-law owns judgments, orders, paragraphs, citations, treatment, attestations, provenance",
-        "documents owns legal-source bytes",
+        "statutes owns acts, regulations, court rules, provisions, amendments, commencement/repeal history, rules, versions, source/integrity/review records, provider grants, diffs, and impact",
+        "case-law owns judicial decisions, published representations, opinions, paragraphs, citations, propositions, granular treatment, source/integrity/review records, provider grants, diffs, and impact",
+        "documents owns legal-source bytes, hashes, and anchors (reviewStatus = null; trusted ingestion via DocumentService.registerLegalSourceDocument)",
         "no module, type, or table is shared between the two legal features"
       ],
       "surfaces": [
@@ -549,41 +556,53 @@
         "UI case law library",
         "CLI",
         "MCP",
-        "agent read",
-        "owner-only write/attest"
+        "agent read/propose",
+        "workspace_owner trust policy/grants (delegation none); delegated human legal review; trusted-provider scoped ingestion"
       ],
       "verification": [
-        "legal_authorities is dropped with no backfill and no compatibility view",
-        "migration 0008 keeps its other tables and taxonomy seeds",
-        "one statute yields jurisdiction, procedure, pleading, presentation, limitation rules",
-        "gazette and portal provenance resolve without owner attestation; unverified never resolves",
-        "reporter and court provenance resolve without owner attestation; party copy requires it",
-        "supersede never blanks either feature and reports a pending update",
-        "statute.diff and statute.impact report affected rules for horizon scanning",
-        "overruling closes the effective window and stops resolution",
-        "case citations are recorded text and resolved across no other store",
-        "neither legal feature imports or reads the other",
+        "legal_authorities is dropped cleanly in pre-release schema redesign with no backfill or compatibility view; migration 0008 keeps its unrelated tables and seeds",
+        "statutes models separate enactment, publication, commencement, partial commencement, amendment, transitional, and retrospective dates for point-in-time resolution",
+        "case-law separates decision, multiple published representations, opinions, paragraphs, verbatim-vs-resolved citations, candidate-vs-verified propositions, and proposition/opinion/issue-scoped treatment",
+        "six trust dimensions (provenance, byte integrity, authenticity evidence, source status, legal review, legal applicability) remain distinct",
+        "owner-governed provider grants allow scoped official ingestion via documents.registerLegalSourceDocument while ordinary legal_source mutation remains denied",
+        "jurisdiction-neutral core consumes jurisdiction.provider, court.adapter, statute.source, caseLaw.source, and citation.resolver packs",
+        "neither legal feature imports or reads the other; consumers compose via public contracts",
         "npm run check green"
       ],
       "decisions": [
-        "D-11",
+        "D-10",
         "D-12",
         "D-13",
         "D-17",
         "D-18",
         "D-19",
-        "D-54"
+        "D-20",
+        "D-28",
+        "D-54",
+        "D-58",
+        "D-59",
+        "D-60",
+        "D-61",
+        "D-62",
+        "D-63"
       ],
       "architectureSections": [
         "#9-legal-knowledge-model",
+        "#91-independent-legal-knowledge-features-statutes-and-case-law",
+        "#92-legal-content-source-integrity-and-legal-approval",
+        "#93-integration-boundary-and-consumer-composition",
         "#95-precedence",
         "#96-versioning-and-horizon-scanning",
         "#108-citationref",
         "#16-security-and-authority"
       ],
       "spec": "docs/specs/FM-03.0.md",
-      "intent": "Two independent legal knowledge bases: attested effective-dated statutes with diffs and impact, and attested judgments with a recorded citation graph and append-only treatment.",
-      "harveySignal": "Knowledge / Horizon Scanning - attested statutes and diffs; Legal Work - precedent that records when it stopped binding.",
+      "specSections": [
+        "FM-03.1 Statutes (statutes)",
+        "FM-03.2 Case Law (case-law)"
+      ],
+      "intent": "Two independent legal knowledge features: statutes (legislation, amendments, commencement, point-in-time rules, diffs, impact) and case-law (decisions, representations, opinions, propositions, citations, granular treatment), governed by Source, Integrity, and Legal Approval.",
+      "harveySignal": "Knowledge / Horizon Scanning - versioned statutes and diffs; Legal Work - proposition-scoped judicial treatment and provenance.",
       "group": "Legal and Scope Foundations"
     },
     {
@@ -604,12 +623,13 @@
       "publicContract": [
         "proceeding.create/update/list",
         "matter.resolveContext",
-        "matter.setLegalContext (owner-only)",
+        "matter.setLegalContext (matter_authority + human_delegate)",
         "matter.proposeLegalContext (agent)"
       ],
       "stateOwnership": [
         "matters owns proceedings and matter legal context",
-        "context owns resolution and assemblies"
+        "context owns cross-source legal applicability resolution and assemblies",
+        "consumes statutes (statute.*) and case-law (caseAuthority.*) public contracts"
       ],
       "surfaces": [
         "UI proceeding tabs/selector",
@@ -629,9 +649,14 @@
         "D-08",
         "D-19",
         "D-34",
-        "D-51"
+        "D-51",
+        "D-58",
+        "D-60",
+        "D-61"
       ],
       "architectureSections": [
+        "#93-integration-boundary-and-consumer-composition",
+        "#95-precedence",
         "#101-matter-and-proceeding",
         "#111-legalcontextresolver",
         "#16-security-and-authority"
@@ -662,7 +687,7 @@
       ],
       "stateOwnership": [
         "context owns context assemblies and profile configuration",
-        "context reads providers through public contracts"
+        "context reads statutes, case-law, documents, memory, and knowledge through public contracts"
       ],
       "surfaces": [
         "UI",
@@ -678,14 +703,16 @@
         "npm run check green"
       ],
       "decisions": [
-        "D-11",
         "D-31",
         "D-33",
         "D-34",
         "D-35",
-        "D-53"
+        "D-53",
+        "D-59",
+        "D-61"
       ],
       "architectureSections": [
+        "#93-integration-boundary-and-consumer-composition",
         "#108-citationref",
         "#11-context-and-memory-architecture",
         "#128-intelligence-composition"
@@ -956,17 +983,20 @@
         "D-18",
         "D-19",
         "D-25",
-        "D-27"
+        "D-27",
+        "D-59",
+        "D-60"
       ],
       "architectureSections": [
-        "#93-legalrule",
+        "#91-independent-legal-knowledge-features-statutes-and-case-law",
+        "#94-consumers",
         "#95-precedence",
         "#127-procedure",
         "#14-documents-and-editor"
       ],
       "spec": "docs/specs/FM-10.0.md",
-      "intent": "Compile signed rules into locked procedural definitions instead of a second engine.",
-      "harveySignal": "Legal Work Orchestration / Contract Intelligence - signed procedure.",
+      "intent": "Compile approved statutory and procedural rules into locked procedural definitions instead of a second engine.",
+      "harveySignal": "Legal Work Orchestration / Contract Intelligence - locked, owner-approved procedure.",
       "group": "Orchestration"
     },
     {
@@ -1101,7 +1131,8 @@
       "stateOwnership": [
         "research owns provider orchestration and result routing",
         "memory stores research findings",
-        "extensions owns provider records"
+        "extensions owns provider records",
+        "consumes statutes, case-law, and documents via public contracts without owning legal-domain records"
       ],
       "surfaces": [
         "UI research pane/provider status",
@@ -1119,10 +1150,11 @@
       "decisions": [
         "D-02",
         "D-03",
-        "D-11",
         "D-12",
         "D-13",
-        "D-33"
+        "D-33",
+        "D-59",
+        "D-61"
       ],
       "architectureSections": [
         "#8-extension-model",
@@ -1252,21 +1284,18 @@
         "FM-11.0"
       ],
       "owner": [
-        "statutes",
-        "case-law",
-        "review-inbox"
+        "review-inbox",
+        "workflows"
       ],
       "publicContract": [
-        "statute.sync",
-        "statute.impact",
-        "caseAuthority.sync",
-        "caseAuthority.impact",
+        "horizon.scan/sync (FM-16 orchestration)",
+        "statute.diff and statute.impact (consumed from statutes)",
+        "caseAuthority.diff and caseAuthority.impact (consumed from case-law)",
         "inbox.*"
       ],
       "stateOwnership": [
-        "statutes owns statutory versions, diffs, impact",
-        "case-law owns judicial versions, diffs, impact",
-        "review-inbox owns per-user state",
+        "workflows and review-inbox own source-change polling/synchronization orchestration, matter matching, notifications, and per-user inbox triage",
+        "statutes and case-law retain sole ownership of statutory/judicial versions, diffs, and legal impact evidence",
         "running instances pin old versions"
       ],
       "surfaces": [
@@ -1285,9 +1314,12 @@
       "decisions": [
         "D-17",
         "D-19",
-        "D-43"
+        "D-43",
+        "D-58",
+        "D-61"
       ],
       "architectureSections": [
+        "#93-integration-boundary-and-consumer-composition",
         "#96-versioning-and-horizon-scanning",
         "#95-precedence",
         "#15-review-inbox"
@@ -1622,10 +1654,11 @@
         "npm run check green"
       ],
       "decisions": [
-        "D-11",
         "D-16",
         "D-36",
-        "D-43"
+        "D-43",
+        "D-59",
+        "D-61"
       ],
       "architectureSections": [
         "#134-browser-research",

@@ -8,11 +8,13 @@
       "description": "Create a version-bound structural or text anchor on a tracked document",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -881,11 +883,13 @@
       "description": "List anchors and replies on a tracked document",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -1426,11 +1430,13 @@
       "description": "Add a reply to an existing document anchor",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -1579,11 +1585,13 @@
       "description": "Mark a document anchor resolved or reopen it",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -2139,11 +2147,13 @@
       "description": "Apply a proposed document merge with SHA-256 conflict and approval enforcement",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -2696,14 +2706,16 @@
     {
       "name": "document.approve",
       "category": "document",
-      "description": "Transition a document to lawyer_approved or approved_version (owner only)",
+      "description": "Transition a document to lawyer_approved or approved_version (human matter authority)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "matter_authority",
+        "delegation": "human_delegate",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "matter_authority",
+      "delegation": "human_delegate",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -2886,11 +2898,18 @@
                 ]
               },
               "reviewStatus": {
-                "type": "string",
-                "enum": [
-                  "draft",
-                  "in_review",
-                  "approved"
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "draft",
+                      "in_review",
+                      "approved"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
                 ]
               },
               "status": {
@@ -3086,11 +3105,18 @@
                 ]
               },
               "reviewStatus": {
-                "type": "string",
-                "enum": [
-                  "draft",
-                  "in_review",
-                  "approved"
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "draft",
+                      "in_review",
+                      "approved"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
                 ]
               },
               "status": {
@@ -3220,11 +3246,13 @@
       "description": "Compare two versions of a document or two documents by extracted text",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -3531,11 +3559,13 @@
       "description": "Export a tracked document to PDF synchronously or asynchronously via JobService",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -3684,11 +3714,18 @@
                     ]
                   },
                   "reviewStatus": {
-                    "type": "string",
-                    "enum": [
-                      "draft",
-                      "in_review",
-                      "approved"
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "draft",
+                          "in_review",
+                          "approved"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
                     ]
                   },
                   "status": {
@@ -4003,11 +4040,18 @@
                     ]
                   },
                   "reviewStatus": {
-                    "type": "string",
-                    "enum": [
-                      "draft",
-                      "in_review",
-                      "approved"
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "draft",
+                          "in_review",
+                          "approved"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
                     ]
                   },
                   "status": {
@@ -4253,11 +4297,13 @@
       "description": "Fork a tracked document into a child working document preserving lineage and active anchors",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -4457,11 +4503,18 @@
                     ]
                   },
                   "reviewStatus": {
-                    "type": "string",
-                    "enum": [
-                      "draft",
-                      "in_review",
-                      "approved"
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "draft",
+                          "in_review",
+                          "approved"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
                     ]
                   },
                   "status": {
@@ -4776,11 +4829,18 @@
                     ]
                   },
                   "reviewStatus": {
-                    "type": "string",
-                    "enum": [
-                      "draft",
-                      "in_review",
-                      "approved"
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "draft",
+                          "in_review",
+                          "approved"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
                     ]
                   },
                   "status": {
@@ -5026,11 +5086,13 @@
       "description": "Inspect version history and SHA-256 hashes for a document",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -5156,11 +5218,18 @@
                     ]
                   },
                   "reviewStatus": {
-                    "type": "string",
-                    "enum": [
-                      "draft",
-                      "in_review",
-                      "approved"
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "draft",
+                          "in_review",
+                          "approved"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
                     ]
                   },
                   "status": {
@@ -5475,11 +5544,18 @@
                     ]
                   },
                   "reviewStatus": {
-                    "type": "string",
-                    "enum": [
-                      "draft",
-                      "in_review",
-                      "approved"
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "draft",
+                          "in_review",
+                          "approved"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
                     ]
                   },
                   "status": {
@@ -5725,11 +5801,13 @@
       "description": "List tracked documents in a matter, personal, firm, or legal-source scope",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -5917,11 +5995,18 @@
                   ]
                 },
                 "reviewStatus": {
-                  "type": "string",
-                  "enum": [
-                    "draft",
-                    "in_review",
-                    "approved"
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "draft",
+                        "in_review",
+                        "approved"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
                   ]
                 },
                 "status": {
@@ -6120,11 +6205,18 @@
                   ]
                 },
                 "reviewStatus": {
-                  "type": "string",
-                  "enum": [
-                    "draft",
-                    "in_review",
-                    "approved"
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "draft",
+                        "in_review",
+                        "approved"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
                   ]
                 },
                 "status": {
@@ -6255,11 +6347,13 @@
       "description": "List proposed, applied, or rejected merges for a document or matter",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -6670,11 +6764,13 @@
       "description": "Reject a proposed document merge without modifying the target document",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -6987,11 +7083,13 @@
       "description": "Propose merging a forked or working document back into a target document",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -7335,11 +7433,13 @@
       "description": "Register, import from bytes, or create a tracked document from content or Euro-Office template",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -7702,11 +7802,18 @@
                     ]
                   },
                   "reviewStatus": {
-                    "type": "string",
-                    "enum": [
-                      "draft",
-                      "in_review",
-                      "approved"
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "draft",
+                          "in_review",
+                          "approved"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
                     ]
                   },
                   "status": {
@@ -8021,11 +8128,18 @@
                     ]
                   },
                   "reviewStatus": {
-                    "type": "string",
-                    "enum": [
-                      "draft",
-                      "in_review",
-                      "approved"
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "draft",
+                          "in_review",
+                          "approved"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
                     ]
                   },
                   "status": {
@@ -8271,11 +8385,13 @@
       "description": "Resolve the absolute local file path for a tracked document",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -8346,11 +8462,13 @@
       "description": "Commit a new document version from base64-encoded bytes with optimistic SHA-256 concurrency check",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -8688,11 +8806,13 @@
       "description": "Sync document SHA-256 from disk and record a new version if changed",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "NotFound",

@@ -226,7 +226,7 @@ export const Document = Schema.Struct({
   title: Schema.NonEmptyString,
   docType: Schema.NonEmptyString,
   artifactRole: ArtifactRole,
-  reviewStatus: DocumentReviewStatus,
+  reviewStatus: Schema.NullOr(DocumentReviewStatus),
   status: DocumentStatus,
   lifecycleState: Schema.optional(DocumentLifecycleState),
   originKind: Schema.optional(Schema.String),

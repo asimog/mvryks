@@ -8,11 +8,13 @@
       "description": "Initialize a new mvryks workspace and owner identity",
       "permissions": {
         "actorRequired": false,
-        "ownerOnly": false,
+        "authority": "public",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": false,
-      "ownerOnly": false,
+      "authority": "public",
+      "delegation": "none",
       "errorTags": [
         "ValidationFailed",
         "StorageError"
@@ -320,11 +322,13 @@
       "description": "Show initialized workspace metadata",
       "permissions": {
         "actorRequired": false,
-        "ownerOnly": false,
+        "authority": "public",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": false,
-      "ownerOnly": false,
+      "authority": "public",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "StorageError"

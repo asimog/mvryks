@@ -314,7 +314,12 @@ export const makeMvryksMcpRegistrations = (
             return false
           }
 
-          if (caller.actor.role === "staff" && definition.permissions.ownerOnly) {
+          if (
+            caller.actor.role === "staff" &&
+            (definition.permissions.authority === "workspace_owner" ||
+              (definition.permissions.authority === "matter_authority" &&
+                definition.permissions.delegation === "none"))
+          ) {
             return false
           }
           return true

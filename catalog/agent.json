@@ -8,11 +8,13 @@
       "description": "Abort the active Maverick turn",
       "permissions": {
         "actorRequired": false,
-        "ownerOnly": false,
+        "authority": "public",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": false,
-      "ownerOnly": false,
+      "authority": "public",
+      "delegation": "none",
       "errorTags": [
         "ShareUnavailable",
         "StorageError"
@@ -63,11 +65,13 @@
       "description": "Create a TrustedAssignmentContext, provision workspace, and optionally start an isolated worker",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "human_delegate",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "human_delegate",
       "errorTags": [
         "ValidationFailed",
         "NotFound",
@@ -277,11 +281,13 @@
       "description": "List assignments and live isolated worker statuses",
       "permissions": {
         "actorRequired": false,
-        "ownerOnly": false,
+        "authority": "public",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": false,
-      "ownerOnly": false,
+      "authority": "public",
+      "delegation": "none",
       "errorTags": [
         "StorageError"
       ],
@@ -393,11 +399,13 @@
       "description": "Queue a follow-up message in an active Maverick session",
       "permissions": {
         "actorRequired": false,
-        "ownerOnly": false,
+        "authority": "public",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": false,
-      "ownerOnly": false,
+      "authority": "public",
+      "delegation": "none",
       "errorTags": [
         "ValidationFailed",
         "ShareUnavailable",
@@ -488,11 +496,13 @@
       "description": "Reset the active Maverick runtime into a fresh session",
       "permissions": {
         "actorRequired": false,
-        "ownerOnly": false,
+        "authority": "public",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": false,
-      "ownerOnly": false,
+      "authority": "public",
+      "delegation": "none",
       "errorTags": [
         "ShareUnavailable",
         "StorageError"
@@ -540,14 +550,16 @@
     {
       "name": "agent.profile.register",
       "category": "agent",
-      "description": "Register a custom extensible assignment profile (owner only)",
+      "description": "Register a custom extensible assignment profile (workspace owner authority)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "workspace_owner",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "workspace_owner",
+      "delegation": "none",
       "errorTags": [
         "ValidationFailed",
         "NotFound",
@@ -739,11 +751,13 @@
       "description": "List built-in and registered extensible assignment profiles",
       "permissions": {
         "actorRequired": false,
-        "ownerOnly": false,
+        "authority": "public",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": false,
-      "ownerOnly": false,
+      "authority": "public",
+      "delegation": "none",
       "errorTags": [
         "StorageError"
       ],
@@ -794,11 +808,13 @@
       "description": "Send a prompt message to an already-started Maverick runtime session",
       "permissions": {
         "actorRequired": false,
-        "ownerOnly": false,
+        "authority": "public",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": false,
-      "ownerOnly": false,
+      "authority": "public",
+      "delegation": "none",
       "errorTags": [
         "ValidationFailed",
         "ShareUnavailable",
@@ -867,11 +883,13 @@
       "description": "Submit a prompt to the supervised Maverick runtime",
       "permissions": {
         "actorRequired": false,
-        "ownerOnly": false,
+        "authority": "public",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": false,
-      "ownerOnly": false,
+      "authority": "public",
+      "delegation": "none",
       "errorTags": [
         "ValidationFailed",
         "ShareUnavailable",
@@ -1117,11 +1135,13 @@
       "description": "Abort a running Maverick agent run by run ID",
       "permissions": {
         "actorRequired": false,
-        "ownerOnly": false,
+        "authority": "public",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": false,
-      "ownerOnly": false,
+      "authority": "public",
+      "delegation": "none",
       "errorTags": [
         "NotFound",
         "ShareUnavailable",
@@ -1191,11 +1211,13 @@
       "description": "Check the status of a Maverick agent run by run ID",
       "permissions": {
         "actorRequired": false,
-        "ownerOnly": false,
+        "authority": "public",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": false,
-      "ownerOnly": false,
+      "authority": "public",
+      "delegation": "none",
       "errorTags": [
         "NotFound",
         "ShareUnavailable",
@@ -1265,11 +1287,13 @@
       "description": "Dispose an active Maverick session in the supervised runtime",
       "permissions": {
         "actorRequired": false,
-        "ownerOnly": false,
+        "authority": "public",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": false,
-      "ownerOnly": false,
+      "authority": "public",
+      "delegation": "none",
       "errorTags": [
         "NotFound",
         "ShareUnavailable",
@@ -1339,11 +1363,13 @@
       "description": "Fork an existing Maverick session into a new session file",
       "permissions": {
         "actorRequired": false,
-        "ownerOnly": false,
+        "authority": "public",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": false,
-      "ownerOnly": false,
+      "authority": "public",
+      "delegation": "none",
       "errorTags": [
         "NotFound",
         "StorageError"
@@ -1475,11 +1501,13 @@
       "description": "List Maverick JSONL sessions for the workspace or all directories",
       "permissions": {
         "actorRequired": false,
-        "ownerOnly": false,
+        "authority": "public",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": false,
-      "ownerOnly": false,
+      "authority": "public",
+      "delegation": "none",
       "errorTags": [
         "StorageError"
       ],
@@ -1597,11 +1625,13 @@
       "description": "Show metadata and entries for a Maverick session by ID or path",
       "permissions": {
         "actorRequired": false,
-        "ownerOnly": false,
+        "authority": "public",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": false,
-      "ownerOnly": false,
+      "authority": "public",
+      "delegation": "none",
       "errorTags": [
         "NotFound",
         "StorageError"
@@ -1712,11 +1742,13 @@
       "description": "Start a supervised Maverick session under an explicit actor and optional Matter",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "human_delegate",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "human_delegate",
       "errorTags": [
         "Unauthorized",
         "ValidationFailed",
@@ -2049,11 +2081,13 @@
       "description": "Show Maverick supervisor and active RPC session status",
       "permissions": {
         "actorRequired": false,
-        "ownerOnly": false,
+        "authority": "public",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": false,
-      "ownerOnly": false,
+      "authority": "public",
+      "delegation": "none",
       "errorTags": [
         "ShareUnavailable",
         "StorageError"
@@ -2104,11 +2138,13 @@
       "description": "Send a steering message into an active Maverick session",
       "permissions": {
         "actorRequired": false,
-        "ownerOnly": false,
+        "authority": "public",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": false,
-      "ownerOnly": false,
+      "authority": "public",
+      "delegation": "none",
       "errorTags": [
         "ValidationFailed",
         "ShareUnavailable",
@@ -2199,11 +2235,13 @@
       "description": "Stop the active Maverick runtime session",
       "permissions": {
         "actorRequired": false,
-        "ownerOnly": false,
+        "authority": "public",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": false,
-      "ownerOnly": false,
+      "authority": "public",
+      "delegation": "none",
       "errorTags": [
         "ShareUnavailable",
         "StorageError"
@@ -2254,11 +2292,13 @@
       "description": "Stop/kill an isolated assignment worker process",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "human_delegate",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "human_delegate",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -2329,11 +2369,13 @@
       "description": "List shared Pi SDK model provider credential status (no secret keys exposed)",
       "permissions": {
         "actorRequired": false,
-        "ownerOnly": false,
+        "authority": "public",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": false,
-      "ownerOnly": false,
+      "authority": "public",
+      "delegation": "none",
       "errorTags": [
         "StorageError"
       ],
@@ -2407,14 +2449,16 @@
     {
       "name": "provider.credentials.remove",
       "category": "agent",
-      "description": "Remove a shared model provider credential from Pi SDK AuthStorage (owner only)",
+      "description": "Remove a shared model provider credential from Pi SDK AuthStorage (workspace owner authority)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "workspace_owner",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "workspace_owner",
+      "delegation": "none",
       "errorTags": [
         "ValidationFailed",
         "NotFound",
@@ -2504,14 +2548,16 @@
     {
       "name": "provider.credentials.set",
       "category": "agent",
-      "description": "Save a shared model provider API key into Pi SDK AuthStorage (owner only)",
+      "description": "Save a shared model provider API key into Pi SDK AuthStorage (workspace owner authority)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "workspace_owner",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "workspace_owner",
+      "delegation": "none",
       "errorTags": [
         "ValidationFailed",
         "NotFound",

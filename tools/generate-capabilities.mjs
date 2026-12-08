@@ -615,7 +615,10 @@ const run = async () => {
       (definition) =>
         definition.mcpExposedByDefault &&
         definition.executionType === "sync" &&
-        !definition.permissions.ownerOnly
+        (definition.permissions.authority === "public" ||
+          definition.permissions.authority === "authenticated_actor") &&
+        (definition.permissions.delegation === "agent_assignment" ||
+          definition.permissions.delegation === "agent_with_approval")
     )
     .map((definition) => ({ tool: mcpToolName(definition), capability: definition.name }))
     .sort((left, right) => left.tool.localeCompare(right.tool))

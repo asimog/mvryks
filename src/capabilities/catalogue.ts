@@ -12,7 +12,7 @@ import type { DomainError } from "../domain/errors.ts"
 import type { ActorContext, PerformerKind } from "../domain/models.ts"
 import { ActorService } from "../features/actors/public.ts"
 import type { AppServices } from "../services/AppLayer.ts"
-import { requireOwner } from "../services/Authorization.ts"
+import { requireCapabilityAuthority } from "../services/Authorization.ts"
 import { PolicyService } from "../services/PolicyService.ts"
 import { capabilityIndex } from "../contracts/index.generated.ts"
 import { setCapabilityExecutor } from "./executor.ts"
@@ -20,8 +20,10 @@ import { requireActor } from "./catalogue-core.ts"
 import type { CapabilityExecutionOptions, CapabilitySchema } from "./catalogue-core.ts"
 
 export type {
+  CapabilityAuthority,
   CapabilityCategory,
   CapabilityContract,
+  CapabilityDelegation,
   CapabilityDescriptor,
   CapabilityEntry,
   CapabilityExecutionType,
@@ -100,8 +102,11 @@ export const executeCapability = Effect.fn("CapabilityCatalogue.executeCapabilit
     actor = yield* actors.resolveActor(effectiveActorInput, performerKind)
   }
 
-  if (definition.permissions.ownerOnly) {
-    yield* requireOwner(requireActor(actor, name), definition.name)
+  if (
+    definition.permissions.authority === "workspace_owner" ||
+    definition.permissions.authority === "matter_authority"
+  ) {
+    yield* requireCapabilityAuthority(requireActor(actor, name), definition.name, definition.permissions)
   }
 
   const decodedInput = yield* (rawCheck ? rawCheck(rawPayload ?? {}) : Effect.void).pipe(
@@ -129,6 +134,7 @@ export const executeCapability = Effect.fn("CapabilityCatalogue.executeCapabilit
         actor,
         capability: definition.name,
         action: definition.name,
+        permissions: definition.permissions,
         ...(options?.channel !== undefined ? { channel: options.channel } : {}),
         resource: {
           kind: definition.category,

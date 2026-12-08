@@ -8,11 +8,13 @@
       "description": "Describe a single capability, permissions, and Draft 2020-12 / Draft-07 JSON Schemas",
       "permissions": {
         "actorRequired": false,
-        "ownerOnly": false,
+        "authority": "public",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": false,
-      "ownerOnly": false,
+      "authority": "public",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -80,8 +82,24 @@
                   "actorRequired": {
                     "type": "boolean"
                   },
-                  "ownerOnly": {
-                    "type": "boolean"
+                  "authority": {
+                    "type": "string",
+                    "enum": [
+                      "public",
+                      "authenticated_actor",
+                      "matter_authority",
+                      "workspace_owner"
+                    ]
+                  },
+                  "delegation": {
+                    "type": "string",
+                    "enum": [
+                      "none",
+                      "human_delegate",
+                      "trusted_provider",
+                      "agent_assignment",
+                      "agent_with_approval"
+                    ]
                   },
                   "approvalRequired": {
                     "type": "boolean"
@@ -89,7 +107,8 @@
                 },
                 "required": [
                   "actorRequired",
-                  "ownerOnly",
+                  "authority",
+                  "delegation",
                   "approvalRequired"
                 ],
                 "additionalProperties": true
@@ -97,8 +116,24 @@
               "actorRequired": {
                 "type": "boolean"
               },
-              "ownerOnly": {
-                "type": "boolean"
+              "authority": {
+                "type": "string",
+                "enum": [
+                  "public",
+                  "authenticated_actor",
+                  "matter_authority",
+                  "workspace_owner"
+                ]
+              },
+              "delegation": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "human_delegate",
+                  "trusted_provider",
+                  "agent_assignment",
+                  "agent_with_approval"
+                ]
               },
               "errorTags": {
                 "type": "array",
@@ -263,7 +298,8 @@
               "description",
               "permissions",
               "actorRequired",
-              "ownerOnly",
+              "authority",
+              "delegation",
               "errorTags",
               "executionType",
               "supportsCancellation",
@@ -296,8 +332,24 @@
                   "actorRequired": {
                     "type": "boolean"
                   },
-                  "ownerOnly": {
-                    "type": "boolean"
+                  "authority": {
+                    "type": "string",
+                    "enum": [
+                      "public",
+                      "authenticated_actor",
+                      "matter_authority",
+                      "workspace_owner"
+                    ]
+                  },
+                  "delegation": {
+                    "type": "string",
+                    "enum": [
+                      "none",
+                      "human_delegate",
+                      "trusted_provider",
+                      "agent_assignment",
+                      "agent_with_approval"
+                    ]
                   },
                   "approvalRequired": {
                     "type": "boolean"
@@ -305,7 +357,8 @@
                 },
                 "required": [
                   "actorRequired",
-                  "ownerOnly",
+                  "authority",
+                  "delegation",
                   "approvalRequired"
                 ],
                 "additionalProperties": true
@@ -313,8 +366,24 @@
               "actorRequired": {
                 "type": "boolean"
               },
-              "ownerOnly": {
-                "type": "boolean"
+              "authority": {
+                "type": "string",
+                "enum": [
+                  "public",
+                  "authenticated_actor",
+                  "matter_authority",
+                  "workspace_owner"
+                ]
+              },
+              "delegation": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "human_delegate",
+                  "trusted_provider",
+                  "agent_assignment",
+                  "agent_with_approval"
+                ]
               },
               "errorTags": {
                 "type": "array",
@@ -479,7 +548,8 @@
               "description",
               "permissions",
               "actorRequired",
-              "ownerOnly",
+              "authority",
+              "delegation",
               "errorTags",
               "executionType",
               "supportsCancellation",
@@ -500,11 +570,13 @@
       "description": "List available mvryks capabilities",
       "permissions": {
         "actorRequired": false,
-        "ownerOnly": false,
+        "authority": "public",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": false,
-      "ownerOnly": false,
+      "authority": "public",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "StorageError"
@@ -581,11 +653,13 @@
       "description": "Search capabilities by keyword",
       "permissions": {
         "actorRequired": false,
-        "ownerOnly": false,
+        "authority": "public",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": false,
-      "ownerOnly": false,
+      "authority": "public",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "StorageError"

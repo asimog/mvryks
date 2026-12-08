@@ -85,7 +85,7 @@ Every specification starts with:
 3. **Decision IDs and Canonical Sections** `[checked]` — Applicable Decision IDs with canonical links to [`../architecture/decisions.md`](../architecture/decisions.md), canonical section links to [`../architecture/architecture.md`](../architecture/architecture.md), and local restatements of the binding rules needed for implementation.
 4. **Current Baseline** — Observed repository baseline (`Commit`/files/current behaviour).
 5. **Required Behaviour** — Concrete requirements, expected behaviour, error handling, edge cases, and state transitions. *(Items 4 and 5 may be combined as `Current Baseline and Required Behaviour` when concise.)*
-6. **Contracts, Permissions, and State** `[checked]` — Exact capability/contract names, schemas/DTO ownership, owner-only/staff/agent permission rules, and which feature writes which durable state.
+6. **Contracts, Permissions, and State** `[checked]` — Exact capability/contract names, schemas/DTO ownership, Ownership/Authority/Delegation permission rules (`D-64`, avoiding `owner-only` as a general convention), and which feature writes which durable state.
 7. **Surfaces** `[checked]` — Desktop UI, CLI, MCP, and agent exposure, including denial paths. Cover only surfaces affected by the FM item.
 8. **Files to Inspect and Change** `[checked]` — Verified repository paths from inspection. Explicitly mark uncertain implementation details as requiring investigation rather than prescribing unverified file paths.
 9. **Tests and Verification** `[checked]` — Concrete, scope-appropriate verification requirements and commands (see §6).

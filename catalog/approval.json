@@ -5,14 +5,16 @@
     {
       "name": "approval.decide",
       "category": "approval",
-      "description": "Approve or reject a pending hash-bound approval (human owner only)",
+      "description": "Approve or reject a pending hash-bound approval (human workspace owner authority)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "workspace_owner",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "workspace_owner",
+      "delegation": "none",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -596,11 +598,13 @@
       "description": "List hash-bound approval requests",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "StorageError"
@@ -1216,11 +1220,13 @@
       "description": "Request a hash-bound human approval for a protected action",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "ValidationFailed",
@@ -1884,14 +1890,16 @@
     {
       "name": "approval.revoke",
       "category": "approval",
-      "description": "Revoke an existing approval (human owner only)",
+      "description": "Revoke an existing approval (human workspace owner authority)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "workspace_owner",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "workspace_owner",
+      "delegation": "none",
       "errorTags": [
         "Unauthorized",
         "NotFound",

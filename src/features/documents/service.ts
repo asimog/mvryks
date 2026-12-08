@@ -49,7 +49,7 @@ import type {
 } from "../../domain/models.ts"
 import { ApprovalService } from "../../services/ApprovalService.ts"
 import { AuditService } from "../../services/AuditService.ts"
-import { type ContentScope, requireContentScopeAccess, requireMatterAccess } from "../../services/Authorization.ts"
+import { type ContentScope, requireAuthority, requireContentScopeAccess, requireMatterAccess } from "../../services/Authorization.ts"
 import { ConverterService } from "../../services/ConverterService.ts"
 import { computeLineDiff, type DiffHunk, reanchorLocator } from "./anchors.ts"
 import { type ExtractedTextPage, extractTextFromDocumentBytes } from "./DocumentExtraction.ts"
@@ -148,10 +148,36 @@ export interface RegisterDocumentInput extends DocumentScopeSelection {
   readonly parentVersionNo?: number
 }
 
+export type LegalSourceIngestionAuthorization =
+  | {
+      readonly kind: "owner_or_delegated_human"
+      readonly actor: ActorContext
+      readonly policyGrantId?: string
+    }
+  | {
+      readonly kind: "trusted_provider_grant"
+      readonly actor: ActorContext
+      readonly grantId: string
+      readonly extensionId: string
+      readonly providerId: string
+      readonly sourceKind: "statute" | "case_law"
+    }
+
+export interface RegisterLegalSourceDocumentInput {
+  readonly authorization: LegalSourceIngestionAuthorization
+  readonly legalSourceId: string
+  readonly relativePath: string
+  readonly title: string
+  readonly docType: string
+  readonly content?: string
+  readonly bytes?: Uint8Array
+  readonly originKind: string
+}
+
 interface ArtifactProjection {
   readonly lifecycle: DocumentLifecycleState
   readonly status: DocumentStatus
-  readonly review: DocumentReviewStatus
+  readonly review: DocumentReviewStatus | null
 }
 
 const ARTIFACT_PROJECTION: Record<ArtifactRole, ArtifactProjection> = {
@@ -160,7 +186,7 @@ const ARTIFACT_PROJECTION: Record<ArtifactRole, ArtifactProjection> = {
   proposed_change: { lifecycle: "proposed_change", status: "in_review", review: "in_review" },
   approved_artifact: { lifecycle: "approved_version", status: "approved", review: "approved" },
   filed_final: { lifecycle: "approved_version", status: "approved", review: "approved" },
-  legal_source: { lifecycle: "original_evidence", status: "approved", review: "approved" }
+  legal_source: { lifecycle: "original_evidence", status: "draft", review: null }
 }
 
 const ARTIFACT_FOR_LIFECYCLE: Record<DocumentLifecycleState, ArtifactRole> = {
@@ -470,7 +496,7 @@ interface DocumentRow {
   readonly title: string
   readonly doc_type: string
   readonly artifact_role: ArtifactRole
-  readonly review_status: DocumentReviewStatus
+  readonly review_status: DocumentReviewStatus | null
   readonly status: DocumentStatus
   readonly lifecycle_state: DocumentLifecycleState
   readonly origin_kind: string
@@ -555,6 +581,9 @@ export class DocumentService extends Context.Service<
       actor: ActorContext,
       input: RegisterDocumentInput
     ) => Effect.Effect<DocumentWithVersions, NotFound | Unauthorized | ApprovalRequired | ValidationFailed | StorageError>
+    readonly registerLegalSourceDocument: (
+      input: RegisterLegalSourceDocumentInput
+    ) => Effect.Effect<DocumentWithVersions, NotFound | Unauthorized | ValidationFailed | StorageError>
     readonly commitNewVersion: (
       actor: ActorContext,
       input: CommitDocumentVersionInput
@@ -926,78 +955,41 @@ export class DocumentService extends Context.Service<
           }
         })
 
-      const registerDocumentInternal = (
-        actor: ActorContext,
-        input: RegisterDocumentInput,
-        forkCopy?: {
+      const persistNewDocument = (input: {
+        readonly actor: ActorContext
+        readonly scope: ContentScope
+        readonly matter: Matter | null
+        readonly title: string
+        readonly docType: string
+        readonly relativePath: string
+        readonly artifactRole: ArtifactRole
+        readonly content?: string
+        readonly bytes?: Uint8Array
+        readonly sourceOverride?: string
+        readonly originKind: string
+        readonly assignment?: TrustedAssignmentContext
+        readonly parentDocumentId?: string
+        readonly parentVersionNo?: number
+        readonly auditAction: "document.registered" | "document.legal_source_registered"
+        readonly extraProvenance?: Record<string, unknown>
+        readonly forkCopy?: {
           readonly sourceDocumentId: string
           readonly sourceVersionNo: number
           readonly anchors: ReadonlyArray<DocumentAnchor>
         }
-      ) =>
+      }) =>
         Effect.gen(function*() {
-          const scope = yield* normalizeDocumentScope(actor, input)
-          const matter = yield* requireContentScopeAccess(sql, actor, scope, "write", "document.register")
-          const title = input.title.trim()
-          const docType = input.docType.trim()
-          if (!title) {
-            return yield* new ValidationFailed({ field: "title", reason: "Document title is required" })
-          }
-          if (!docType) {
-            return yield* new ValidationFailed({ field: "docType", reason: "Document type is required" })
-          }
-          const artifactRole = yield* resolveArtifactRole(scope, { ...input, docType })
-          const projection = ARTIFACT_PROJECTION[artifactRole]
-          const plannedLifecycleState = projection.lifecycle
-          const scopeOwnerId = scope.kind === "personal" ? scope.ownerId : null
-          yield* policy.enforce({
-            assignment: input.assignment,
-            actor,
-            capability: "document.register",
-            action: "document.register",
-            resource: {
-              kind: "Document",
-              matterId: matter === null ? null : matter.id,
-              scopeKind: scope.kind,
-              scopeOwnerId,
-              relativePath: input.relativePath,
-              docState: plannedLifecycleState,
-              docStatus: projection.status
-            }
-          })
-
+          const projection = ARTIFACT_PROJECTION[input.artifactRole]
+          const scopeOwnerId = input.scope.kind === "personal" ? input.scope.ownerId : null
           const ws = yield* workspace.getWorkspace
-          const scopeRoot = scopeRootPath(ws.rootPath, scope, matter)
+          const scopeRoot = scopeRootPath(ws.rootPath, input.scope, input.matter)
           const { absPath, relativePath } = yield* resolveSafePath(scopeRoot, input.relativePath)
 
           yield* fs
             .makeDirectory(path.dirname(absPath), { recursive: true })
             .pipe(Effect.mapError(toStorageError("DocumentService.registerDocument.mkdir")))
 
-          const readInternalTemplateBytes = (template: DocumentTemplateKind) =>
-            Effect.gen(function*() {
-              const eoRoot = yield* conv.getEuroOfficeRoot
-              const templateRoot = path.resolve(eoRoot, "converter", "empty", "en-US")
-              const templateFile = path.resolve(templateRoot, `new.${template}`)
-              if (!templateFile.startsWith(`${templateRoot}${path.sep}`)) {
-                return yield* new ValidationFailed({
-                  field: "template",
-                  reason: `Invalid document template "${template}"`
-                })
-              }
-              const exists = yield* fs
-                .exists(templateFile)
-                .pipe(Effect.mapError(toStorageError("DocumentService.registerDocument.templateExists")))
-              if (!exists) {
-                return yield* new NotFound({ entity: "DocumentTemplate", id: template })
-              }
-              return yield* fs
-                .readFile(templateFile)
-                .pipe(Effect.mapError(toStorageError("DocumentService.registerDocument.readTemplate")))
-            })
-
           const existedBefore = yield* fs.exists(absPath).pipe(Effect.orElseSucceed(() => true))
-          let usedTemplate = false
           let wroteDiskFile = false
           if (input.bytes !== undefined) {
             yield* fs
@@ -1009,13 +1001,6 @@ export class DocumentService extends Context.Service<
               .writeFileString(absPath, input.content)
               .pipe(Effect.mapError(toStorageError("DocumentService.registerDocument.writeContent")))
             wroteDiskFile = !existedBefore
-          } else if (input.template !== undefined) {
-            const templateBytes = yield* readInternalTemplateBytes(input.template)
-            yield* fs
-              .writeFile(absPath, templateBytes)
-              .pipe(Effect.mapError(toStorageError("DocumentService.registerDocument.writeTemplate")))
-            usedTemplate = true
-            wroteDiskFile = !existedBefore
           }
 
           const meta = yield* statAndHash(absPath)
@@ -1023,10 +1008,10 @@ export class DocumentService extends Context.Service<
           const docId = makeId("doc")
           const verId = makeId("dvr")
           const now = new Date().toISOString()
-          const source = forkCopy
+          const source = input.forkCopy
             ? "fork"
-            : usedTemplate
-              ? "template"
+            : input.sourceOverride !== undefined
+              ? input.sourceOverride
               : input.bytes !== undefined
                 ? "import"
                 : input.content !== undefined
@@ -1035,12 +1020,15 @@ export class DocumentService extends Context.Service<
           const lifecycleState = projection.lifecycle
           const initialStatus = projection.status
           const reviewStatus = projection.review
-          const originKind = input.originKind?.trim() || (input.assignment ? "agent" : actor.performerKind)
           const ownerAssignmentId = input.assignment?.assignmentId ?? null
           const ownerWorkerId = input.assignment?.workerId ?? null
           const parentDocumentId = input.parentDocumentId ?? null
           const parentVersionNo = input.parentVersionNo ?? null
-          const documentMatterId = matter === null ? null : matter.id
+          const documentMatterId = input.matter === null ? null : input.matter.id
+          const provenancePayload = {
+            originKind: input.originKind,
+            ...input.extraProvenance
+          }
 
           yield* sql
             .withTransaction(
@@ -1051,11 +1039,11 @@ export class DocumentService extends Context.Service<
                     artifact_role, review_status, status, lifecycle_state, origin_kind, owner_assignment_id,
                     owner_worker_id, parent_document_id, parent_version_no, created_by, created_at, updated_at
                   ) VALUES (
-                    ${docId}, ${scope.kind}, ${documentMatterId}, ${scopeOwnerId},
-                    ${scope.kind === "legal_source" ? scope.legalSourceId : null},
-                    ${relativePath}, ${title}, ${docType}, ${artifactRole}, ${reviewStatus}, ${initialStatus},
-                    ${lifecycleState}, ${originKind}, ${ownerAssignmentId}, ${ownerWorkerId},
-                    ${parentDocumentId}, ${parentVersionNo}, ${actor.userId}, ${now}, ${now}
+                    ${docId}, ${input.scope.kind}, ${documentMatterId}, ${scopeOwnerId},
+                    ${input.scope.kind === "legal_source" ? input.scope.legalSourceId : null},
+                    ${relativePath}, ${input.title}, ${input.docType}, ${input.artifactRole}, ${reviewStatus}, ${initialStatus},
+                    ${lifecycleState}, ${input.originKind}, ${ownerAssignmentId}, ${ownerWorkerId},
+                    ${parentDocumentId}, ${parentVersionNo}, ${input.actor.userId}, ${now}, ${now}
                   )
                 `
                 yield* sql`
@@ -1064,27 +1052,36 @@ export class DocumentService extends Context.Service<
                     lifecycle_state, assignment_id, worker_id, approval_id, provenance_json, created_by, created_at
                   ) VALUES (
                     ${verId}, ${docId}, 1, ${meta.sha256}, ${meta.byteSize}, ${meta.mtimeMs}, ${source},
-                    ${lifecycleState}, ${ownerAssignmentId}, ${ownerWorkerId}, ${null}, ${JSON.stringify({ originKind })}, ${actor.userId}, ${now}
+                    ${lifecycleState}, ${ownerAssignmentId}, ${ownerWorkerId}, ${null}, ${JSON.stringify(provenancePayload)}, ${input.actor.userId}, ${now}
                   )
                 `
                 yield* persistVersionText(docId, 1, meta.sha256, initialText, now)
                 yield* audit.append({
-                  actorUserId: actor.userId,
-                  performerKind: actor.performerKind,
+                  actorUserId: input.actor.userId,
+                  performerKind: input.actor.performerKind,
                   matterId: documentMatterId,
-                  action: "document.registered",
+                  action: input.auditAction,
                   subjectKind: "Document",
                   subjectId: docId,
                   correlationId: input.assignment?.correlationId ?? null,
                   assignmentId: ownerAssignmentId,
                   workerId: ownerWorkerId,
-                  detail: { scopeKind: scope.kind, artifactRole, reviewStatus, relativePath, sha256: meta.sha256, versionNo: 1, lifecycleState }
+                  detail: {
+                    scopeKind: input.scope.kind,
+                    artifactRole: input.artifactRole,
+                    reviewStatus,
+                    relativePath,
+                    sha256: meta.sha256,
+                    versionNo: 1,
+                    lifecycleState,
+                    ...input.extraProvenance
+                  }
                 })
 
-                if (forkCopy) {
+                if (input.forkCopy) {
                   let copiedAnchors = 0
                   let copiedReplies = 0
-                  for (const anchor of forkCopy.anchors) {
+                  for (const anchor of input.forkCopy.anchors) {
                     if (anchor.status === "detached") continue
                     const nextAnchorId = makeId("anc")
                     copiedAnchors += 1
@@ -1111,8 +1108,8 @@ export class DocumentService extends Context.Service<
                     }
                   }
                   yield* audit.append({
-                    actorUserId: actor.userId,
-                    performerKind: actor.performerKind,
+                    actorUserId: input.actor.userId,
+                    performerKind: input.actor.performerKind,
                     matterId: documentMatterId,
                     action: "document.forked",
                     subjectKind: "Document",
@@ -1121,8 +1118,8 @@ export class DocumentService extends Context.Service<
                     assignmentId: ownerAssignmentId,
                     workerId: ownerWorkerId,
                     detail: {
-                      parentDocumentId: forkCopy.sourceDocumentId,
-                      parentVersionNo: forkCopy.sourceVersionNo,
+                      parentDocumentId: input.forkCopy.sourceDocumentId,
+                      parentVersionNo: input.forkCopy.sourceVersionNo,
                       copiedAnchors,
                       copiedReplies
                     }
@@ -1138,13 +1135,13 @@ export class DocumentService extends Context.Service<
                 if (err instanceof StorageError) return err
                 if (isUniqueConstraintError(err)) {
                   const scopeLabel =
-                    scope.kind === "matter"
-                      ? `Matter "${matter === null ? "" : matter.slug}"`
-                      : scope.kind === "personal"
+                    input.scope.kind === "matter"
+                      ? `Matter "${input.matter === null ? "" : input.matter.slug}"`
+                      : input.scope.kind === "personal"
                         ? "the personal library"
-                        : scope.kind === "firm"
+                        : input.scope.kind === "firm"
                           ? "the firm library"
-                          : `legal source "${scope.legalSourceId}"`
+                          : `legal source "${input.scope.legalSourceId}"`
                   return new ValidationFailed({
                     field: "relativePath",
                     reason: `Document "${relativePath}" is already registered in ${scopeLabel}`
@@ -1156,23 +1153,23 @@ export class DocumentService extends Context.Service<
 
           const doc: Document = {
             id: asDocumentId(docId),
-            scopeKind: scope.kind,
+            scopeKind: input.scope.kind,
             matterId: documentMatterId === null ? null : asMatterId(documentMatterId),
-            scopeOwnerId: scope.kind === "personal" ? asUserId(scope.ownerId) : null,
-            legalSourceId: scope.kind === "legal_source" ? scope.legalSourceId : null,
+            scopeOwnerId: input.scope.kind === "personal" ? asUserId(input.scope.ownerId) : null,
+            legalSourceId: input.scope.kind === "legal_source" ? input.scope.legalSourceId : null,
             relativePath,
-            title,
-            docType,
-            artifactRole,
+            title: input.title,
+            docType: input.docType,
+            artifactRole: input.artifactRole,
             reviewStatus,
             status: initialStatus,
             lifecycleState,
-            originKind,
+            originKind: input.originKind,
             ownerAssignmentId,
             ownerWorkerId,
             parentDocumentId: parentDocumentId === null ? null : asDocumentId(parentDocumentId),
             parentVersionNo,
-            createdBy: actor.userId,
+            createdBy: input.actor.userId,
             createdAt: now,
             updatedAt: now
           }
@@ -1188,11 +1185,178 @@ export class DocumentService extends Context.Service<
             assignmentId: ownerAssignmentId,
             workerId: ownerWorkerId,
             approvalId: null,
-            createdBy: actor.userId,
+            createdBy: input.actor.userId,
             createdAt: now
           }
           return { document: doc, versions: [version] }
         })
+
+      const registerDocumentInternal = (
+        actor: ActorContext,
+        input: RegisterDocumentInput,
+        forkCopy?: {
+          readonly sourceDocumentId: string
+          readonly sourceVersionNo: number
+          readonly anchors: ReadonlyArray<DocumentAnchor>
+        }
+      ) =>
+        Effect.gen(function*() {
+          const scope = yield* normalizeDocumentScope(actor, input)
+          const matter = yield* requireContentScopeAccess(sql, actor, scope, "write", "document.register")
+          const title = input.title.trim()
+          const docType = input.docType.trim()
+          if (!title) {
+            return yield* new ValidationFailed({ field: "title", reason: "Document title is required" })
+          }
+          if (!docType) {
+            return yield* new ValidationFailed({ field: "docType", reason: "Document type is required" })
+          }
+          const artifactRole = yield* resolveArtifactRole(scope, { ...input, docType })
+          const projection = ARTIFACT_PROJECTION[artifactRole]
+          const scopeOwnerId = scope.kind === "personal" ? scope.ownerId : null
+          yield* policy.enforce({
+            assignment: input.assignment,
+            actor,
+            capability: "document.register",
+            action: "document.register",
+            resource: {
+              kind: "Document",
+              matterId: matter === null ? null : matter.id,
+              scopeKind: scope.kind,
+              scopeOwnerId,
+              relativePath: input.relativePath,
+              docState: projection.lifecycle,
+              docStatus: projection.status
+            }
+          })
+          let resolvedBytes = input.bytes
+          let sourceOverride: string | undefined
+          if (resolvedBytes === undefined && input.content === undefined && input.template !== undefined) {
+            const eoRoot = yield* conv.getEuroOfficeRoot
+            const templateRoot = path.resolve(eoRoot, "converter", "empty", "en-US")
+            const templateFile = path.resolve(templateRoot, `new.${input.template}`)
+            if (!templateFile.startsWith(`${templateRoot}${path.sep}`)) {
+              return yield* new ValidationFailed({
+                field: "template",
+                reason: `Invalid document template "${input.template}"`
+              })
+            }
+            const exists = yield* fs
+              .exists(templateFile)
+              .pipe(Effect.mapError(toStorageError("DocumentService.registerDocument.templateExists")))
+            if (!exists) {
+              return yield* new NotFound({ entity: "DocumentTemplate", id: input.template })
+            }
+            resolvedBytes = yield* fs
+              .readFile(templateFile)
+              .pipe(Effect.mapError(toStorageError("DocumentService.registerDocument.readTemplate")))
+            sourceOverride = "template"
+          }
+          return yield* persistNewDocument({
+            actor,
+            scope,
+            matter,
+            title,
+            docType,
+            relativePath: input.relativePath,
+            artifactRole,
+            ...(input.content !== undefined ? { content: input.content } : {}),
+            ...(resolvedBytes !== undefined ? { bytes: resolvedBytes } : {}),
+            ...(sourceOverride !== undefined ? { sourceOverride } : {}),
+            originKind: input.originKind?.trim() || (input.assignment ? "agent" : actor.performerKind),
+            ...(input.assignment !== undefined ? { assignment: input.assignment } : {}),
+            ...(input.parentDocumentId !== undefined ? { parentDocumentId: input.parentDocumentId } : {}),
+            ...(input.parentVersionNo !== undefined ? { parentVersionNo: input.parentVersionNo } : {}),
+            auditAction: "document.registered",
+            ...(forkCopy !== undefined ? { forkCopy } : {})
+          })
+        })
+
+      const registerLegalSourceDocument = Effect.fn("DocumentService.registerLegalSourceDocument")(function*(
+        input: RegisterLegalSourceDocumentInput
+      ) {
+        const auth = input.authorization
+        const actor = auth.actor
+        if (auth.kind === "owner_or_delegated_human") {
+          if (actor.performerKind !== "human") {
+            return yield* new Unauthorized({
+              actorId: actor.userId,
+              action: "document.registerLegalSource",
+              reason: "Human actor required for manual or delegated legal-source registration"
+            })
+          }
+          if (actor.role !== "owner" && !auth.policyGrantId?.trim()) {
+            return yield* new Unauthorized({
+              actorId: actor.userId,
+              action: "document.registerLegalSource",
+              reason: "Delegated staff legal-source registration requires an explicit policyGrantId"
+            })
+          }
+        } else {
+          if (actor.performerKind === "agent") {
+            return yield* new Unauthorized({
+              actorId: actor.userId,
+              action: "document.registerLegalSource",
+              reason: "Agent principals cannot bypass trusted provider grant registration"
+            })
+          }
+          if (!auth.grantId.trim() || !auth.extensionId.trim() || !auth.providerId.trim()) {
+            return yield* new ValidationFailed({
+              field: "authorization",
+              reason: "Trusted provider legal-source registration requires grantId, extensionId, and providerId"
+            })
+          }
+        }
+        const title = input.title.trim()
+        const docType = input.docType.trim()
+        const originKind = input.originKind.trim()
+        if (!title) {
+          return yield* new ValidationFailed({ field: "title", reason: "Document title is required" })
+        }
+        if (!docType) {
+          return yield* new ValidationFailed({ field: "docType", reason: "Document type is required" })
+        }
+        if (!originKind) {
+          return yield* new ValidationFailed({ field: "originKind", reason: "Document originKind is required" })
+        }
+        if (input.bytes === undefined && input.content === undefined) {
+          return yield* new ValidationFailed({
+            field: "content",
+            reason: "Legal-source document registration requires bytes or content"
+          })
+        }
+        const scope = yield* normalizeDocumentScope(actor, {
+          scopeKind: "legal_source",
+          legalSourceId: input.legalSourceId
+        })
+        const extraProvenance =
+          auth.kind === "owner_or_delegated_human"
+            ? {
+                ingestionMode: "owner_or_delegated_human",
+                ...(auth.policyGrantId ? { policyGrantId: auth.policyGrantId } : {})
+              }
+            : {
+                ingestionMode: "trusted_provider_grant",
+                grantId: auth.grantId,
+                extensionId: auth.extensionId,
+                providerId: auth.providerId,
+                sourceKind: auth.sourceKind
+              }
+        return yield* persistNewDocument({
+          actor,
+          scope,
+          matter: null,
+          title,
+          docType,
+          relativePath: input.relativePath,
+          artifactRole: "legal_source",
+          ...(input.content !== undefined ? { content: input.content } : {}),
+          ...(input.bytes !== undefined ? { bytes: input.bytes } : {}),
+          originKind,
+          auditAction: "document.legal_source_registered",
+          extraProvenance
+        })
+      })
 
       const registerDocument = Effect.fn("DocumentService.registerDocument")(function*(
         actor: ActorContext,
@@ -1304,7 +1468,7 @@ export class DocumentService extends Context.Service<
             : docRow.artifact_role
         const nextProjection = ARTIFACT_PROJECTION[nextArtifactRole]
         const nextStatus: DocumentStatus = nextProjection.status
-        const nextReviewStatus: DocumentReviewStatus = nextProjection.review
+        const nextReviewStatus: DocumentReviewStatus | null = nextProjection.review
         const nextLifecycle: DocumentLifecycleState = nextProjection.lifecycle
         const assignmentId = input.assignment?.assignmentId ?? null
         const workerId = input.assignment?.workerId ?? null
@@ -1383,13 +1547,11 @@ export class DocumentService extends Context.Service<
         actor: ActorContext,
         input: ApproveDocumentInput
       ) {
-        if (actor.role !== "owner" || actor.performerKind === "agent") {
-          return yield* new Unauthorized({
-            actorId: actor.userId,
-            action: "document.approve",
-            reason: "Only a human workspace owner may approve documents"
-          })
-        }
+        yield* requireAuthority(actor, {
+          action: "document.approve",
+          authority: "matter_authority",
+          delegation: "human_delegate"
+        })
         const { docRow, versionRows, absPath } = yield* findDocAndLatest(
           actor,
           input.documentId,
@@ -3113,6 +3275,7 @@ export class DocumentService extends Context.Service<
 
       return DocumentService.of({
         registerDocument,
+        registerLegalSourceDocument,
         commitNewVersion,
         approveDocument,
         syncDocumentFromDisk,

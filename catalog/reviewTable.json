@@ -8,11 +8,13 @@
       "description": "Add a row; agent-generated rows must include source provenance",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -167,14 +169,16 @@
     {
       "name": "reviewTable.approve",
       "category": "reviewTable",
-      "description": "Approve a review table as a human lawyer (owner only)",
+      "description": "Approve a review table as a human matter authority",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "matter_authority",
+        "delegation": "human_delegate",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "matter_authority",
+      "delegation": "human_delegate",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -246,11 +250,13 @@
       "description": "Create a shared review table linked to a matter with source provenance",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -554,11 +560,13 @@
       "description": "Get a review table with all rows, provenance, comments, and review status",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -629,11 +637,13 @@
       "description": "List review tables for a matter or across visible matters",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -741,11 +751,13 @@
       "description": "Update row cells, review status, assignment, comments, or confidence",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",

@@ -5,7 +5,7 @@
 ## Read in this order
 
 1. **[`architecture.md`](architecture.md)** — the only normative architecture: Dune doctrine, ownership, contracts, legal knowledge, agents, workflows, memory, documents, security, enforcement, testing.
-2. **[`decisions.md`](decisions.md)** — accepted decision reasoning (`D-01`–`D-57`). Required reading for the decisions a spec cites.
+2. **[`decisions.md`](decisions.md)** — accepted decision reasoning (`D-01`–`D-63`). Required reading for the decisions a spec cites.
 3. **[`feature-map.md`](feature-map.md)** — the human index: sequence, tier, readiness, prerequisites, owner, public contract, state ownership, surfaces, verification, decision tags, architecture links, spec link.
 4. **[`feature-map.json`](feature-map.json)** — the generated machine index for coding agents and tooling; canonical items live in [`feature-map.source.json`](feature-map.source.json).
 5. **[`exceptions.md`](exceptions.md)** — the only valid mechanism for a controlled deviation from an invariant or accepted decision.

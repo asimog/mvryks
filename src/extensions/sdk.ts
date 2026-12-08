@@ -9,7 +9,8 @@
 export const PROVIDER_CONTRACT_KEYS = [
   "jurisdiction.provider",
   "court.adapter",
-  "legal.source",
+  "statute.source",
+  "caseLaw.source",
   "citation.resolver",
   "procedure.provider",
   "practiceArea.config",
@@ -88,10 +89,19 @@ export interface CitationResolver {
   readonly conventions: ReadonlyArray<string>
 }
 
-export interface LegalSourceProvider {
+export interface StatuteSourceProvider {
   readonly id: string
-  readonly contract: "legal.source"
+  readonly contract: "statute.source"
   readonly name: string
+  readonly jurisdiction: string
+  readonly networkRequired: boolean
+}
+
+export interface CaseLawSourceProvider {
+  readonly id: string
+  readonly contract: "caseLaw.source"
+  readonly name: string
+  readonly jurisdiction: string
   readonly networkRequired: boolean
 }
 

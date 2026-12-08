@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-03  
 **Status:** Current. Required reading for any session implementing an FM item derived from these decisions.  
-**Purpose:** Record the reasoning behind accepted decisions `D-01`–`D-57`: final answer, alternatives, trade-offs, evidence, consequences, and reopen conditions.  
+**Purpose:** Record the reasoning behind accepted decisions `D-01`–`D-63`: final answer, alternatives, trade-offs, evidence, consequences, and reopen conditions.  
 **Normative architecture:** [`architecture.md`](architecture.md)  
 **Execution order:** [`feature-map.md`](feature-map.md)  
 **Deviations:** [`exceptions.md`](exceptions.md)  
@@ -33,7 +33,7 @@
 **Final answer.** The stable core has two layers:
 
 1. **Authority kernel** — identity, auth, policy, approvals, audit, SQLite ownership, capability dispatch, runtime supervision, extension registry/lifecycle, workspace/path authority.
-2. **Core legal/workbench features** — matters, clients, parties, documents, editor, verification, review tables, threads, workspace sessions, memory, context, knowledge, legal sources, workflows, procedures, review inbox, skills, agents, jobs, tasks, scheduling, practice, research, intake.
+2. **Core legal/workbench features** — matters, clients, parties, documents, editor, verification, review tables, threads, workspace sessions, memory, context, knowledge, statutes, case law, workflows, procedures, review inbox, skills, agents, jobs, tasks, scheduling, practice, research, intake.
 
 The kernel is non-replaceable. Core features are owned and composable but are not plugins.
 
@@ -194,7 +194,7 @@ Not replaceable: authority kernel, document byte authority, approval/audit autho
 
 - `Matter` — persistent engagement.
 - `Proceeding` — optional child: case number, court/forum, jurisdiction, governing law, procedural stage, active procedure.
-- `LegalSource`/`LegalRule` — authoritative law/rules.
+- `statutes` and `case-law` — independent statutory and judicial domain records and rule projections (`D-58`).
 - `MatterType`/`PracticeArea` — classification data.
 - Jurisdiction/court — provider records; no hardcoded hierarchy.
 - Governing law — resolved label/source reference, not a core enum.
@@ -289,13 +289,17 @@ Profiles: `FirmPolicy`, `LawyerProfile`, `AssignmentProfile`. Provenance recorde
 
 **Consequences.** Evidence/approved/filed artifacts immutable; working drafts editable.
 
+**Amended (2026-12-08 — refined by D-59, D-61, D-62).** `documents` is the sole owner of source document bytes, immutable versions, cryptographic hashes, document anchors and source locations, and document storage and retrieval across all scopes including `legal_source`. Document byte immutability (`artifactRole = "legal_source"`) is strictly separate from lawyer legal approval in `statutes` or `case-law` (`documents.review_status` is `NULL` for `legal_source` bytes), document registration must not impose circular identifier dependencies with `statutes` or `case-law`, and routine trusted-provider/delegated ingestion uses `documents.public` (`registerLegalSourceDocument`) without weakening `document.register`.
+
 **Reopen only if.** A document lifecycle requirement cannot be expressed by role + review status + lineage.
 
 ---
 
 ## D-11 — How should legal authority and provenance be represented?
 
-**Status:** Accepted
+**Status:** Superseded by D-58, D-59 (historical text preserved below).
+
+**Superseded note (2026-12-08).** Replaced because combining statutes and case law into a single `LegalSource` model obscured fundamentally different legal lifecycles, and requiring all legal content to be "signed" conflated provenance, authenticity evidence, cryptographic integrity, ingestion, and scoped lawyer approval. See [D-58](#d-58--independent-statutes-and-case-law-ownership-with-domain-history-and-granular-treatment) and [D-59](#d-59--source-integrity-and-legal-approval-principles-for-legal-content).
 
 **Final answer.** Signed `LegalSource` + `LegalSourceSection` + `LegalRule` with effective dates, source hash, version, signer, categories, and canonical `CitationRef`. Case-law authority is a `LegalSource` kind, not a parallel registry.
 
@@ -339,6 +343,8 @@ Profiles: `FirmPolicy`, `LawyerProfile`, `AssignmentProfile`. Provenance recorde
 
 **Consequences.** New jurisdictions install content, not core code.
 
+**Refined by D-60 (2026-12-08).** Neither `statutes` nor `case-law` may hardcode jurisdiction-specific legislative conventions, citation formats, or precedential rules into the core; those conventions live in `jurisdiction.provider` packs.
+
 **Reopen only if.** Jurisdiction behavior cannot be represented as metadata/rules without code in the daemon.
 
 ---
@@ -355,13 +361,15 @@ Profiles: `FirmPolicy`, `LawyerProfile`, `AssignmentProfile`. Provenance recorde
 
 - **A. One court service owns filing/pleading/formatting.** Pros: central. Cons: god-module; duplicates drafting/editor. **Rejected.**
 - **B. Prompt-only court knowledge.** Pros: easy. Cons: unreliable/uncited. **Rejected.**
-- **C. Court adapter data + typed rules.** Pros: inspectable. Cons: schema/sign-off. **Accepted.**
+- **C. Court adapter data + typed rules.** Pros: inspectable. Cons: schema/approval authoring. **Accepted.**
 
 **Trade-off accepted.** More structure, but enforceable/auditable rules.
 
 **Evidence.** `src/extensions/sdk.ts` (`court.adapter`, `CourtAdapter`), `packages/extensions/india-legal/src/index.ts`.
 
 **Consequences.** Court rules can feed resolver/procedures/drafting/presentation.
+
+**Refined by D-60 (2026-12-08).** Universal court hierarchies, `binding` classifications, and treatment interpretations must not be hardcoded into core `case-law` or `statutes`; court-hierarchy and jurisdiction-specific precedent rules are supplied via `court.adapter` and `jurisdiction.provider` packs.
 
 **Reopen only if.** A court requirement cannot be represented as provider data + rule categories.
 
@@ -459,6 +467,8 @@ Profiles: `FirmPolicy`, `LawyerProfile`, `AssignmentProfile`. Provenance recorde
 
 **Consequences.** Source updates propagate; consumers resolve current/pinned rule versions.
 
+**Amended (2026-12-08 — refined by D-58, D-59, D-61).** Replaced generic signed `LegalSource`/`LegalRule` phrasing. `statutes` and `case-law` independently expose provenance-bound, hash-pinned projections and references through their own public contracts (statutory rules, effective dates, and diffs from `statutes`; judicial decisions, propositions, citations, and treatment from `case-law`). Consumers reference authoritative IDs and recorded document hashes rather than copying source text or querying internal tables.
+
 **Reopen only if.** A consumer cannot use a typed projection and requires a genuinely different representation of the same authority.
 
 ---
@@ -507,6 +517,8 @@ Profiles: `FirmPolicy`, `LawyerProfile`, `AssignmentProfile`. Provenance recorde
 
 **Consequences.** Conflicts become findings, not silent choices.
 
+**Amended (2026-12-08 — refined by D-59, D-60, D-61).** Replaced `"signed statute/regulation"` and any implication of a hardcoded universal `binding` court ranking. Cross-source legal applicability and precedence belong to consumer-owned resolution (FM-04) informed by jurisdiction and court packs (`D-12`, `D-13`, `D-60`), statutory commencement and effective dates (`statutes`), judicial hierarchy, bench, issue, and subsequent treatment (`case-law`), and the Source, Integrity, and Legal Approval state of each item (`D-59`). Same-precedence or unresolved conflicts continue to block automatic choice and emit explicit conflict findings for human resolution.
+
 **Reopen only if.** A legal system requires a conflict rule that cannot be expressed as precedence + specificity + dates without special-casing in core.
 
 ---
@@ -541,7 +553,7 @@ Profiles: `FirmPolicy`, `LawyerProfile`, `AssignmentProfile`. Provenance recorde
 
 **Status:** Accepted
 
-**Final answer.** When an agent needs it during reasoning. Selective: generated MCP safe tools, `capability_search/describe/execute`, `mcpExposedByDefault`, assignment policy/loadout. Owner-only/runtime capabilities excluded.
+**Final answer.** When an agent needs it during reasoning. Selective: generated MCP safe tools, `capability_search/describe/execute`, `mcpExposedByDefault`, assignment policy/loadout. Non-delegable workspace-owner governance, non-agent-delegable decision authorities, and runtime capabilities are excluded (`D-64`).
 
 **Reasoning.** Exposing all capabilities overwhelms context and increases attack surface; exposing none makes agents blind.
 
@@ -639,21 +651,21 @@ Profiles: `FirmPolicy`, `LawyerProfile`, `AssignmentProfile`. Provenance recorde
 
 **Final answer.** Resolver + procedures + schedule; label authoritative rule vs advisory analysis.
 
-**Reasoning.** Procedural advice must be grounded in signed rules; deadlines/filing steps need deterministic state.
+**Reasoning.** Procedural advice must be grounded in owner-approved statutory and procedural rules; deadlines/filing steps need deterministic state.
 
 **Alternatives and trade-offs.**
 
 - **A. LLM-only procedural advice.** Pros: flexible. Cons: unsafe/unreliable. **Rejected.**
 - **B. Hardcode procedures in core.** Pros: deterministic. Cons: not extensible. **Rejected.**
-- **C. Signed rules + procedure engine + resolver.** Pros: grounded/extensible. Cons: content authoring. **Accepted.**
+- **C. Approved rules + procedure engine + resolver.** Pros: grounded/extensible. Cons: content authoring. **Accepted.**
 
-**Trade-off accepted.** Requires signed procedure content.
+**Trade-off accepted.** Requires explicit rule/procedure authoring and approval.
 
 **Evidence.** `src/features/matters/LegalContextResolver.ts`, `src/services/ScheduleService.ts`, `src/services/LegalAuthorityService.ts`, no procedure engine currently.
 
 **Consequences.** Procedural outputs are cited and testable.
 
-**Reopen only if.** A procedural requirement cannot be represented as signed rules/procedure definitions.
+**Reopen only if.** A procedural requirement cannot be represented as owner-approved rules/procedure definitions.
 
 ---
 
@@ -685,7 +697,7 @@ Profiles: `FirmPolicy`, `LawyerProfile`, `AssignmentProfile`. Provenance recorde
 
 **Status:** Accepted
 
-**Final answer.** Skill = `SKILL.md` know-how, no state/authority. Workflow = editable typed state machine with durable instance. Procedure = signed, effective-dated, locked definition executed by the same engine.
+**Final answer.** Skill = `SKILL.md` know-how, no state/authority. Workflow = editable typed state machine with durable instance. Procedure = owner-approved, effective-dated, locked definition executed by the same engine.
 
 **Reasoning.** Skills guide reasoning; workflows coordinate work; procedures enforce legal steps. Different authority levels; one engine avoids parallel orchestration.
 
@@ -1046,6 +1058,8 @@ Profiles: `FirmPolicy`, `LawyerProfile`, `AssignmentProfile`. Provenance recorde
 
 **Consequences.** Each slice must remove the duplicate, not just add the new path.
 
+**Note (2026-12-08).** The `legal_authorities` vs `legal-sources` duplication is resolved by retiring both into independent `statutes` and `case-law` features (`D-58`).
+
 **Reopen only if.** A duplicate proves to represent a genuinely independent decision, not the same responsibility.
 
 ---
@@ -1093,6 +1107,8 @@ Profiles: `FirmPolicy`, `LawyerProfile`, `AssignmentProfile`. Provenance recorde
 **Evidence.** Current `documents`/`knowledge` `matter_id NOT NULL`; `LegalContextResolver` facade; static editor map; `ThreadService` vs chat key; `provides` not materialized.
 
 **Consequences.** Slice 7/8 migration introduces only justified boundaries.
+
+**Refined by D-58, D-59, D-61 (2026-12-08).** Strengthens three legal-domain boundaries: independent `statutes` vs `case-law` ownership (`D-58`), `documents` byte authority vs legal-domain records (`D-10`, `D-61`), and source ingestion/integrity checks vs attributable lawyer approval (`D-59`).
 
 **Reopen only if.** A boundary has no independent decision/owner or creates more coordination than it removes.
 
@@ -1335,6 +1351,8 @@ These decisions were added after the read-only Effect audit and Dune ownership a
 
 **Consequences.** Each cross-feature read is documented and owned.
 
+**Refined by D-61 (2026-12-08).** Applies explicitly to legal knowledge consumers: FM-04 (`matters`/`context`), FM-05 (`context`), FM-13 (`research`), FM-16 (`review-inbox`/horizon scanning), and drafting consume `statutes`, `case-law`, and `documents` exclusively through public contracts and consumer-owned composition, never direct cross-feature SQL.
+
 **Reopen only if.** A projection cannot meet performance/consistency without a materialized read model.
 
 ## D-55 — Effect is allowed in transport client adapters; no Effect type crosses the wire
@@ -1397,6 +1415,203 @@ These decisions were added after the read-only Effect audit and Dune ownership a
 
 **Reopen only if.** A targeted extraction makes the module shallower without removing ownership complexity.
 
+# Legal Knowledge Architecture Reconciliation
+
+These decisions establish the durable foundation for independent `statutes` and `case-law` features, the Source/Integrity/Legal Approval principles, pack-driven jurisdiction neutrality, and consumer-owned cross-feature composition.
+
+## D-58 — Independent `statutes` and `case-law` ownership with domain history and granular treatment
+
+**Status:** Accepted — supersedes `D-11`; refines `D-01`, `D-07`, `D-41`, `D-43`.
+
+**Final answer.** Model primary law as two independent features with separate domain models, persistence, migrations, and public contracts:
+
+- **`statutes`** owns legislation, statutory instruments, provisions, amendments, commencement, repeal, legislative history, and statutory rule projections. It preserves the distinction between original legislation, amending legislation, and consolidated statutory text, supports full and partial commencement, savings/transitional provisions, retrospective operation, and territorial applicability, and supports point-in-time statutory text reconstruction.
+- **`case-law`** owns judicial decisions, opinions (majority, plurality, concurring, dissenting), published representations (original/corrected court copies, official reporters, parallel/neutral citations, unofficial reproductions), paragraphs, issues, candidate/verified propositions, recorded citations (kept distinct from later resolved references), and subsequent judicial treatment. Subsequent treatment is tracked at the issue/proposition level so overruling one proposition does not automatically invalidate an entire judgment, and corrections to a published representation do not silently mutate the judicial decision.
+
+Do not combine statutes and judgments into a generic `LegalSource` or `LegalAuthority` domain model, do not use a discriminator such as `type: statute | judgment`, and do not introduce a third `legal-authorities` feature or shared legal-authority domain module.
+
+**Reasoning.** Legislation and judicial decisions obey fundamentally different legal lifecycles, evidence structures, and change semantics. Statutes change through targeted amendments, partial commencement, savings clauses, and repeal; judgments change in effect through subsequent judicial treatment of specific issues or propositions while their historical text remains intact. Forcing both into one generic model erases essential legal distinctions or creates artificial shared abstractions.
+
+**Alternatives and trade-offs.**
+
+- **A. Single generic `LegalSource` / `LegalAuthority` model with a `kind` discriminator.** Pros: one table/service surface. Cons: conflates statutory amendment/commencement with judicial representation/treatment; couples independent lifecycles. **Rejected.**
+- **B. Two features sharing a third `legal-authorities` registry or shared domain module.** Pros: centralized lookup. Cons: recreates the generic coupling and shared-writer/abstraction risk prohibited by Dune. **Rejected.**
+- **C. Two independent features (`statutes` and `case-law`) with consumer-owned composition.** Pros: preserves domain fidelity, separate evolution, and clean boundaries. Cons: consumers compose two public contracts when combining legislation and precedent. **Accepted.**
+
+**Trade-off accepted.** Cross-source queries require consumer-owned composition (FM-04, FM-05) instead of a single generic authority table, preserving legal accuracy and Dune isolation.
+
+**Consequences and constraints.** Neither `statutes` nor `case-law` may query the other's tables, import the other's internals, or share a legal-authority module. Extension provider contracts mirror this split (`statute.source` and `caseLaw.source` replace generic `legal.source`). Legacy `legal_authorities` and generic `authority.*` are retired in FM-03.0.
+
+**Reopen only if.** A legally coherent domain requirement proves impossible to express without a shared domain model across legislation and case law.
+
+---
+
+## D-59 — Source, Integrity, and Legal Approval principles for legal content
+
+**Status:** Accepted — supersedes the "signed legal content" rule in `D-11`; refines `D-10`, `D-17`, `D-19`, `D-25`, `D-27`.
+
+**Final answer.** Replace the ambiguous requirement that legal content be "signed" with three distinct principles:
+
+1. **Source:** Record the origin of legal content and available evidence of its authenticity (provenance and authenticity evidence belong here).
+2. **Integrity:** Use cryptographic hashes to verify that stored documents and versions have not changed.
+3. **Legal approval:** Authorised lawyers may approve legal sources, extracted legal content, or their applicability, recording who approved what and when.
+
+Enforce strict boundaries between these concepts:
+
+- Automated ingestion, source registration, provider verification/attestation, and cryptographic hash checks do not constitute legal approval.
+- A cryptographic hash proves integrity against a recorded hash only; it does not establish source authenticity or legal authority.
+- Source registration (`documents` or domain registration) does not mean lawyer approval.
+- Legal approval is attributable and scoped; approving a source does not automatically approve every extracted proposition or its application to a matter.
+- Lawyer approval is not a universal prerequisite for ingesting or registering legal content.
+- Version, jurisdiction, publication date, commencement date, and effective dates are properties of legal content, not additional trust categories.
+
+**Reasoning.** The word "signed" conflated cryptographic hashes, issuing-authority signatures, provider attestations, verification checks, owner assertions, and substantive lawyer approval. Separating Source, Integrity, and Legal Approval allows Maverick to ingest and track official or third-party sources without falsely representing unreviewed content or automated extractions as lawyer-approved law.
+
+**Alternatives and trade-offs.**
+
+- **A. Retain a single "signed" gate blocking ingestion until lawyer sign-off.** Pros: simple state flag. Cons: blocks automated ingestion/horizon scanning and conflates storage integrity with legal judgment. **Rejected.**
+- **B. Treat provider attestation or hash verification as equivalent to lawyer approval.** Pros: fewer review steps. Cons: violates human legal authority and misleads downstream drafting/advisory consumers. **Rejected.**
+- **C. Separate Source, Integrity, and Legal Approval with scoped, attributable lawyer approval.** Pros: accurate epistemic/legal boundaries and safe ingestion separation. Cons: consumers must distinguish ingested/verified/approved states explicitly. **Accepted.**
+
+**Trade-off accepted.** Downstream consumers and UI surfaces must preserve the distinction between recorded provenance, intact bytes, extracted candidate propositions, and lawyer-approved legal analysis.
+
+**Consequences and constraints.** Neither `documents` artifact roles (`legal_source`), ingestion pipelines, nor provider attestations may set or imply lawyer legal approval. Detailed ingestion, verification, and review mechanisms belong in the owning feature specifications rather than a monolithic trust framework in `architecture.md`.
+
+**Reopen only if.** A regulatory or domain constraint requires collapsing two of these three distinct properties into a single legal act.
+
+---
+
+## D-60 — Jurisdiction-neutral core legal features with pack-supplied legal rules
+
+**Status:** Accepted — refines `D-12`, `D-13`, `D-19`.
+
+**Final answer.** `statutes` and `case-law` core features must remain jurisdiction-neutral. Legislative conventions (enactment/commencement conventions, citation styles, amendment semantics) and judicial authority rules (court hierarchies, bench weight, `binding` classifications, and subsequent-treatment semantics) must be supplied through existing `jurisdiction.provider` and `court.adapter` packs rather than hardcoded into core features.
+
+**Reasoning.** Whether a decision binds, how a dissent or plurality operates, how treatment categories affect authority, and how commencement or retrospective statutes take effect vary by jurisdiction and court system. Hardcoding one jurisdiction's hierarchy or a universal `binding` boolean into core features breaks multi-jurisdiction correctness.
+
+**Alternatives and trade-offs.**
+
+- **A. Hardcode universal hierarchy ranks, `binding` flags, and treatment effects in core.** Pros: simpler core logic. Cons: legally incorrect across jurisdictions and requires core edits per legal system. **Rejected.**
+- **B. Supply jurisdiction/court rules via existing extension packs.** Pros: jurisdiction-neutral core and extensible legal semantics. Cons: core resolution depends on pack contracts and explicit missing-rule surfacing. **Accepted.**
+
+**Trade-off accepted.** Core features store jurisdiction/court identifiers and source/treatment facts without inventing universal precedential outcomes when pack rules are absent.
+
+**Consequences and constraints.** Precedence and treatment effects must be evaluated in a jurisdiction-aware manner using installed packs; unresolved or conflicting rules surface as explicit findings rather than silent defaults.
+
+**Reopen only if.** A core invariant proves impossible to enforce without encoding a universal legal-system rule in the daemon core.
+
+---
+
+## D-61 — Cross-feature integration through public contracts, consumer-owned composition, and `documents` byte authority
+
+**Status:** Accepted — refines `D-10`, `D-17`, `D-28`, `D-34`, `D-43`, `D-54`.
+
+**Final answer.** Maintain strict single-writer ownership across document storage, legal knowledge, and downstream consumers:
+
+- **`documents`** is the sole owner of source document bytes, immutable document versions, cryptographic hashes, document anchors and source locations, and document storage and retrieval. `statutes` and `case-law` reference stored documents through `documents.public` and must not duplicate document management or create circular identifier dependencies at registration time.
+- **`statutes`** and **`case-law`** are independent writers with separate models, tables, migrations, and public contracts; neither directly accesses the other's persistence.
+- **Consumer-owned composition** integrates legal sources via public contracts: FM-04 (`matters`/`context`) owns cross-source legal applicability; FM-05 (`context`) owns combined legal-context assembly; FM-07 (`documents`/`knowledge`) owns document processing and retrieval; FM-13 (`research`) owns research orchestration; FM-16 (`review-inbox`/operational workflows) owns source-change monitoring and operational workflows without duplicating `statutes` or `case-law` domain ownership; drafting and verification consume public contracts without accessing internals.
+
+**Reasoning.** Independent domain ownership fails if every cross-cutting use case either merges writers or allows direct SQL across features. Public-contract composition keeps each writer small and testable while enabling unified context resolution, research, horizon scanning, and drafting.
+
+**Alternatives and trade-offs.**
+
+- **A. Allow `statutes`, `case-law`, `context`, or `FM-16` to query each other's tables directly.** Pros: direct SQL joins. Cons: violates Dune single-writer/isolation invariants and creates hidden coupling. **Rejected.**
+- **B. Let `statutes` and `case-law` manage their own document bytes and versions.** Pros: self-contained legal storage. Cons: duplicates `documents` hashing, anchors, and immutability authority. **Rejected.**
+- **C. `documents` owns bytes/hashes/anchors; `statutes` and `case-law` own legal records; consumers compose via public contracts.** Pros: clean ownership, non-circular registration, reusable integration. Cons: explicit public contracts required at boundaries. **Accepted.**
+
+**Trade-off accepted.** Cross-feature queries go through typed public contracts and consumer composition rather than shared tables.
+
+**Consequences and constraints.** FM-04, FM-05, FM-13, FM-16, and drafting features may not access `statutes`, `case-law`, or `documents` internals directly. Document registration in `documents` must remain independent of whether domain metadata in `statutes` or `case-law` is registered before or alongside the domain record.
+
+**Reopen only if.** Performance or atomicity constraints demonstrably cannot be satisfied through public-contract composition and require an explicit architecture exception.
+
+---
+
+## D-62 — Owner-governed trust framework, scoped provider ingestion, delegated human review, and `documents` ingestion boundary
+
+**Status:** Accepted — refines `D-10`, `D-20`, `D-28`, `D-59`, `D-61`.
+
+**Final answer.**
+
+1. **Six distinct trust/epistemic dimensions:** Keep source provenance, byte integrity, authenticity evidence, source status (official, reported, unofficial, user-supplied), human legal review, and legal applicability separate rather than collapsing them into a single `trust` enum.
+2. **Owner controls the trust framework, not every routine update:** The workspace owner installs/routes extensions (`provider.route`), configures firm legal-source policy, and grants or revokes scoped ingestion grants (`statute.source` / `caseLaw.source` grants bounded by extension/provider identity, jurisdiction/court scope, permitted source kinds, approved hosts, and operations). Approved providers may ingest and update official material within their grant without an interactive owner click per item.
+3. **Delegated human legal review:** Routine human operations (manual registration, metadata correction, proposition/ratio review, treatment recording) are controlled by explicit firm delegation policy (`delegation: "human_delegate"`) rather than blanket direct workspace-owner restriction.
+4. **Agent boundaries:** Agents may search, read, and propose candidate registrations, citations, propositions, ratio/obiter classifications, or treatment relationships with source anchors under `agent_assignment` delegation, but cannot change trust policy/grants, certify authenticity, promote unverified material, or mark analysis as lawyer-verified.
+5. **Documents ingestion boundary:** Keep public `document.register` restricted to direct `workspace_owner` authority for `legal_source` scope and keep all post-registration byte mutations denied (`documents.review_status = NULL`). Provide `DocumentService.registerLegalSourceDocument` on `documents/public.ts` accepting explicit host-validated `LegalSourceIngestionAuthorization` (`owner_or_delegated_human` or `trusted_provider_grant`), never an arbitrary provider-supplied `ActorContext`.
+
+**Reasoning.** Blanket direct workspace-owner checks on every write block automated horizon scanning and delegated lawyer review, while weakening `document.register` would expose firm/legal-source scopes to arbitrary writes. Separating trust-policy governance (`workspace_owner`, `delegation: "none"`) from scoped execution (`delegation: "human_delegate"` / `"trusted_provider"`) preserves ultimate human authority without operational bottlenecks.
+
+**Alternatives and trade-offs.**
+
+- **A. Blanket direct workspace-owner restriction on all `statutes`/`case-law`/`legal_source` writes.** Pros: simple check. Cons: blocks automated official ingestion and delegated staff review. **Rejected.**
+- **B. Remove owner check from `document.register`.** Pros: easy ingestion. Cons: weakens scope authorization boundary. **Rejected.**
+- **C. Direct workspace-owner trust governance + scoped provider grants + delegated human review + scoped `documents.public` ingestion contract.** Pros: fine-grained authority without weakening `document.register`. Cons: explicit grant validation in `statutes`, `case-law`, and `documents`. **Accepted.**
+
+**Trade-off accepted.** Requires explicit grant records and separate Authority/Delegation checks instead of a single boolean gate.
+
+**Consequences and constraints.** No extension or agent can bypass provider grants or `documents` immutability; every ingestion, grant change, and review action is audited.
+
+**Reopen only if.** An ingestion or review workflow proves unworkable without changing the `documents` capability boundary.
+
+---
+
+## D-63 — Pre-release schema transition for `legal_authorities` retirement
+
+**Status:** Accepted — refines `D-58`.
+
+**Final answer.** Because Maverick is pre-release with no existing user, seed, or test data requiring preservation in `legal_authorities`, retire `legal_authorities` cleanly (`DROP TABLE IF EXISTS legal_authorities`) and establish the new `statutes` and `case-law` schemas without record-by-record migration, backfill, archival tables, or compatibility views/layers. Preserve unrelated tables and seeds created by `0008_extensible_legal_domain.ts` (`matter_types`, `practice_areas`, `parties`, `matter_practice_areas`, `matter_legal_context`) and verify fresh database initialization and `PRAGMA foreign_key_check`.
+
+**Reasoning.** Building backfill, archival tables, and compatibility views for an empty pre-release table adds dead complexity and risks carrying forward the retired generic `LegalAuthority` abstraction.
+
+**Alternatives and trade-offs.**
+
+- **A. Record-by-record backfill, archive table, and read-only compatibility view.** Pros: preserves legacy data if present. Cons: unnecessary pre-release complexity and compatibility debt. **Rejected.**
+- **B. Clean schema drop of `legal_authorities` alongside fresh `statutes` and `case-law` schemas (keeping `0008`'s unrelated tables intact).** Pros: clean baseline, zero legacy debt, fresh DB init verified. Cons: assumes pre-release state without production `legal_authorities` rows. **Accepted.**
+
+**Trade-off accepted.** Pre-release clean break; if any future released installation ever requires data migration, forward migrations must handle it explicitly.
+
+**Consequences and constraints.** Do not edit or renumber historical migration `0008`; perform the drop cleanly in the FM-03.0 schema migration while keeping all unrelated `0008` tables and seeds intact.
+
+**Reopen only if.** A released deployment constraint requires preserving existing `legal_authorities` rows before upgrading.
+
+---
+
+## D-64 — Separation of Ownership, Authority, and Delegation
+
+**Status:** Accepted — refines `D-20`, `D-21`, `D-28`, and `D-62`.
+
+**Final answer.** Do not use `ownerOnly` / `"owner-only"` as a general permission convention across Maverick. Every capability, service boundary, and policy rule separates three orthogonal concepts:
+
+1. **Ownership:** Which Dune feature (and data scope such as `matter`, `personal`, `firm`, or `legal_source`) owns the durable state and lifecycle (`D-04`, `D-28`). Ownership governs persistence and public contracts, not runtime executor identity.
+2. **Authority (`authority`):** Who is entitled to hold or make the decision (`public` | `authenticated_actor` | `matter_authority` | `workspace_owner`).
+   - `workspace_owner` is reserved for ultimate firm governance, identity/staff management, trust/extension/provider configuration, approval decisions/revocations, taxonomy/custom-field schema definitions, and personal-scope governance.
+   - `matter_authority` covers formal matter/legal product decisions (e.g., `document.approve`, `verification.decide`, `reviewTable.approve`, `matter.assign`, `matter.unassign`, `matter.close`, `matter.archive`, `matter.setLegalContext`).
+   - `authenticated_actor` covers operational reads, drafting, extraction, analysis, proposals, and evidence submission within matter/scope boundaries.
+   - `public` covers unauthenticated bootstrap and public discovery metadata (`actorRequired: false`).
+3. **Delegation (`delegation`):** Who is permitted to execute an operation on behalf of an authority (`none` | `human_delegate` | `trusted_provider` | `agent_assignment` | `agent_with_approval`).
+   - `none`: non-delegable; must be executed directly by the holding authority.
+   - `human_delegate`: delegable by the authority to an authorized human staff delegate under explicit firm/matter/review delegation grants (`statutes`/`case-law` human review, delegated matter/legal actions); falls back to direct authority when no delegation grant is active.
+   - `trusted_provider`: delegable to an owner-routed/granted extension provider strictly within provider grant scope (e.g., `statutes`/`case-law` ingestion via `DocumentService.registerLegalSourceDocument`).
+   - `agent_assignment`: delegable to an agent worker operating under a host-issued `TrustedAssignmentContext` (capability allowlist, matter isolation, and policy evaluation) so agents perform substantial legal work—research, drafting, working edits, review-table authoring, evidence assembly, proposals, and workflows—rather than only passive suggestions.
+   - `agent_with_approval`: delegable to an agent or automation when bound to a hash-bound human `Approval`.
+
+**Reasoning.** Conflating Ownership, Authority, and Delegation behind a boolean `ownerOnly` convention either makes the workspace owner an operational bottleneck for routine legal work or forces ad-hoc workarounds around overly blunt permission flags. Separating what entity owns the state, who holds final decision authority, and how execution is delegated enables autonomous agent legal work and delegated human review while preserving ultimate owner governance.
+
+**Alternatives and trade-offs.**
+
+- **A. Retain `permissions.ownerOnly: boolean` as the primary capability contract permission flag.** Pros: simple binary gate. Cons: conflates ultimate owner governance, matter-level human decisions, delegated human review, and substantial agent execution. **Rejected.**
+- **B. Allow unconstrained agent execution on decision-authority capabilities.** Pros: maximum autonomy. Cons: violates human legal authority and approval invariants (`D-10`, `D-28`). **Rejected.**
+- **C. Explicit `authority` + `delegation` alongside structural feature `ownership`.** Pros: expresses direct governance, delegated human legal work, scoped provider ingestion, and substantial agent execution cleanly without owner bottlenecks. **Accepted.**
+
+**Trade-off accepted.** Replaces a single `ownerOnly` boolean across `CapabilityContract`, parity checks, docs, and authorization helpers with explicit `authority` and `delegation` fields.
+
+**Consequences and constraints.** All `CapabilityPermissions` declarations, `Authorization` guards, `PolicyService` checks, parity rules, MCP safe-tool filters, and FM specs must express Ownership, Authority, and Delegation explicitly instead of defaulting to `ownerOnly`. When `authority` is `matter_authority` or `workspace_owner` with `delegation: "human_delegate"`, direct calls without an active delegation context continue to require the holding authority (`actor.role === "owner" && actor.performerKind === "human"`) unless a host-verified delegation grant is presented.
+
+**Reopen only if.** A future multi-firm or multi-partner role hierarchy requires additional authority levels beyond `public`, `authenticated_actor`, `matter_authority`, and `workspace_owner`.
+
+---
+
 # Decision Consistency Rules
 
 These decisions are mutually consistent:
@@ -1407,8 +1622,8 @@ These decisions are mutually consistent:
 - One workflow engine (D-27) and procedures as locked definitions (D-23, D-27).
 - One agent runtime (D-03, D-23, D-36) and delegation for context isolation (D-23, D-30, D-35).
 - Conversation is not authority (D-31–D-33); memory is typed/provenance-bound (D-11, D-31).
-- Legal sources are signed (D-11–D-19); personal/firm libraries are non-binding (D-15, D-16).
-- Human authority exists for approval, verification, legal context, and row acceptance (D-08, D-10, D-19, D-28, D-45).
+- Legal content follows Source, Integrity, and Legal Approval across independent `statutes` and `case-law` features with owner-governed provider grants and delegated human review (`D-12`–`D-19`, `D-58`–`D-63`); personal/firm libraries are non-binding (`D-15`, `D-16`).
+- Human authority and explicit delegation govern approval, verification, legal context, and substantial agent/staff execution (`D-08`, `D-10`, `D-19`, `D-28`, `D-45`, `D-64`).
 - Replaceability applies to implementations, not authority (D-03, D-06, D-37, D-42).
 - Feature handlers declare their own requirements; `AppServices` is composition-root only (D-46).
 - Feature DTOs and schemas belong to their feature; central schemas are shared envelopes (D-47).

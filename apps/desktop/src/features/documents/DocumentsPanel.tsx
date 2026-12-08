@@ -62,7 +62,9 @@ export function DocumentsPanel() {
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="truncate text-xs font-medium text-slate-100">{doc.title}</span>
-                    <Badge tone={STATE_TONE[doc.status] ?? "neutral"}>{doc.status}</Badge>
+                    <Badge tone={doc.artifactRole === "legal_source" ? "info" : (STATE_TONE[doc.status] ?? "neutral")}>
+                      {doc.artifactRole === "legal_source" ? "legal_source" : doc.status}
+                    </Badge>
                     <Badge tone="neutral">{doc.docType}</Badge>
                   </div>
                   <div className="truncate text-[11px] text-slate-500">{doc.relativePath}</div>

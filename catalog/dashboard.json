@@ -8,11 +8,13 @@
       "description": "Authoritative Home cards: matters, tasks, upcoming events, pending approvals, firm counts",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "StorageError"
       ],

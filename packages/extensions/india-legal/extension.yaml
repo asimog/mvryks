@@ -19,7 +19,7 @@ provides:
   - contract: procedure.provider
     id: in.criminal.procedure
     priority: 90
-  - contract: legal.source
+  - contract: statute.source
     id: in.legislation
     priority: 90
 permissions:

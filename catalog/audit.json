@@ -5,14 +5,16 @@
     {
       "name": "audit.listRecent",
       "category": "audit",
-      "description": "List recent global audit events (owner only)",
+      "description": "List recent global audit events (workspace owner authority)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "workspace_owner",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "workspace_owner",
+      "delegation": "none",
       "errorTags": [
         "Unauthorized",
         "StorageError"

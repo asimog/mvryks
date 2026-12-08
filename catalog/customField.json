@@ -5,14 +5,16 @@
     {
       "name": "customField.acceptSuggestion",
       "category": "customField",
-      "description": "Accept a proposed custom field definition (owner only)",
+      "description": "Accept a proposed custom field definition (workspace owner authority)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "workspace_owner",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "workspace_owner",
+      "delegation": "none",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -83,11 +85,13 @@
       "description": "Define a typed custom field for core records, matter types, users, or extensions",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "workspace_owner",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "workspace_owner",
+      "delegation": "none",
       "errorTags": [
         "Unauthorized",
         "ValidationFailed",
@@ -475,11 +479,13 @@
       "description": "Read custom field values for a matter, client, party, document, task, or hearing",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -559,11 +565,13 @@
       "description": "List custom field definitions visible to the actor",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "StorageError"
       ],
@@ -640,11 +648,13 @@
       "description": "Set a validated custom field value subject to field permissions and approvals",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -760,11 +770,13 @@
       "description": "Propose a custom field definition without altering the authoritative definition",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "ValidationFailed",
         "StorageError"
@@ -839,14 +851,16 @@
     {
       "name": "customField.suggestions",
       "category": "customField",
-      "description": "List proposed custom field definitions (owner only)",
+      "description": "List proposed custom field definitions (workspace owner authority)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "workspace_owner",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "workspace_owner",
+      "delegation": "none",
       "errorTags": [
         "Unauthorized",
         "StorageError"
@@ -894,14 +908,16 @@
     {
       "name": "customField.updateDefinition",
       "category": "customField",
-      "description": "Update a custom field definition (owner only; agents may only suggest)",
+      "description": "Update a custom field definition (workspace owner authority; agents may suggest)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "workspace_owner",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "workspace_owner",
+      "delegation": "none",
       "errorTags": [
         "NotFound",
         "Unauthorized",

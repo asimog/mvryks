@@ -335,7 +335,7 @@ export interface DocItem {
   readonly title: string
   readonly docType: string
   readonly artifactRole: string
-  readonly reviewStatus: string
+  readonly reviewStatus: string | null
   readonly status: string
 }
 

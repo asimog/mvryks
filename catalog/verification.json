@@ -5,14 +5,16 @@
     {
       "name": "verification.decide",
       "category": "verification",
-      "description": "Decide an in-review verification record (verified, rejected, or needs_more_evidence; human owner only)",
+      "description": "Decide an in-review verification record (verified, rejected, or needs_more_evidence; human matter authority)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "matter_authority",
+        "delegation": "human_delegate",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "matter_authority",
+      "delegation": "human_delegate",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -693,11 +695,13 @@
       "description": "Get a verification record along with its submitted evidence and checks",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -1336,11 +1340,13 @@
       "description": "List verification records visible to the actor with optional matter and status filters",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -1732,11 +1738,13 @@
       "description": "Create an unverified verification record for a matter claim, document, or artifact",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",
@@ -2171,11 +2179,13 @@
       "description": "Submit hash-validated and provenance-bound evidence to advance a verification record into review",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "NotFound",
         "Unauthorized",

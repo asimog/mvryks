@@ -28,7 +28,7 @@ import type {
 } from "../../domain/models.ts"
 import { toStorageError } from "../../domain/storageErrors.ts"
 import { AuditService } from "../../services/AuditService.ts"
-import { requireMatterAccess } from "../../services/Authorization.ts"
+import { requireAuthority, requireMatterAccess } from "../../services/Authorization.ts"
 import { DocumentService } from "../documents/public.ts"
 import {
   canTransitionVerificationStatus,
@@ -527,13 +527,11 @@ export class VerificationService extends Context.Service<
         actor: ActorContext,
         input: DecideVerificationInput
       ) {
-        if (actor.performerKind !== "human" || actor.role !== "owner") {
-          return yield* new Unauthorized({
-            actorId: actor.userId,
-            action: "verification.decide",
-            reason: "Only a human workspace owner may decide verification records"
-          })
-        }
+        yield* requireAuthority(actor, {
+          action: "verification.decide",
+          authority: "matter_authority",
+          delegation: "human_delegate"
+        })
 
         const row = yield* loadRow(input.verificationId)
         yield* requireMatterAccess(sql, actor, row.matter_id, "verification.decide")

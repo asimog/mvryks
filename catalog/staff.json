@@ -5,14 +5,16 @@
     {
       "name": "actor.createStaff",
       "category": "staff",
-      "description": "Create a new staff identity (owner only)",
+      "description": "Create a new staff identity (workspace owner authority)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "workspace_owner",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "workspace_owner",
+      "delegation": "none",
       "errorTags": [
         "Unauthorized",
         "ValidationFailed",
@@ -214,11 +216,13 @@
       "description": "List workspace users",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "agent_assignment",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "agent_assignment",
       "errorTags": [
         "Unauthorized",
         "StorageError"
@@ -375,14 +379,16 @@
     {
       "name": "actor.setUserActive",
       "category": "staff",
-      "description": "Activate or deactivate a staff user (owner only)",
+      "description": "Activate or deactivate a staff user (workspace owner authority)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": true,
+        "authority": "workspace_owner",
+        "delegation": "none",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": true,
+      "authority": "workspace_owner",
+      "delegation": "none",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -564,11 +570,13 @@
       "description": "Issue a per-user bearer token (owner may issue for any user; staff only for self)",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "human_delegate",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "human_delegate",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -685,11 +693,13 @@
       "description": "List per-user bearer token metadata without secret values",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "human_delegate",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "human_delegate",
       "errorTags": [
         "Unauthorized",
         "NotFound",
@@ -767,11 +777,13 @@
       "description": "Revoke a per-user bearer token",
       "permissions": {
         "actorRequired": true,
-        "ownerOnly": false,
+        "authority": "authenticated_actor",
+        "delegation": "human_delegate",
         "approvalRequired": false
       },
       "actorRequired": true,
-      "ownerOnly": false,
+      "authority": "authenticated_actor",
+      "delegation": "human_delegate",
       "errorTags": [
         "Unauthorized",
         "NotFound",

@@ -33,7 +33,7 @@ const checkerPath = path.join(repoRoot, "tools/check-contracts.mjs")
 
 const EXPECTED_CAPABILITY_COUNT = 187
 const EXPECTED_NAMES_SHA256 = "ff28fb6772b8301ff3592ddb9ba5b7059ee10eb1c95271b1a121434896c98f83"
-const EXPECTED_SCHEMAS_SHA256 = "54732d111dbe5b47bec338f575b4adcafe7862eb4e6cc3e2aa4fcd15de2a6800"
+const EXPECTED_SCHEMAS_SHA256 = "0cb2396447b3f40f5fd63f2206b27584ca477995e63caacab7ec46103fe46f13"
 
 const CORE_MCP_TOOLS = ["capability_search", "capability_describe", "capability_execute"]
 
@@ -91,7 +91,8 @@ const syntheticDefinition = (
   errorTags: overrides.errorTags ?? ["ValidationFailed"],
   permissions: overrides.permissions ?? {
     actorRequired: true,
-    ownerOnly: false,
+    authority: "authenticated_actor",
+    delegation: "agent_assignment",
     approvalRequired: false
   },
   executionType: overrides.executionType ?? "sync",
@@ -119,7 +120,7 @@ describe("Step 2: one capability contract", () => {
       expect(definition.errorTags.length, definition.name).toBeGreaterThan(0)
       expect(["sync", "job", "runtime"], definition.name).toContain(definition.executionType)
       expect(typeof definition.mcpExposedByDefault, definition.name).toBe("boolean")
-      if (definition.permissions.ownerOnly) {
+      if (definition.permissions.authority !== "public") {
         expect(definition.permissions.actorRequired, definition.name).toBe(true)
       }
       if (definition.cliAlias !== undefined) {
@@ -225,7 +226,8 @@ describe("Step 2: MCP projection", () => {
       expect(definition, tool).toBeTruthy()
       expect(definition?.mcpExposedByDefault, tool).toBe(true)
       expect(definition?.executionType, tool).toBe("sync")
-      expect(definition?.permissions.ownerOnly, tool).toBe(false)
+      expect(["public", "authenticated_actor"], tool).toContain(definition?.permissions.authority)
+      expect(["agent_assignment", "agent_with_approval"], tool).toContain(definition?.permissions.delegation)
     }
 
     const source = fs.readFileSync(path.join(repoRoot, "src/mcp/server.ts"), "utf8")

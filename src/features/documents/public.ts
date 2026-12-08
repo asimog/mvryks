@@ -8,6 +8,8 @@ export {
 export { reanchorLocator, computeLineDiff } from "./anchors.ts"
 export type {
   DocumentScopeSelection,
+  LegalSourceIngestionAuthorization,
+  RegisterLegalSourceDocumentInput,
   ApplyMergeInput,
   ApplyMergeResult,
   BrokerAssignedFileEntry,

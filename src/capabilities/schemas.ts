@@ -5,6 +5,7 @@ import {
   DocumentVersion,
   ExecutionChannel
 } from "../domain/models.ts"
+import { CAPABILITY_AUTHORITIES, CAPABILITY_DELEGATIONS } from "../domain/permissions.ts"
 
 export const EmptyInputSchema = Tool.EmptyParams
 
@@ -58,11 +59,13 @@ export const CapabilitySummaryOutputSchema = Schema.Struct({
   description: Schema.String,
   permissions: Schema.Struct({
     actorRequired: Schema.Boolean,
-    ownerOnly: Schema.Boolean,
+    authority: Schema.Literals([...CAPABILITY_AUTHORITIES]),
+    delegation: Schema.Literals([...CAPABILITY_DELEGATIONS]),
     approvalRequired: Schema.Boolean
   }),
   actorRequired: Schema.Boolean,
-  ownerOnly: Schema.Boolean,
+  authority: Schema.Literals([...CAPABILITY_AUTHORITIES]),
+  delegation: Schema.Literals([...CAPABILITY_DELEGATIONS]),
   errorTags: Schema.Array(Schema.String),
   executionType: Schema.Literals(["sync", "job", "runtime"]),
   supportsCancellation: Schema.Boolean,

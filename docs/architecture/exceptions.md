@@ -75,10 +75,10 @@ The following are the default “no” list. Any proposal that adds one of these
 | P-07 | One document byte authority | A second store of document bytes/versions/hashes |
 | P-08 | Human approval authority | An agent or extension approving protected actions |
 | P-09 | Original evidence immutability | Any mutation of `original_evidence` |
-| P-10 | Approved/filed/legal-source immutability | Mutation without a new hash-bound approval |
+| P-10 | Approved/filed/legal-source byte immutability | Mutating `approved_artifact`/`filed_final` without a new hash-bound approval, or mutating registered `legal_source` bytes |
 | P-11 | Scope isolation | Matter/personal/firm/legal-source data crossing scopes without explicit share |
 | P-12 | Conversation is not authority | Treating chat history as authoritative matter state |
-| P-13 | Legal content is signed/effective-dated | Unsigned or undated authoritative legal rules |
+| P-13 | Legal content Source, Integrity, and Legal Approval | Legal content lacking source/integrity tracking, effective dates, or required scoped legal approval; treating ingestion/hash checks as lawyer approval |
 | P-14 | No hardcoded legal taxonomy | Hardcoding a jurisdiction, court, practice area, or provider in the core |
 | P-15 | One extension/provider key vocabulary | A parallel provider contract namespace |
 | P-16 | Generated composition | Manual per-feature registration in shared roots where generation is required |

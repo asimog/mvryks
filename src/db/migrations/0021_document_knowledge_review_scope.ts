@@ -30,7 +30,7 @@ export const migration0021 = Effect.gen(function*() {
         'original_evidence', 'working_draft', 'proposed_change',
         'approved_artifact', 'filed_final', 'legal_source'
       )),
-      review_status TEXT NOT NULL CHECK (review_status IN ('draft', 'in_review', 'approved')),
+      review_status TEXT CHECK (review_status IS NULL OR review_status IN ('draft', 'in_review', 'approved')),
       status TEXT NOT NULL CHECK (status IN ('draft', 'in_review', 'approved')),
       lifecycle_state TEXT NOT NULL CHECK (lifecycle_state IN (
         'original_evidence', 'lawyer_approved', 'agent_working', 'proposed_change', 'approved_version'
@@ -43,6 +43,10 @@ export const migration0021 = Effect.gen(function*() {
       created_by TEXT NOT NULL REFERENCES users(id),
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
+      CHECK (
+        (artifact_role = 'legal_source' AND review_status IS NULL) OR
+        (artifact_role <> 'legal_source' AND review_status IS NOT NULL)
+      ),
       CHECK (
         (scope_kind = 'matter' AND matter_id IS NOT NULL AND scope_owner_id IS NULL AND legal_source_id IS NULL) OR
         (scope_kind = 'personal' AND matter_id IS NULL AND scope_owner_id IS NOT NULL AND legal_source_id IS NULL) OR

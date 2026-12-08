@@ -104,11 +104,17 @@ const historyDecisionIds = new Set()
 for (const match of decisions.matchAll(/^##\s+(D-\d{2})\s+—/gm)) historyDecisionIds.add(match[1])
 const decisionIds = new Set([...architectureDecisionIds, ...historyDecisionIds])
 
-if (architectureDecisionIds.size !== 57) {
-  fail(`expected 57 Decision IDs in the architecture index; found ${architectureDecisionIds.size}`)
+if (architectureDecisionIds.size < 57) {
+  fail(`expected at least 57 Decision IDs in the architecture index; found ${architectureDecisionIds.size}`)
 }
-if (historyDecisionIds.size !== 57) {
-  fail(`expected 57 Decision IDs in the decision record; found ${historyDecisionIds.size}`)
+if (historyDecisionIds.size < 57) {
+  fail(`expected at least 57 Decision IDs in the decision record; found ${historyDecisionIds.size}`)
+}
+for (const id of architectureDecisionIds) {
+  if (!historyDecisionIds.has(id)) fail(`Decision ID ${id} in architecture index is missing from decisions.md`)
+}
+for (const id of historyDecisionIds) {
+  if (!architectureDecisionIds.has(id)) fail(`Decision ID ${id} in decisions.md is missing from architecture index`)
 }
 
 let featureMapJson = null

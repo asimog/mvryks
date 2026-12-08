@@ -30,6 +30,9 @@ test-results/
 playwright-report/
 *.log
 
+# Local agent tooling state
+.commandcode/
+
 # OS junk
 .DS_Store
 Thumbs.db
